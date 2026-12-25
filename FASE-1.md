@@ -56,6 +56,7 @@ Novos ou mudados:
 | `responder` | `pedido`, `sim`, `texto?` | `{}`. Resposta a um evento `pedido` |
 | `baixa_cancelar`, `baixa_abrir` | `id` | `{}`. `baixa_abrir` abre o arquivo pronto no programa do sistema |
 | `motor_atualizar` | | `{}`. Abre a página do WebView na Play Store |
+| `barra_do_sistema` | `escura` | `{}`. `true` quando o fundo atrás do relógio é escuro: os ícones do sistema ficam claros. Antes da primeira chamada, seguem o tema do aparelho. No Windows não faz nada |
 
 Só para o Rust do `app/`, sem comando para a interface, porque levam caminho de arquivo:
 

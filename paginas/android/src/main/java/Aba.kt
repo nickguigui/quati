@@ -11,6 +11,7 @@ import android.net.Uri
 import android.net.http.SslError
 import android.os.Bundle
 import android.os.Message
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.GeolocationPermissions
@@ -32,11 +33,17 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import androidx.webkit.WebViewMediaIntegrityApiStatusConfig
+import androidx.webkit.WebViewMediaIntegrityApiStatusConfig.WEBVIEW_MEDIA_INTEGRITY_API_DISABLED
 import app.tauri.plugin.JSObject
+import kotlin.math.abs
 
 /** O que uma aba pede ao plugin. */
 interface Dono {
     val temRede: Boolean
+
+    /** Quantas vezes a pessoa tocou em uma página. */
+    val toques: Int
     fun mudou(aba: Aba)
     fun icone(aba: Aba, imagem: Bitmap)
     fun novaJanela(de: Aba): WebView?
@@ -85,6 +92,15 @@ class Aba(
     private var endereco = ""
     private var voltava = false
     private var avancava = false
+    private var rolagem: Rolagem? = null
+
+    /** Em medida de página, que não muda com a ampliação nem com a tela. */
+    private class Rolagem(val x: Float, val y: Float)
+
+    private var escondidaEm = 0L
+
+    /** Preenchida se a página estava escondida e voltou para a frente. */
+    private var volta: Volta? = null
 
     /** Origem da página que está mesmo na tela. */
     var origem = ""
@@ -120,12 +136,38 @@ class Aba(
         estado = null
         val voltou = guardado != null && novo.restoreState(guardado) != null
         if (!voltou && endereco.isNotEmpty()) novo.loadUrl(endereco)
+        rolagem?.let { rolar(it, dono.toques) }
         return novo
     }
 
-    /** Solta a memória. Ficam endereço, histórico e rolagem, que o motor põe no estado. */
+    /**
+     * O motor anota a rolagem com atraso, e a última pode não ter entrado no estado que ele guardou.
+     * Esta insiste até a página ter altura para a posição certa, e desiste se a pessoa já mexeu.
+     */
+    @Suppress("DEPRECATION")
+    private fun rolar(alvo: Rolagem, toques: Int, vezes: Int = 50) {
+        val w = web ?: return
+        if (rolagem !== alvo) return
+        val x = (alvo.x * w.scale).toInt()
+        val y = (alvo.y * w.scale).toInt()
+        val cabe = w.contentHeight * w.scale + 2 >= y + w.height
+        val chegou = cabe && abs(w.scrollY - y) <= 2
+        if (dono.toques != toques || vezes == 0 || chegou && !carregando) {
+            rolagem = null
+            return
+        }
+        if (cabe && !chegou) w.scrollTo(x, y)
+        w.postDelayed({ rolar(alvo, toques, vezes - 1) }, 100)
+    }
+
+    /** Solta a memória. Ficam endereço, histórico e rolagem. */
     fun suspender() {
         val w = web ?: return
+        // Se a de antes ainda não foi reposta, é ela que vale.
+        @Suppress("DEPRECATION")
+        if (rolagem == null && w.scale > 0 && (w.scrollX > 0 || w.scrollY > 0)) {
+            rolagem = Rolagem(w.scrollX / w.scale, w.scrollY / w.scale)
+        }
         endereco = url()
         voltava = w.canGoBack()
         avancava = w.canGoForward()
@@ -137,12 +179,23 @@ class Aba(
 
     fun mostrar(sim: Boolean) {
         val w = web ?: return
+        val escondida = w.visibility == View.GONE
+        if (!sim && !escondida) escondidaEm = SystemClock.uptimeMillis()
+        // Aba nova também nasce escondida, mas só por um instante.
+        if (sim && escondida && SystemClock.uptimeMillis() - escondidaEm > 1_000) voltou()
         w.visibility = if (!sim) View.GONE else if (falha?.solta == true) View.INVISIBLE else View.VISIBLE
         if (sim) w.onResume() else w.onPause()
     }
 
+    /** A página ficou um tempo sem ninguém ver, e agora está na frente. */
+    fun voltou() {
+        if (dominio.isNotEmpty()) volta = Volta(dono.toques, SystemClock.uptimeMillis())
+    }
+
     fun destruir() {
         val w = web ?: return
+        // Motor que não apaga tudo de uma vez ao fechar a última anônima: ao menos o cache sai aqui.
+        if (anonima && !caida) w.clearCache(true)
         web = null
         (w.parent as? ViewGroup)?.removeView(w)
         w.destroy()
@@ -234,6 +287,13 @@ class Aba(
             displayZoomControls = false
         }
         identificar(web)
+        // De fábrica, o motor oferece a todo site uma prova de integridade que leva o nome do app.
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEBVIEW_MEDIA_INTEGRITY_API_STATUS)) {
+            WebSettingsCompat.setWebViewMediaIntegrityApiStatus(
+                web.settings,
+                WebViewMediaIntegrityApiStatusConfig.Builder(WEBVIEW_MEDIA_INTEGRITY_API_DISABLED).build(),
+            )
+        }
         web.webViewClient = Cliente(web.context)
         web.webChromeClient = Janela()
         web.setDownloadListener { url, _, disposicao, tipo, _ ->
@@ -279,17 +339,11 @@ class Aba(
             return if (podeLer(r)) local!!.responder(r.url.encodedPath.orEmpty()) else Local.nada()
         }
 
-        /**
-         * Os arquivos da pessoa só vão para a aba que os abriu, e só para a própria página deles.
-         * Um site aberto na mesma aba, ou em um quadro dentro da página, fica de fora.
-         */
+        /** Os arquivos da pessoa só vão para a aba que os abriu, e com a página deles aberta nela. */
         private fun podeLer(r: WebResourceRequest): Boolean {
             val minha = "https://" + (local ?: return false).maquina
-            if (origemDe(r.url.toString()) != minha) return false
-            if (r.isForMainFrame) return true
-            return (pedida == minha || dominio == local.maquina) && r.requestHeaders.none { (nome, valor) ->
-                nome.lowercase() in setOf("origin", "referer") && origemDe(valor) != minha
-            }
+            return origemDe(r.url.toString()) == minha && (pedida == minha || dominio == local.maquina) &&
+                local.podeLer(r.isForMainFrame, r.requestHeaders)
         }
 
         override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
@@ -319,6 +373,8 @@ class Aba(
             dono.sairDaTelaCheia(this@Aba)
             dono.cancelarPedidos { it.aba === this@Aba }
             if (falha?.url != url) esquecerFalha()
+            if (url != endereco) rolagem = null
+            volta = null
             carregando = true
             dono.mudou(this@Aba)
         }
@@ -459,6 +515,8 @@ class Aba(
             val origem = origemDe(quem)
             // O último `false` é para o motor não lembrar da resposta depois desta visita.
             if (!origem.startsWith("https://")) return r.invoke(quem, false, false)
+            // Com a página escondida, o motor segura o pedido e só o solta na volta.
+            if (volta?.recente(dono.toques, SystemClock.uptimeMillis()) == true) return r.invoke(quem, false, false)
             val sistema = listOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
             val pedido = Pedido(this@Aba, origem, "local", sistema = sistema) { sim, _ ->
                 lugar = null

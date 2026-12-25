@@ -121,6 +121,12 @@ pub async fn motor_atualizar<R: Runtime>(app: AppHandle<R>) -> Resultado<Value> 
     mandar(app, "motorAtualizar", json!({})).await
 }
 
+/// Só a interface sabe a cor atrás do relógio. Com fundo escuro, os ícones do sistema ficam claros.
+#[command]
+pub async fn barra_do_sistema<R: Runtime>(app: AppHandle<R>, escura: bool) -> Resultado<Value> {
+    mandar(app, "barraDoSistema", json!({ "escura": escura })).await
+}
+
 #[command]
 pub async fn recarregar<R: Runtime>(app: AppHandle<R>, aba: u32) -> Resultado<Value> {
     mandar(app, "recarregar", json!({ "aba": aba })).await

@@ -512,7 +512,7 @@ impl<R: Runtime> Tarefa<R> {
                 nada
             }
             // No Windows o site fica por cima; quem divide o clique é o próprio sistema.
-            "areas" | "girar" | "quadrosIniciar" | "quadrosParar" => nada,
+            "areas" | "barraDoSistema" | "girar" | "quadrosIniciar" | "quadrosParar" => nada,
             "margens" => Ok(Some(margens())),
             "informacoes" => Ok(Some(self.informacoes())),
             // A memória dos processos do WebView2 é medida de fora, pelo GitHub.

@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -87,6 +88,11 @@ class PedidoResposta {
 }
 
 @InvokeArg
+class PedidoBarra {
+    var escura: Boolean = false
+}
+
+@InvokeArg
 class PedidoBaixa {
     var id: Int = 0
 }
@@ -132,6 +138,9 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
     private var medidor = Medidor(atividade)
 
     private var cheia: TelaCheia? = null
+
+    /** Só a interface sabe a cor que está atrás do relógio. Até ela dizer, vale a do tema do sistema. */
+    private var barraEscura: Boolean? = null
 
     private val pedidos = Pedidos(::avisar)
     private val baixas = Baixas(atividade.applicationContext) { avisar("baixa", it) }
@@ -226,6 +235,14 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
 
     override fun onNewIntent(intent: Intent) = receber(intent)
 
+    /** O app voltou para a frente, e a página com ele. */
+    override fun onRestart(activity: AppCompatActivity) {
+        if (activity === atividade) ativa?.voltou()
+    }
+
+    /** O tema do sistema trocou, e a tela acertou as barras por ele. */
+    override fun onConfigurationChanged(newConfig: Configuration) = pintarBarras()
+
     private fun montar() {
         if (palco != null || atividade.isDestroyed) return
         (tela.parent as? ViewGroup)?.removeView(tela)
@@ -242,7 +259,8 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         )
         palco = novo
         novo.requestApplyInsets()
-        Perfis.limparSobras()
+        Perfis.limparSobras(atividade)
+        pintarBarras()
         // Sem isto, o motor não baixa os ícones dos sites.
         @Suppress("DEPRECATION")
         android.webkit.WebIconDatabase.getInstance().open(atividade.cacheDir.path)
@@ -650,6 +668,16 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
     }
 
     @Command
+    fun barraDoSistema(invoke: Invoke) {
+        val a = invoke.parseArgs(PedidoBarra::class.java)
+        naTela(invoke) {
+            barraEscura = a.escura
+            pintarBarras()
+            null
+        }
+    }
+
+    @Command
     fun areas(invoke: Invoke) {
         val a = invoke.parseArgs(PedidoAreas::class.java)
         naTela(invoke) {
@@ -799,7 +827,10 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         })
     }
 
-    private fun Freio.passa() = passa(palco?.toques ?: 0, SystemClock.uptimeMillis())
+    override val toques: Int
+        get() = palco?.toques ?: 0
+
+    private fun Freio.passa() = passa(toques, SystemClock.uptimeMillis())
 
     /** Uma por toque, por mais que a página peça. */
     override fun novaJanela(de: Aba): WebView? {
@@ -897,6 +928,8 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         }
         // A pergunta aparece na interface, que a tela cheia cobriria.
         sairDaTelaCheia()
+        // Senão, o que a pessoa digitasse na resposta iria para o site.
+        tela.requestFocus()
         pedidos.pedir(pedido)
     }
 
@@ -988,6 +1021,19 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         put("ligada", ligada)
         put("dominio", dominio)
     })
+
+    /** Claro ou escuro, o relógio precisa aparecer. */
+    private fun pintarBarras() {
+        val escura = barraEscura ?: return
+        val janela = atividade.window
+        WindowCompat.getInsetsController(janela, janela.decorView).run {
+            isAppearanceLightStatusBars = !escura
+            isAppearanceLightNavigationBars = !escura
+        }
+        // Até o Android 9, a de baixo tem um véu na cor do tema, que esconderia os botões.
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT < 29) janela.navigationBarColor = Color.TRANSPARENT
+    }
 
     private fun barrasDoSistema(mostrar: Boolean) {
         val janela = atividade.window

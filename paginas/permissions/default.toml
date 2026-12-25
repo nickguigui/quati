@@ -27,6 +27,7 @@ permissions = [
   "allow-baixa-cancelar",
   "allow-baixa-abrir",
   "allow-motor-atualizar",
+  "allow-barra-do-sistema",
 ]
 
 [[set]]

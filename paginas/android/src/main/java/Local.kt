@@ -2,8 +2,11 @@ package dev.paginas
 
 import android.webkit.WebResourceResponse
 import java.io.ByteArrayInputStream
+import java.io.DataInputStream
 import java.io.File
 import java.io.FileInputStream
+import java.io.InputStream
+import java.io.SequenceInputStream
 
 /** Um HTML da pessoa: uma pasta do app, servida em uma origem que é só dela. */
 class Local(id: String, val pasta: File) {
@@ -14,19 +17,33 @@ class Local(id: String, val pasta: File) {
         val arquivo = arquivoLocal(pasta, caminho) ?: return nada()
         return try {
             // Sem conjunto de letras: o próprio HTML diz o dele, e forçar um estragaria os antigos.
-            WebResourceResponse(tipoDe(arquivo.name), null, 200, "OK", CABECALHOS, FileInputStream(arquivo))
+            WebResourceResponse(tipoDe(arquivo.name), null, 200, "OK", CABECALHOS, abrir(arquivo))
         } catch (_: java.io.IOException) {
             nada()
         }
+    }
+
+    /**
+     * Os arquivos só vão para as páginas da própria pasta. Um quadro de outro site, dentro da mesma
+     * aba, descobre o endereço por `location.ancestorOrigins`, e pode esconder de onde pede. Por isso
+     * pedido sem `Referer` também é recusado. `Cross-Origin-Resource-Policy` não ajuda: o motor não
+     * confere esse cabeçalho no que é servido por aqui.
+     */
+    fun podeLer(principal: Boolean, cabecalhos: Map<String, String>): Boolean {
+        if (principal) return true
+        val minha = "https://$maquina"
+        val origens = cabecalhos.filterKeys { it.equals("origin", true) }.values
+        val paginas = cabecalhos.filterKeys { it.equals("referer", true) }.values
+        return paginas.isNotEmpty() && (paginas + origens).all { origemDe(it) == minha }
     }
 
     companion object {
         /** O final `.invalid` nunca existe na internet. */
         const val FINAL = ".local.quati.invalid"
 
-        /** Impede que um quadro de outro site, dentro da mesma aba, use os arquivos. */
+        /** Com `same-origin`, a página diz quem é aos arquivos dela, e a mais ninguém. */
         private val CABECALHOS = mapOf(
-            "Cross-Origin-Resource-Policy" to "same-origin",
+            "Referrer-Policy" to "same-origin",
             "X-Content-Type-Options" to "nosniff",
             "Cache-Control" to "no-store",
         )
@@ -57,6 +74,28 @@ fun arquivoLocal(pasta: File, caminho: String): File? {
         null
     }
 }
+
+private fun abrir(arquivo: File): InputStream {
+    val entrada = FileInputStream(arquivo)
+    if (!tipoDe(arquivo.name).contains("html")) return entrada
+    val comeco = ByteArray(minOf(arquivo.length(), COMECO).toInt())
+    DataInputStream(entrada).readFully(comeco)
+    return SequenceInputStream(ByteArrayInputStream(semMetaReferrer(comeco)), entrada)
+}
+
+/**
+ * Anula `<meta name="referrer">`, comum em página salva da internet. Com `no-referrer`, a página não
+ * diria quem é e perderia os próprios arquivos. A privacidade não muda: para fora, o cabeçalho
+ * `same-origin` já não diz nada. Uma letra vira uma letra, então as outras posições não mudam.
+ */
+fun semMetaReferrer(html: ByteArray): ByteArray =
+    String(html, Charsets.ISO_8859_1).replace(META_REFERRER, "$1x-ignora").toByteArray(Charsets.ISO_8859_1)
+
+private val META_REFERRER =
+    Regex("(<meta\\b[^>]{0,500}?\\bname\\s{0,9}=\\s{0,9}[\"']?)referrer(?=[\"'\\s/>])", RegexOption.IGNORE_CASE)
+
+/** Só o começo do arquivo: a `<meta>` fica no topo, e um HTML com imagens dentro pode ser enorme. */
+private const val COMECO = 1024L * 1024
 
 /** A tabela do Android não conhece alguns, como `.mjs` e `.wasm`, e o motor recusa o tipo errado. */
 fun tipoDe(nome: String): String = TIPOS[nome.substringAfterLast('.', "").lowercase()] ?: "application/octet-stream"

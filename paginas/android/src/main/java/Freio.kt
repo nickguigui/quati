@@ -20,3 +20,13 @@ class Freio(private val maximo: Int, private val descanso: Long) {
         return true
     }
 }
+
+/**
+ * Uma página que estava escondida e voltou para a frente.
+ *
+ * O que ela pediu escondida, o motor pode soltar todo de uma vez na volta. Seria uma pergunta velha,
+ * que a pessoa não pediu. Um toque na página encerra a espera: daí em diante, o pedido é novo.
+ */
+class Volta(private val toques: Int, private val quando: Long) {
+    fun recente(toquesAgora: Int, agora: Long) = toquesAgora == toques && agora - quando < 3_000
+}

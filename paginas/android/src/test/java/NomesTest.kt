@@ -74,4 +74,50 @@ class NomesTest {
         assertNull(lerData("https://x,y"))
         assertNull(lerData("data:;base64,A"))
     }
+
+    private fun comBytes(nome: String, letras: java.nio.charset.Charset, lidoComo: java.nio.charset.Charset) =
+        "attachment; filename=\"" + String(nome.toByteArray(letras), lidoComo) + "\""
+
+    @Test
+    fun acentoEmUtf8Cru() {
+        // Lido como UTF-8 pelo motor, e também com cada byte virando uma letra.
+        for (lido in listOf(Charsets.UTF_8, Charsets.ISO_8859_1)) {
+            assertEquals("foto das férias.bin", nome(comBytes("foto das férias.bin", Charsets.UTF_8, lido)))
+            assertEquals("фото.jpg", nome(comBytes("фото.jpg", Charsets.UTF_8, lido)))
+        }
+    }
+
+    @Test
+    fun acentoEmLatin1() {
+        assertEquals("ação é.txt", nome(comBytes("ação é.txt", Charsets.ISO_8859_1, Charsets.ISO_8859_1)))
+        assertEquals("férias.txt", nome("attachment; filename=\"f%E9rias.txt\""))
+        assertEquals("férias.pdf", nome("", "https://s.com/f%E9rias.pdf"))
+    }
+
+    /** É como chega do Android: o motor lê latin-1 como UTF-8, e a letra se perde. */
+    @Test
+    fun acentoPerdidoVemDoEndereco() {
+        val perdido = comBytes("foto das férias.bin", Charsets.ISO_8859_1, Charsets.UTF_8)
+        assertTrue(perdido.contains('\uFFFD'))
+        for (url in listOf(
+            "https://s.com/pequeno?nome=foto%20das%20f%C3%A9rias.bin", "https://s.com/x?a=1&nome=foto+das+f%C3%A9rias.bin",
+            "https://s.com/foto%20das%20f%E9rias.bin?x#y", "https://s.com/ver?arquivo=%2Fdados%2Ffoto%20das%20f%C3%A9rias.bin",
+        )) {
+            assertEquals(url, "foto das férias.bin", nome(perdido, url))
+        }
+        // Sem o nome no endereço, ou com outro parecido, não inventa.
+        for (url in listOf("https://s.com/baixar?id=3", "https://s.com/foto%20das%20feras.bin", "https://s.com/f%C3%A9rias.bin")) {
+            assertEquals(url, "foto das f_rias.bin", nome(perdido, url))
+        }
+    }
+
+    @Test
+    fun acentoComIdioma() {
+        assertEquals("férias.txt", nome("attachment; filename*=UTF-8''f%C3%A9rias.txt"))
+        assertEquals("férias.txt", nome("attachment; filename*=ISO-8859-1''f%E9rias.txt"))
+        // Diz UTF-8 e manda latin-1.
+        assertEquals("férias.txt", nome("attachment; filename*=UTF-8''f%E9rias.txt"))
+        // Vale mais que o nome simples, mesmo quebrado.
+        assertEquals("férias.txt", nome("attachment; filename=\"f\uFFFDrias.txt\"; filename*=UTF-8''f%C3%A9rias.txt"))
+    }
 }

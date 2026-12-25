@@ -25,6 +25,7 @@ const COMANDOS: &[&str] = &[
     "baixa_cancelar",
     "baixa_abrir",
     "motor_atualizar",
+    "barra_do_sistema",
     "avaliar",
     "tocar",
     "girar",

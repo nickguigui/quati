@@ -1,9 +1,12 @@
 package dev.paginas
 
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
 import java.util.Base64
 
 private const val MAXIMO_BYTES = 150
+private const val PERDIDA = '\uFFFD'
 private val ESPACOS = Regex("\\s+")
 private val EXTENSAO = Regex("^[A-Za-z0-9]{1,10}$")
 private val NOME_COM_IDIOMA = Regex("(?:^|;)\\s*filename\\*\\s*=\\s*([\\w-]+)'[^']*'([^;]*)", RegexOption.IGNORE_CASE)
@@ -56,7 +59,7 @@ fun nomeDaBaixa(
     tipo: String,
     extensaoDoTipo: (String) -> String?,
 ): String {
-    val nome = nomeLimpo(doServidor(disposicao) ?: doEndereco(endereco))
+    val nome = nomeLimpo(doServidor(disposicao)?.let { comAcento(it, endereco) } ?: doEndereco(endereco))
     if (extensaoDe(nome).isNotEmpty()) return nome
     val extensao = extensaoDoTipo(tipo.substringBefore(';').trim().lowercase()) ?: return nome
     return nomeLimpo("$nome.$extensao")
@@ -65,19 +68,43 @@ fun nomeDaBaixa(
 private fun doServidor(disposicao: String): String? {
     NOME_COM_IDIOMA.find(disposicao)?.let { m ->
         val bytes = semPorcento(m.groupValues[2].trim())
-        val letras = if (m.groupValues[1].equals("utf-8", true)) Charsets.UTF_8 else Charsets.ISO_8859_1
-        return String(bytes, letras).ifBlank { null }
+        val nome = if (m.groupValues[1].equals("utf-8", true)) lerBytes(bytes) else String(bytes, Charsets.ISO_8859_1)
+        return nome.ifBlank { null }
     }
     val achado = NOME_COM_ASPAS.find(disposicao)?.groupValues?.get(1)?.replace(Regex("\\\\(.)"), "$1")
         ?: NOME_SOLTO.find(disposicao)?.groupValues?.get(1)
-    return achado?.let { decodificar(it) ?: it }?.ifBlank { null }
+        ?: return null
+    // Se cada byte virou uma letra, volta aos bytes: podem ser UTF-8.
+    val texto = if (achado.all { it.code < 0x100 }) lerBytes(achado.toByteArray(Charsets.ISO_8859_1)) else achado
+    return lerBytes(semPorcento(texto)).ifBlank { null }
+}
+
+/** UTF-8 se for válido. Senão latin-1, que é o que servidor antigo manda. */
+private fun lerBytes(bytes: ByteArray): String = try {
+    Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
+} catch (_: CharacterCodingException) {
+    String(bytes, Charsets.ISO_8859_1)
+}
+
+/**
+ * O motor lê o cabeçalho como UTF-8. Se o servidor mandou latin-1, o acento já chega aqui trocado
+ * pelo sinal de letra perdida, e não há como saber qual era. Muitas vezes o endereço tem o mesmo nome
+ * inteiro. Se não tiver, vai um traço no lugar.
+ */
+private fun comAcento(nome: String, endereco: String): String {
+    if (PERDIDA !in nome) return nome
+    val molde = Regex(nome.split(PERDIDA).joinToString("[^\\x00-\\x7F]") { Regex.escape(it) })
+    return endereco.substringBefore('#').split('/', '?', '&', '=', ';')
+        .flatMap { listOf(it, it.replace('+', ' ')) }
+        .map { lerBytes(semPorcento(it)).substringAfterLast('/') }
+        .firstOrNull { molde.matches(it) } ?: nome.replace(PERDIDA, '_')
 }
 
 private fun doEndereco(endereco: String): String {
     if (origemDe(endereco).isEmpty() || endereco.startsWith("blob:")) return ""
     val caminho = endereco.substringBefore('#').substringBefore('?').substringAfter("://").substringAfter('/', "")
     val fim = caminho.substringAfterLast('/')
-    return decodificar(fim) ?: fim
+    return lerBytes(semPorcento(fim))
 }
 
 private fun semPorcento(texto: String): ByteArray {

@@ -33,4 +33,23 @@ class FreiosTest {
         // Relógio que voltou no tempo não pode travar o app para sempre.
         assertTrue(podeReabrir(listOf(agora + 50_000), agora))
     }
+
+    @Test
+    fun perguntaVelhaNaoAparece() {
+        val volta = Volta(toques = 5, quando = 10_000)
+        assertTrue(volta.recente(5, 10_050))
+        assertTrue(volta.recente(5, 12_999))
+        assertFalse(volta.recente(5, 13_000))
+        // A pessoa tocou na página: o que vier agora é novo.
+        assertFalse(volta.recente(6, 10_050))
+    }
+
+    @Test
+    fun soPastaDePerfilTemNumero() {
+        assertEquals(1, numeroDaPasta("Profile 1"))
+        assertEquals(12, numeroDaPasta("Profile 12"))
+        for (outra in listOf("Default", "Profile", "Profile ", "Profile x", "Profiles 2", "2", "Profile 2.bak")) {
+            assertEquals(outra, null, numeroDaPasta(outra))
+        }
+    }
 }
