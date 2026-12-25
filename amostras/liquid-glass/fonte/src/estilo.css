@@ -1,0 +1,846 @@
+@import 'tailwindcss';
+
+/* As classes `dark:` e `motion-reduce:` do vidro seguem a escolha feita na tela, não só o sistema. */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+@custom-variant motion-reduce (&:where([data-animacoes=reduzidas] *, [data-animacoes=desligadas] *));
+@custom-variant motion-safe (&:where([data-animacoes=completas] *));
+@custom-variant deitado {
+  @media (orientation: landscape), (min-width: 900px) {
+    @slot;
+  }
+}
+
+@font-face {
+  font-family: 'Onest';
+  font-weight: 100 900;
+  font-display: block;
+  src: url('@fontsource-variable/onest/files/onest-latin-wght-normal.woff2') format('woff2');
+}
+
+@theme {
+  --font-sans: 'Onest', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* ── Cores: o pelo do quati. Palha, ruivo e café. ───────────────────────── */
+
+:root {
+  color-scheme: light;
+  --palha: #f7c35c;
+  --sobre-palha: #2b130b;
+  --ruivo: #e8743b;
+  --sobre-ruivo: #2b130b;
+  --cafe: #4a2115;
+  --sobre-cafe: #ffeed6;
+  --creme: #ffe8c4;
+  --sobre-creme: #2b130b;
+
+  --superficie: #fff7ea;
+  --sobre-superficie: #2b130b;
+  --quieto: #74503f;
+  --risco: #2b130b26;
+  --tocado: #2b130b14;
+  --contorno: #2b130b2e;
+  --ligado: #b8481c;
+  --desligado: #a08678;
+  --sombra: 0 1px 2px #2b130b24, 0 8px 24px #2b130b24;
+
+  --mola: linear(0, 0.033, 0.115, 0.224, 0.346, 0.468, 0.583, 0.687, 0.776, 0.849, 0.908, 0.954, 0.987, 1.011, 1.026, 1.034, 1.038, 1.038, 1.036, 1.032, 1.028, 1.023, 1.018, 1.014, 1.01, 1.007, 1.005, 1.003, 1);
+  --mola-tempo: 0.66s;
+  --mola-seca: linear(0, 0.029, 0.101, 0.195, 0.298, 0.401, 0.499, 0.588, 0.667, 0.734, 0.792, 0.839, 0.878, 0.909, 0.934, 0.953, 0.967, 0.978, 0.987, 0.992, 0.997, 0.999, 1.001, 1.002, 1);
+  --mola-seca-tempo: 0.54s;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --palha: #8a5a12;
+  --sobre-palha: #fff1dc;
+  --ruivo: #98401a;
+  --sobre-ruivo: #fff1dc;
+  --cafe: #22100a;
+  --sobre-cafe: #ffe9cd;
+  --creme: #54291a;
+  --sobre-creme: #fff1dc;
+
+  --superficie: #2c1912;
+  --sobre-superficie: #ffeed6;
+  --quieto: #cdb09a;
+  --risco: #ffeed626;
+  --tocado: #ffeed61c;
+  --contorno: #ffeed633;
+  --ligado: #f08b4e;
+  --desligado: #8d7467;
+  --sombra: 0 1px 2px #0006, 0 8px 24px #0006;
+}
+
+[data-tom='palha'] {
+  --fundo: var(--palha);
+  --sobre: var(--sobre-palha);
+}
+[data-tom='ruivo'] {
+  --fundo: var(--ruivo);
+  --sobre: var(--sobre-ruivo);
+}
+[data-tom='cafe'] {
+  --fundo: var(--cafe);
+  --sobre: var(--sobre-cafe);
+}
+
+[data-tom='creme'] {
+  --fundo: var(--creme);
+  --sobre: var(--sobre-creme);
+}
+
+/* O vidro lê esta cor para saber se a tela é clara ou escura, e escolhe o próprio tom. */
+html {
+  background: var(--creme);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+body {
+  font-family: var(--font-sans);
+  color: var(--sobre-superficie);
+}
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+:focus-visible {
+  outline: 3px solid var(--sobre-superficie);
+  outline-offset: 2px;
+}
+/* No vidro, o contorno segue a cápsula e fica por dentro dela: o tom do vidro acompanha o tema, então
+   ele aparece sobre qualquer faixa. No campo, quem mostra o foco é a cápsula, não a caixa do texto. */
+.casa [data-glass-host] input:focus-visible {
+  outline: none;
+}
+.casa [data-glass-host]:is(:focus-visible, :has(input:focus-visible)) {
+  outline: 3px solid var(--sobre-superficie);
+  outline-offset: -3px;
+}
+.casa [data-glass-host] button:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Tema e estilo trocam a tela inteira de uma vez, sem segurar os toques. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.26s;
+}
+
+/* ── Tela inicial ───────────────────────────────────────────────────────── */
+
+.casa[data-guardada] .inicio {
+  visibility: hidden;
+}
+.inicio {
+  position: relative;
+  overflow: hidden;
+  background: var(--palha);
+}
+.faixa {
+  position: absolute;
+  background: var(--fundo);
+}
+.nome {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px 34px 20px;
+  color: var(--sobre-palha);
+  pointer-events: none;
+}
+.nome > * {
+  pointer-events: auto;
+}
+@media (orientation: landscape), (min-width: 900px) {
+  .nome {
+    inset: 0 auto 0 0;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 16px;
+    padding: 0 12px 22px 20px;
+  }
+}
+
+.marca {
+  position: relative;
+  display: block;
+  font-size: 58px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  width: 2.7em;
+  height: 1.16em;
+}
+.marca svg {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 2.68em;
+  overflow: visible;
+}
+.marca span {
+  position: absolute;
+  left: 0.755em;
+  /* A linha de base do texto na mesma altura da base do Q. */
+  top: -0.05em;
+}
+.anel-escuro {
+  fill: currentColor;
+}
+.anel-claro {
+  fill: var(--marca-anel, #d9571f);
+}
+:root[data-theme='dark'] .anel-claro {
+  fill: #ff9d5c;
+}
+.marca path {
+  stroke: var(--palha);
+  stroke-width: 2.6;
+  paint-order: stroke;
+}
+
+/* ── Barras ─────────────────────────────────────────────────────────────── */
+
+.barra {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.casa .barra {
+  position: fixed;
+  z-index: 10;
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  max-width: 1100px;
+  margin-inline: auto;
+}
+.casa .barra-topo {
+  top: calc(12px + env(safe-area-inset-top));
+}
+.casa .barra-baixo {
+  bottom: calc(12px + env(safe-area-inset-bottom));
+}
+@media (orientation: portrait) and (max-width: 899px) {
+  .casa .barra {
+    max-width: 560px;
+  }
+}
+.campo {
+  flex: 1;
+  min-width: 0;
+}
+.conta {
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding-inline: 4px;
+  border: 2px solid currentColor;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+/* O item tem 40 px dentro da barra de 48: a área de toque vai até a borda da barra. */
+.toque {
+  position: relative;
+}
+.toque::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+/* ── Painel de ajustes ──────────────────────────────────────────────────── */
+
+.ajustes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-inline: 4px;
+  font-size: 15px;
+  font-weight: 550;
+}
+.ajustes .linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+}
+.ajustes label {
+  cursor: pointer;
+}
+.ajustes small {
+  display: block;
+  margin-top: 1px;
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 1.35;
+  opacity: 0.82;
+}
+/* No vidro, o painel tem uma placa lisa por baixo do texto. As abas são de vidro e ficam fora dela. */
+:root[data-estilo='vidro'] .casa .placa {
+  margin-inline: -8px;
+  padding: 2px 12px;
+  border-radius: 18px;
+  background: var(--superficie);
+  color: var(--sobre-superficie);
+}
+:root[data-estilo='vidro'] .casa .opcoes {
+  margin-top: 6px;
+}
+.opcoes {
+  display: flex;
+  width: 100%;
+}
+.opcoes [role='radio'] {
+  flex: 1;
+  padding-inline: 0;
+}
+.opcoes [role='radio']::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+/* ── Conjunto simples ───────────────────────────────────────────────────── */
+
+.s-campo,
+.s-grupo,
+.s-redondo,
+.s-solta {
+  background: var(--superficie);
+  color: var(--sobre-superficie);
+  box-shadow:
+    inset 0 0 0 1px var(--contorno),
+    var(--sombra);
+}
+.s-campo svg,
+.s-grupo svg,
+.s-redondo svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.s-campo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding-left: 16px;
+  border-radius: 24px;
+}
+.s-campo > svg {
+  color: var(--quieto);
+}
+.s-campo input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  background: none;
+  font-size: 16px;
+  font-weight: 500;
+  outline: none;
+  text-overflow: ellipsis;
+}
+.s-campo input::placeholder {
+  color: var(--quieto);
+  font-weight: 450;
+}
+.s-campo:has(input:focus-visible) {
+  outline: 3px solid var(--ligado);
+  outline-offset: 1px;
+}
+.s-campo button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 24px;
+  color: var(--quieto);
+}
+.s-grupo {
+  display: flex;
+  flex: 1;
+  height: 48px;
+  border-radius: 24px;
+}
+.s-grupo button {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  height: 48px;
+  border-radius: 24px;
+}
+.s-grupo [aria-disabled='true'] {
+  color: var(--desligado);
+  cursor: default;
+}
+.s-redondo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 24px;
+}
+.s-grupo button:not([aria-disabled='true']) svg,
+.s-redondo > * {
+  transition: transform 0.36s var(--mola);
+}
+.s-grupo button:not([aria-disabled='true']):active svg,
+.s-redondo:active > * {
+  transform: scale(0.8);
+  transition-duration: 0.08s;
+}
+@media (orientation: landscape), (min-width: 900px) {
+  .s-grupo {
+    flex: none;
+  }
+  .s-grupo button {
+    width: 56px;
+  }
+}
+
+/* Menu e painel nascem do botão. A transição, invertida no meio, volta de onde está. */
+.s-solta {
+  border-radius: 24px;
+  outline: none;
+  transform-origin: var(--transform-origin);
+  transition:
+    transform var(--mola-tempo) var(--mola),
+    opacity 0.14s ease-out;
+}
+.s-solta:is([data-starting-style], [data-ending-style]) {
+  transform: scale(0.35);
+  opacity: 0;
+}
+.s-solta[data-ending-style] {
+  transition:
+    transform 0.24s ease-in,
+    opacity 0.18s ease-in 0.04s;
+}
+.s-menu {
+  min-width: 240px;
+  padding: 6px;
+}
+.s-painel {
+  width: 21.5rem;
+  max-width: calc(100vw - 1rem);
+  padding: 16px;
+}
+.s-titulo {
+  padding: 0 4px 12px;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.s-titulo-grupo {
+  padding: 8px 14px 4px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--quieto);
+}
+.s-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 48px;
+  padding-inline: 14px;
+  border-radius: 18px;
+  font-size: 15px;
+  font-weight: 550;
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+}
+.s-item svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.s-item[data-highlighted] {
+  background: var(--tocado);
+}
+.s-item[data-disabled] {
+  color: var(--desligado);
+  cursor: default;
+}
+.s-marca {
+  margin-left: auto;
+}
+.s-ponto {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: currentColor;
+}
+.s-risco {
+  height: 1px;
+  margin: 4px 14px;
+  background: var(--risco);
+}
+
+.s-chave {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 60px;
+  height: 32px;
+  border-radius: 16px;
+  background: var(--desligado);
+  cursor: pointer;
+}
+.s-chave::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  background: var(--ligado);
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+.s-chave::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 32px;
+  height: 26px;
+  border-radius: 13px;
+  background: #fff;
+  transition: transform 0.42s var(--mola);
+}
+.s-chave:checked::before {
+  opacity: 1;
+}
+.s-chave:checked::after {
+  transform: translateX(22px);
+}
+.s-chave:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.s-opcoes {
+  position: relative;
+  display: flex;
+  padding: 4px;
+  border-radius: 24px;
+  background: var(--tocado);
+}
+.s-opcoes button {
+  position: relative;
+  flex: 1;
+  height: 40px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.s-opcoes button::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+.s-opcoes-marca {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--segmented-control-indicator-width);
+  height: var(--segmented-control-indicator-height);
+  transform: translate(var(--segmented-control-indicator-left), var(--segmented-control-indicator-top));
+  border-radius: 20px;
+  background: var(--superficie);
+  box-shadow:
+    0 0 0 1.5px var(--ligado),
+    0 1px 3px #0003;
+  transition: transform 0.42s var(--mola);
+}
+
+/* ── Site aberto ────────────────────────────────────────────────────────── */
+
+.palco {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  --barra: 64px;
+}
+.capa {
+  position: absolute;
+  inset: 0;
+  background: var(--fundo);
+  transform-origin: 0 0;
+  transform: scale(1, 0.07);
+  opacity: 0;
+  transition:
+    transform var(--mola-seca-tempo) var(--mola-seca),
+    opacity 0.16s ease-out;
+}
+.palco[data-aberto] .capa {
+  transform: scale(1, 1);
+  opacity: 1;
+}
+
+.rolagem {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    transform 0.2s ease-in,
+    opacity 0.12s ease-in;
+}
+.palco[data-aberto] .rolagem {
+  opacity: 1;
+  transform: none;
+  transition:
+    transform var(--mola-tempo) var(--mola) 0.12s,
+    opacity 0.2s ease-out 0.14s;
+}
+
+/* Barra presa à borda, de cor chapada. A borda de baixo mostra o rabo enquanto a página carrega. */
+.barras-do-site {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  background: var(--superficie);
+  box-shadow: 0 1px 0 var(--contorno);
+  transform: translateY(-110%);
+  transition: transform var(--mola-seca-tempo) var(--mola-seca);
+}
+.barras-do-site.embaixo {
+  inset: auto 0 0;
+  box-shadow: 0 -1px 0 var(--contorno);
+  transform: translateY(110%);
+}
+.palco[data-aberto] .barras-do-site {
+  transform: none;
+}
+.palco[data-aberto][data-recolhida] .barras-do-site {
+  transform: translateY(-101%);
+}
+.palco[data-aberto][data-recolhida] .barras-do-site.embaixo {
+  transform: translateY(101%);
+}
+.barras-do-site .barra {
+  max-width: 1100px;
+  margin-inline: auto;
+  padding: 8px max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left));
+  gap: 4px;
+}
+.barras-do-site .barra-topo {
+  padding-top: calc(8px + env(safe-area-inset-top));
+}
+.barras-do-site .barra-baixo {
+  padding-bottom: calc(8px + env(safe-area-inset-bottom));
+}
+.barras-do-site :is(.s-grupo, .s-redondo) {
+  background: none;
+  box-shadow: none;
+}
+.barras-do-site .s-campo {
+  background: var(--tocado);
+  box-shadow: none;
+}
+.carga {
+  position: absolute;
+  inset: auto 0 -5px;
+  height: 5px;
+  overflow: hidden;
+  animation: carga-some 0.25s ease-out 1.15s forwards;
+}
+.carga::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(to right, var(--cafe) 0 28px, var(--ruivo) 28px 56px, var(--cafe) 56px 84px, var(--palha) 84px 112px);
+  border-radius: 0 3px 3px 0;
+  animation: carga-anda 1.1s cubic-bezier(0.3, 0.1, 0.2, 1) both;
+}
+:root[data-theme='dark'] .carga::before {
+  background: repeating-linear-gradient(to right, #ffe9cd 0 28px, #f08b4e 28px 56px);
+}
+@keyframes carga-anda {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes carga-some {
+  to {
+    opacity: 0;
+  }
+}
+
+/* A página é outro mundo: letra com serifa e papel. Não usa nada do navegador. */
+.pagina {
+  min-height: 100%;
+  padding: calc(var(--barra) + env(safe-area-inset-top)) 0 calc(var(--barra) + env(safe-area-inset-bottom));
+  background: #fffdf9;
+  color: #2a211d;
+  font-family: ui-serif, 'Noto Serif', Georgia, serif;
+  font-size: 18px;
+  line-height: 1.6;
+}
+:root[data-theme='dark'] .pagina {
+  background: #171210;
+  color: #ede4dc;
+}
+.palco[data-deitado] .pagina {
+  padding-bottom: 0;
+}
+.pagina > header {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 232px;
+  padding: 24px max(24px, calc((100% - 640px) / 2)) 28px;
+  overflow: hidden;
+  background: var(--fundo);
+  color: var(--sobre);
+}
+.pagina > header svg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 150px;
+  height: 150px;
+}
+.pagina > header circle {
+  fill: var(--fundo);
+}
+.pagina > header p {
+  position: relative;
+  font-size: 16px;
+}
+.pagina h2 {
+  position: relative;
+  max-width: 16em;
+  font-size: clamp(30px, 8.4vw, 44px);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding: 28px max(24px, calc((100% - 640px) / 2)) 48px;
+}
+.corpo .resumo {
+  font-size: 20px;
+  line-height: 1.45;
+}
+.corpo h3 {
+  margin-bottom: 6px;
+  font-size: 22px;
+  font-weight: 700;
+}
+.corpo section > p + p {
+  margin-top: 1em;
+}
+.corpo dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 10px 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+.corpo dd {
+  text-align: right;
+}
+.corpo li button {
+  min-height: 48px;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.corpo footer {
+  font-size: 15px;
+  opacity: 0.75;
+}
+
+/* ── Animações reduzidas e desligadas ───────────────────────────────────── */
+
+[data-animacoes='reduzidas'] {
+  & .s-grupo svg,
+  & .s-redondo > *,
+  & .s-chave::after,
+  & .s-opcoes-marca,
+  & .barras-do-site {
+    transition: none !important;
+    transform: none;
+  }
+  & .s-chave:checked::after {
+    transform: translateX(22px);
+  }
+  & .s-opcoes-marca {
+    transform: translate(var(--segmented-control-indicator-left), var(--segmented-control-indicator-top));
+  }
+  & .s-redondo:active > * {
+    transform: none;
+  }
+  & .s-solta {
+    transform: none !important;
+    transition: opacity 0.14s linear;
+  }
+  & .capa {
+    transform: none;
+    opacity: 0;
+    transition: opacity 0.16s linear;
+  }
+  & .palco[data-aberto] .capa {
+    transform: none;
+  }
+  & .rolagem,
+  & .palco[data-aberto] .rolagem {
+    transform: none;
+    transition: opacity 0.16s linear;
+  }
+  & .palco:not([data-aberto]) .barras-do-site {
+    opacity: 0;
+    transform: none;
+  }
+  & .carga::before {
+    animation: none;
+  }
+  /* As letras dos botões de vidro aparecem sem desfoque, como o próprio componente faz pelo sistema. */
+  & :is([data-glass-in], [data-glass-letter]) {
+    animation: glass-fade 0.15s ease-out both;
+  }
+}
+
+[data-animacoes='desligadas'] :is(*, *::before, *::after) {
+  transition: none !important;
+  animation: none !important;
+}
+[data-animacoes='desligadas'] .carga {
+  display: none;
+}
+
+@media (forced-colors: active) {
+  .s-campo,
+  .s-grupo,
+  .s-redondo,
+  .s-solta {
+    border: 1px solid;
+  }
+}
