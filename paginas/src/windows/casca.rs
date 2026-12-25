@@ -17,7 +17,7 @@ use tauri::async_runtime;
 use webview2_com::take_pwstr;
 use windows::{
     Win32::{
-        Foundation::{ERROR_CANCELLED, ERROR_NO_ASSOCIATION, HWND},
+        Foundation::{ERROR_CANCELLED, ERROR_NO_ASSOCIATION, HWND, RPC_E_CHANGED_MODE},
         Graphics::Imaging::{
             CLSID_WICImagingFactory, GUID_ContainerFormatJpeg, GUID_ContainerFormatPng,
             GUID_WICPixelFormat24bppBGR, GUID_WICPixelFormat32bppBGRA, IWICImagingFactory,
@@ -32,9 +32,9 @@ use windows::{
         UI::{
             Shell::{
                 ASSOCF_IS_PROTOCOL, ASSOCSTR_FRIENDLYAPPNAME, AssocQueryStringW,
-                Common::COMDLG_FILTERSPEC, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM,
-                FOS_NOCHANGEDIR, FileOpenDialog, IFileOpenDialog, ILFree, SEE_MASK_FLAG_NO_UI,
-                SEE_MASK_NOASYNC, SHCreateMemStream, SHELLEXECUTEINFOW, SHOpenFolderAndSelectItems,
+                Common::COMDLG_FILTERSPEC, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR,
+                FileOpenDialog, IFileOpenDialog, ILFree, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC,
+                SHCreateMemStream, SHELLEXECUTEINFOW, SHOpenFolderAndSelectItems,
                 SHParseDisplayName, SIGDN_FILESYSPATH, ShellExecuteExW,
             },
             WindowsAndMessaging::SW_SHOWNORMAL,
@@ -68,9 +68,12 @@ pub fn em_outro_fio<T: Send + 'static>(
 }
 
 fn com_com<T>(modo: COINIT, fazer: impl FnOnce() -> Resultado<T>) -> Resultado<T> {
-    unsafe { CoInitializeEx(None, modo) }
-        .ok()
-        .map_err(interno)?;
+    let ligou = unsafe { CoInitializeEx(None, modo) };
+    // O fio já estava ligado de outro jeito, por outra parte do app. Serve assim mesmo.
+    if ligou == RPC_E_CHANGED_MODE {
+        return fazer();
+    }
+    ligou.ok().map_err(interno)?;
     let r = fazer();
     unsafe { CoUninitialize() };
     r

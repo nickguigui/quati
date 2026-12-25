@@ -14,10 +14,10 @@ Versão de teste até existir a chave definitiva: identificador `app.prova.fase1
 
 | Papel | Pastas |
 |---|---|
-| CEO | `*.md`, `Cargo.toml` da raiz, `paginas/src/` menos `windows.rs`, `paginas/permissions/`, `paginas/build.rs` |
+| CEO | `*.md`, `Cargo.toml` da raiz, `paginas/src/` menos `windows/`, `paginas/permissions/`, `paginas/build.rs` |
 | Back-end núcleo | `nucleo/`, `app/` menos o que está abaixo |
 | Back-end Android | `paginas/android/`, `app/gen/android/`, `app/package.json` |
-| Back-end Windows | `paginas/src/windows.rs` |
+| Back-end Windows | `paginas/src/windows/` |
 | Front-end | `interface/`, menos `interface/src/estilos/` e `interface/src/marca/`; `idiomas/pt-BR.json` |
 | Design | `interface/src/estilos/`, `interface/src/marca/`, `app/icons/`; depois do Front-end, os seis arquivos de `idiomas/` |
 | GitHub | `.github/` |

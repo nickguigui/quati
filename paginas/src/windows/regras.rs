@@ -1,8 +1,11 @@
 //! O que é só conta com texto e caminho. Fica separado para os testes rodarem fora do Windows.
 
 use crate::endereco;
+use serde_json::Value;
 use std::{
     fmt::Write,
+    fs::File,
+    io::{self, Read, Seek, SeekFrom},
     path::{Path, PathBuf},
     time::{Duration, Instant},
 };
@@ -408,7 +411,107 @@ pub fn trecho(cabecalho: &str, tamanho: u64) -> Trecho {
     }
 }
 
+/// A resposta passa inteira pela memória. Vídeo grande vem aos pedaços e não chega perto disto.
+const MAXIMO_RESPOSTA: u64 = 256 * 1024 * 1024;
+
+pub struct Resposta {
+    pub codigo: i32,
+    pub cabecalhos: String,
+    pub corpo: Vec<u8>,
+}
+
+/// Nada fica guardado no motor, e nenhum outro site consegue usar os arquivos.
+const CABECALHOS: &str = "Cache-Control: no-store\n\
+    X-Content-Type-Options: nosniff\n\
+    Cross-Origin-Resource-Policy: same-origin\n\
+    Referrer-Policy: same-origin\n\
+    Accept-Ranges: bytes";
+
+pub fn vazia(codigo: i32, mais: &str) -> Resposta {
+    Resposta {
+        codigo,
+        cabecalhos: format!("{CABECALHOS}\nContent-Length: 0{mais}"),
+        corpo: Vec::new(),
+    }
+}
+
+pub fn servir(raiz: &Path, url: &str, metodo: &str, faixa: &str) -> Resposta {
+    if !matches!(metodo, "GET" | "HEAD") {
+        return vazia(405, "\nAllow: GET, HEAD");
+    }
+    let arquivo = Url::parse(url)
+        .ok()
+        .and_then(|url| arquivo_local(raiz, url.path()));
+    arquivo
+        .and_then(|arquivo| ler(&arquivo, metodo == "HEAD", faixa).ok())
+        .unwrap_or_else(|| vazia(404, ""))
+}
+
+fn ler(caminho: &Path, so_cabecalhos: bool, faixa: &str) -> io::Result<Resposta> {
+    let mut arquivo = File::open(caminho)?;
+    let total = arquivo.metadata()?.len();
+    let (codigo, de, quantos) = match trecho(faixa, total) {
+        Trecho::Impossivel => return Ok(vazia(416, &format!("\nContent-Range: bytes */{total}"))),
+        Trecho::Parte(de, ate) => (206, de, (ate - de + 1).min(MAXIMO_RESPOSTA)),
+        Trecho::Inteiro if total > MAXIMO_RESPOSTA && !so_cabecalhos => return Ok(vazia(413, "")),
+        Trecho::Inteiro => (200, 0, total),
+    };
+    let mut corpo = Vec::new();
+    if !so_cabecalhos {
+        arquivo.seek(SeekFrom::Start(de))?;
+        arquivo.take(quantos).read_to_end(&mut corpo)?;
+    }
+    let nome = caminho.file_name().unwrap_or_default().to_string_lossy();
+    let tipo = tipo(&nome);
+    // Quem não diz as letras que usa apareceria com os acentos trocados.
+    let letras =
+        if codigo == 200 && tipo.starts_with("text/") && std::str::from_utf8(&corpo).is_ok() {
+            "; charset=utf-8"
+        } else {
+            ""
+        };
+    let tamanho = if so_cabecalhos {
+        quantos
+    } else {
+        corpo.len() as u64
+    };
+    let mut cabecalhos =
+        format!("{CABECALHOS}\nContent-Type: {tipo}{letras}\nContent-Length: {tamanho}");
+    if codigo == 206 {
+        let ate = (de + tamanho).saturating_sub(1);
+        cabecalhos += &format!("\nContent-Range: bytes {de}-{ate}/{total}");
+    }
+    Ok(Resposta {
+        codigo,
+        cabecalhos,
+        corpo,
+    })
+}
+
 // --------------------------------------------------------------------------- outros
+
+/// Endereços de antes e de depois do atual, na resposta de `Page.getNavigationHistory`. O mais
+/// próximo fica por último nas duas listas.
+pub fn enderecos(historico: &Value) -> (Vec<String>, Vec<String>) {
+    let atual = historico["currentIndex"].as_u64().unwrap_or(0) as usize;
+    let (mut antes, mut adiante) = (Vec::new(), Vec::new());
+    for (i, pagina) in historico["entries"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        let url = pagina["url"].as_str().unwrap_or_default();
+        // O começo vazio de todo WebView também está na lista.
+        if i == atual || endereco::conferir(url).is_err() {
+            continue;
+        }
+        let lista = if i < atual { &mut antes } else { &mut adiante };
+        lista.push(url.to_owned());
+    }
+    adiante.reverse();
+    (antes, adiante)
+}
 
 /// O texto vem do site e pode ter megabytes.
 pub fn cortar(mut texto: String, maximo: usize) -> String {
@@ -796,6 +899,82 @@ mod testes {
     }
 
     #[test]
+    fn serve_arquivo_e_pedacos() {
+        let pasta = pasta_de_teste("serve");
+        let grave = |nome: &str, bytes: &[u8]| fs::write(pasta.join(nome), bytes).unwrap();
+        grave("a.html", "<p>ação".as_bytes());
+        grave("velho.html", b"<p>a\xe7\xe3o");
+        grave("v.mp4", b"0123456789");
+        let pedir = |nome: &str, metodo: &str, faixa: &str| {
+            servir(&pasta, &format!("https://m/{nome}"), metodo, faixa)
+        };
+        let tem = |r: &Resposta, linha: &str| r.cabecalhos.lines().any(|l| l == linha);
+
+        let r = pedir("a.html?x=1#y", "GET", "");
+        assert_eq!(r.codigo, 200);
+        assert_eq!(r.corpo, "<p>ação".as_bytes());
+        assert!(tem(&r, "Content-Type: text/html; charset=utf-8"));
+        assert!(tem(&r, "Cross-Origin-Resource-Policy: same-origin"));
+        // Outras letras: quem decide é o motor.
+        assert!(tem(
+            &pedir("velho.html", "GET", ""),
+            "Content-Type: text/html"
+        ));
+
+        let r = pedir("v.mp4", "GET", "bytes=2-4");
+        assert_eq!((r.codigo, r.corpo.as_slice()), (206, &b"234"[..]));
+        assert!(tem(&r, "Content-Range: bytes 2-4/10") && tem(&r, "Content-Length: 3"));
+        let r = pedir("v.mp4", "HEAD", "");
+        assert!(r.codigo == 200 && r.corpo.is_empty() && tem(&r, "Content-Length: 10"));
+        let r = pedir("v.mp4", "GET", "bytes=10-");
+        assert!(r.codigo == 416 && tem(&r, "Content-Range: bytes */10"));
+
+        assert_eq!(pedir("nada.html", "GET", "").codigo, 404);
+        assert_eq!(pedir("%2e%2e/serve/a.html", "GET", "").codigo, 404);
+        assert_eq!(pedir("a.html", "POST", "").codigo, 405);
+    }
+
+    #[test]
+    fn arquivo_enorme_nao_enche_a_memoria() {
+        let pasta = pasta_de_teste("enorme");
+        // Só o tamanho: o disco não guarda os zeros.
+        let filme = File::create(pasta.join("f.mp4")).unwrap();
+        filme.set_len(MAXIMO_RESPOSTA * 4).unwrap();
+        let pedir = |metodo: &str, faixa: &str| servir(&pasta, "https://m/f.mp4", metodo, faixa);
+        assert_eq!(pedir("GET", "").codigo, 413);
+        assert_eq!(pedir("HEAD", "").codigo, 200);
+        let r = pedir("GET", "bytes=5-");
+        assert_eq!((r.codigo, r.corpo.len() as u64), (206, PEDACO));
+        let fim = format!("bytes=0-{}", MAXIMO_RESPOSTA * 3);
+        assert_eq!(pedir("GET", &fim).corpo.len() as u64, MAXIMO_RESPOSTA);
+        fs::remove_dir_all(pasta).unwrap();
+    }
+
+    #[test]
+    fn historico_do_motor_vira_duas_listas() {
+        let entradas = |urls: &[&str]| -> Vec<Value> {
+            urls.iter()
+                .map(|u| serde_json::json!({ "url": u }))
+                .collect()
+        };
+        let lista = entradas(&[
+            "about:blank",
+            "https://a.com/",
+            "https://b.com/",
+            "https://c.com/",
+            "https://d.com/",
+            "file:///c:/x",
+            "https://e.com/",
+        ]);
+        let historico = serde_json::json!({ "currentIndex": 3, "entries": lista });
+        let (antes, adiante) = enderecos(&historico);
+        assert_eq!(antes, ["https://a.com/", "https://b.com/"]);
+        // O próximo a avançar é o último.
+        assert_eq!(adiante, ["https://e.com/", "https://d.com/"]);
+        assert_eq!(enderecos(&Value::Null), (vec![], vec![]));
+    }
+
+    #[test]
     fn freio_solta_com_clique_ou_descanso() {
         let inicio = Instant::now();
         let em = |s| inicio + Duration::from_secs(s);
@@ -815,7 +994,8 @@ mod testes {
     }
 
     fn pasta_de_teste(nome: &str) -> PathBuf {
-        let pasta = std::env::temp_dir().join(format!("quati-regras-{}-{nome}", std::process::id()));
+        let pasta =
+            std::env::temp_dir().join(format!("quati-regras-{}-{nome}", std::process::id()));
         let _ = fs::remove_dir_all(&pasta);
         fs::create_dir_all(&pasta).unwrap();
         pasta.canonicalize().unwrap()
