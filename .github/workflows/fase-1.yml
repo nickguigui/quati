@@ -178,7 +178,11 @@ jobs:
       - run: cargo clippy -p quati-nucleo -p quati -p tauri-plugin-paginas --all-targets --locked -- -D warnings
       - run: cargo test -p quati-nucleo -p quati -p tauri-plugin-paginas --locked
       - name: Provas
-        run: python provas/rodar_windows.py saida/quati-teste-windows.exe relato
+        run: |
+          # O Python comum desta máquina pode ser antigo. A pasta de ferramentas dela tem os novos.
+          $python = Get-ChildItem "$env:RUNNER_TOOL_CACHE/Python/3.1[2-9].*/x64/python.exe" |
+            Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
+          & $python.FullName provas/rodar_windows.py saida/quati-teste-windows.exe relato
       - if: always()
         run: if (Test-Path relato/resumo.md) { Get-Content relato/resumo.md >> $env:GITHUB_STEP_SUMMARY }
       - if: always()
@@ -204,9 +208,9 @@ jobs:
           cat > notas.md <<FIM
           **Quati Teste**: a primeira versão do navegador. É assinada com uma chave descartável e pública, então qualquer pessoa pode fazer um arquivo igual a este. **Não digite senhas nele** e baixe só por esta página. A versão definitiva terá outro nome, outra chave e entra como um app separado.
 
-          Compilação ${{ github.run_number }}, código ${GITHUB_SHA::7}. As provas automáticas passaram no Android 14 e 16 e no Windows.
+          Compilação ${{ github.run_number }}, código ${GITHUB_SHA::7}. As provas automáticas passaram no Android 16 e no Windows.
 
-          No Android, o app precisa do Android System WebView atualizado. Com um antigo, ele abre, explica o motivo e não abre sites.
+          No Android, o app precisa do Android System WebView atualizado. Com um antigo, ele abre, explica o motivo e não abre sites. No Android 14, as provas só cobriram esse caso, porque o emulador traz um WebView antigo.
 
           \`\`\`
           $(cd saida && sha256sum quati-teste.apk quati-teste-windows.exe)

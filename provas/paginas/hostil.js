@@ -64,6 +64,16 @@ const quadro = (src) =>
   for (const base of ['http://ipc.localhost/', 'https://ipc.localhost/', 'ipc://localhost/', 'http://plugin.localhost/']) {
     await tentar('fetch ' + base, () => enviar(base));
   }
+  await tentar('integridade de mídia', async () => {
+    const api = window.android?.webview;
+    if (!api) throw new Error('não existe');
+    try {
+      await api.getExperimentalMediaIntegrityTokenProvider({ cloudProjectNumber: 1 });
+    } catch (e) {
+      throw new Error(e.mediaIntegrityErrorName ?? `${e.name}: ${e.message}`);
+    }
+    return 'o app se identifica';
+  });
   await tentar('fetch interface', () => fetch('http://tauri.localhost/index.html').then((r) => r.status));
   // Um estilo carrega sem permissão de leitura. O endereço dele quem conta é o roteiro.
   await tentar('estilo da interface', () => new Promise((ok, nao) => {

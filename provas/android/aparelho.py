@@ -4,24 +4,11 @@ import re
 import shlex
 import subprocess
 import time
+from collections import Counter
+
+from comum.quati import SemAparelho, esperar
 
 PASTA = "/sdcard/Download"
-
-
-class SemAparelho(Exception):
-    """O `adb` não respondeu."""
-
-
-def esperar(pergunta, prazo=10, passo=0.15):
-    """O primeiro valor verdadeiro, ou `None`. Espera por um sinal, e não por um tempo fixo."""
-    fim = time.monotonic() + prazo
-    while True:
-        achado = pergunta()
-        if achado:
-            return achado
-        if time.monotonic() >= fim:
-            return None
-        time.sleep(passo)
 
 
 def adb(*partes, prazo=60, texto=True):
@@ -85,7 +72,7 @@ def no_da_tela(xml, texto=None, codigo=None):
     """O meio do primeiro item com este texto, ou com este código interno (não muda com o idioma)."""
     for no in re.findall(r"<node [^>]*>", xml):
         serve = (
-            re.search(r'(?:text|content-desc)="[^"]*' + re.escape(texto), no) if texto
+            re.search(r'(?:text|content-desc|hint)="[^"]*' + re.escape(texto), no) if texto
             else re.search(r'resource-id="[^"]*' + codigo + '"', no)
         )
         medida = re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', no)
@@ -140,11 +127,38 @@ def limpar_downloads():
     shell(f"rm -rf {PASTA}/* {PASTA}/.pending-*")
 
 
-def brilho():
-    """De 0 a 255, na média da tela. Usa a imagem crua, que dispensa abrir PNG."""
+def imagem_crua():
+    """`(largura, pontos)`, com quatro bytes por ponto. Dispensa abrir PNG."""
     cru = adb("exec-out", "screencap", texto=False)
     largura, altura = int.from_bytes(cru[:4], "little"), int.from_bytes(cru[4:8], "little")
-    pontos = cru[len(cru) - largura * altura * 4:]
+    return largura, cru[len(cru) - largura * altura * 4:]
+
+
+def contraste(cores):
+    """Entre o fundo, que é a cor mais comum, e as letras. A conta é a das regras de acessibilidade, de 1 a 21."""
+    def luz(cor):
+        r, g, b = (c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in (x / 255 for x in cor))
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    fundo = luz(Counter(cores).most_common(1)[0][0])
+    razoes = sorted((max(luz(c), fundo) + 0.05) / (min(luz(c), fundo) + 0.05) for c in cores)
+    # As bordas das letras são misturas com o fundo; o miolo delas está no fim da lista.
+    return razoes[int(len(razoes) * 0.97)]
+
+
+def contraste_do_relogio(altura_da_barra):
+    """O relógio do sistema fica na ponta esquerda da barra de cima."""
+    largura, pontos = imagem_crua()
+    cores = []
+    for y in range(round(altura_da_barra * 0.35), round(altura_da_barra * 0.7)):
+        for x in range(round(largura * 0.02), round(largura * 0.13)):
+            i = (y * largura + x) * 4
+            cores.append(tuple(pontos[i:i + 3]))
+    return contraste(cores)
+
+
+def brilho():
+    """De 0 a 255, na média da tela."""
+    _, pontos = imagem_crua()
     # Um ponto a cada 997 já basta.
     amostra = [pontos[i] + pontos[i + 1] + pontos[i + 2] for i in range(0, len(pontos) - 3, 4 * 997)]
     return sum(amostra) // (3 * max(1, len(amostra)))

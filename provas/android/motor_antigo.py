@@ -1,12 +1,13 @@
 """Android com o motor antigo: sites e interface dividiriam o processo, então nenhum site abre."""
 
+from comum.quati import esperar
 from comum.relatorio import controle, exigir
+from comum.roteiro import prova
 from comum.servidor import A
 
 from . import aparelho
-from .aparelho import esperar, na_frente, travadas
+from .aparelho import na_frente, travadas
 from .quati import APP
-from .roteiro import HTML, abrir_com, prova
 
 M = "android-14"
 
@@ -16,7 +17,7 @@ def reconhece(q):
     i = q.pagina("informacoes")
     controle(i["perfilSeparado"] is False, f"este motor tem perfis separados, e a prova é para o que não tem: {i['motor']}")
     exigir(q.achar("button", "barra.menu"), "a tela inicial não apareceu")
-    aparelho.capturar(q.saida / "inicio.png")
+    q.fotografar("inicio")
     return f"motor {i['motor']}, {i['sistema']}"
 
 
@@ -30,7 +31,7 @@ def recusa(q):
         "segundo plano": q.recusa("plugin:paginas|abrir", url=A + "/nada.html", fundo=True),
     }
     desde = q.marca()
-    abrir_com(q.arquivos.simples(), HTML)
+    q.abrir_com(q.arquivos.simples())
     arquivo = q.aviso("resposta", desde, 15, lambda a: a["texto"].startswith(("motor_", "arquivo_")))
     vistos["arquivo da pessoa"] = arquivo and arquivo["texto"]
     exigir(set(vistos.values()) == {"motor_antigo"}, str(vistos))
@@ -41,9 +42,10 @@ def recusa(q):
 
 @prova(M, "A tela explica o motor antigo")
 def explica(q):
+    q.reabrir()  # o aviso do arquivo recusado também tem um botão Fechar
     q.digitar_endereco(A + "/nada.html")
     exigir(q.achar("heading", "motor.titulo"), "digitar um endereço não explicou nada")
-    aparelho.capturar(q.saida / "motor-antigo.png")
+    q.fotografar("motor-antigo")
     codigo = None
     desde = q.marca()
     q.tocar("button", "motor.atualizar")

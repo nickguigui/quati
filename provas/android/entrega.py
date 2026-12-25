@@ -9,13 +9,14 @@ import re
 import subprocess
 from pathlib import Path
 
+from comum.quati import IDIOMAS, esperar
 from comum.relatorio import NaoDeu, controle, exigir
+from comum.roteiro import prova
 from comum.servidor import A
 
 from . import aparelho
-from .aparelho import adb, arvore, esperar, na_frente, no_da_tela, shell, tecla, tocar_na_tela
+from .aparelho import adb, arvore, na_frente, no_da_tela, shell, tecla, tocar_na_tela
 from .quati import APP
-from .roteiro import prova
 
 E = "entrega"
 
@@ -68,13 +69,13 @@ def inspecao(q):
 @prova(E, "O APK de entrega abre um site")
 def fumaca(q):
     """Pela tela, como a pessoa, no arquivo que ela vai baixar."""
-    q.idioma = "en" if (Path(__file__).resolve().parents[2] / "idiomas" / "en.json").exists() else "pt-BR"
+    q.idioma = "en" if (IDIOMAS / "en.json").exists() else "pt-BR"
     exigir(tocar_na_tela(q.texto("primeira.pular"), prazo=30), "a primeira abertura não apareceu")
     exigir(esperar(lambda: no_da_tela(arvore(), q.texto("primeira.busca")), 10), "Pular não foi para o segundo passo")
     tocar_na_tela(q.texto("primeira.pular"))
     exigir(tocar_na_tela(q.texto("primeira.comecar")), "o último passo não apareceu")
     exigir(esperar(lambda: no_da_tela(arvore(), q.texto("barra.menu")), 10), "a tela inicial não apareceu")
-    aparelho.capturar(q.saida / "inicio.png")
+    q.fotografar("inicio")
     s = q.servidor_de_provas
     inicio = len(s.pedidos)
     exigir(tocar_na_tela(q.texto("endereco.nome")), "não achei a barra de endereço")
@@ -83,6 +84,6 @@ def fumaca(q):
     tecla("ENTER")
     exigir(s.chegou(lambda p: p["dados"].get("de") == "entrega", 20, inicio), "o site não abriu")
     exigir(esperar(lambda: "PÁGINA BOA" in arvore(), 15), "o site abriu, mas não aparece")
-    aparelho.capturar(q.saida / "site.png")
+    q.fotografar("site")
     exigir(na_frente().startswith(APP) and not aparelho.travadas(APP), "o app fechou ou travou")
     return "primeira abertura, barra e site na tela"

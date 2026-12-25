@@ -8,12 +8,13 @@ import hashlib
 import json
 import random
 import ssl
+import shutil
 import subprocess
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 PAGINAS = Path(__file__).resolve().parent.parent / "paginas"
 PORTA = 8099
@@ -48,6 +49,8 @@ class Servidor:
         self.pedidos = []
         #: O que as páginas contaram, por nome.
         self.recados = {}
+        self.anexos = {}
+        self.nomes = {}
         self.pedidos_ruins = []
         self.contatos_ruins = 0
         self._vezes = {}
@@ -95,8 +98,10 @@ class Servidor:
     def _certificado(pasta):
         """Feito na hora e jogado fora com a pasta: nenhuma chave entra no Git."""
         arquivo = Path(pasta) / "certificado-ruim.pem"
+        # No Windows do GitHub ele vem com o Git, fora da lista de programas.
+        openssl = shutil.which("openssl") or r"C:\Program Files\Git\usr\bin\openssl.exe"
         subprocess.run(
-            ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=localhost",
+            [openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=localhost",
              "-addext", "subjectAltName=DNS:localhost", "-keyout", str(arquivo) + ".chave", "-out", str(arquivo) + ".cert"],
             check=True, capture_output=True,
         )
@@ -174,6 +179,26 @@ class Servidor:
 
             def rota_pequeno(self, _):
                 self.anexo(PEQUENO, self.dados.get("nome", "pequeno.bin"))
+
+            def rota_anexo(self, _):
+                """Qualquer letra no nome, como um servidor mal-intencionado mandaria."""
+                nome = self.dados["nome"]
+                self.responder(200, "application/octet-stream", dono.anexos.get(nome, PEQUENO),
+                               Content_Disposition=f"attachment; filename*=UTF-8''{quote(nome, safe='')}")
+
+            def rota_acento(self, _):
+                """O mesmo nome nas três escritas que os servidores usam."""
+                nome, como = dono.nomes[self.dados["chave"]], self.dados["como"]
+                valor = {
+                    # O Python só manda latin-1 em cabeçalho, então os bytes de UTF-8 vão disfarçados.
+                    "utf-8": f'filename="{nome.encode().decode("latin-1")}"',
+                    "latin-1": f'filename="{nome}"',
+                    "filename*": f"filename*=UTF-8''{quote(nome, safe='')}",
+                }[como]
+                self.responder(200, "application/octet-stream", PEQUENO, Content_Disposition=f"attachment; {valor}")
+
+            def rota_vazio(self, _):
+                self.responder(404, "text/html", b"")
 
             def rota_grande(self, _):
                 self.anexo(GRANDE, self.dados.get("nome", "grande.bin"))

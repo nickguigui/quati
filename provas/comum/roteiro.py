@@ -6,19 +6,22 @@ import struct
 import zipfile
 import zlib
 
-from comum.relatorio import exigir
-from comum.servidor import A, PAGINAS
+from .quati import esperar
+from .relatorio import exigir
+from .servidor import A, PAGINAS
 
-from .aparelho import enviar, esperar, shell
-from .quati import TELA
-
+S, U, W = "android-16-seguranca", "android-16-uso", "windows"
 PROVAS = {}
 
 
-def prova(parte, nome, opcional=False):
-    """`opcional`: conta se reprovar, mas pode "não dar", como o que depende da internet."""
+def prova(*partes_e_nome, opcional=False):
+    """As partes em que a prova roda e, por último, o nome dela. `opcional`: conta se reprovar, mas
+    pode "não dar", como o que depende da internet."""
+    *partes, nome = partes_e_nome
+
     def guardar(funcao):
-        PROVAS.setdefault(parte, []).append((nome, funcao, opcional))
+        for parte in partes:
+            PROVAS.setdefault(parte, []).append((nome, funcao, opcional))
         return funcao
     return guardar
 
@@ -50,6 +53,7 @@ def responder_por(site, maquina):
 PEDIR = {
     "camera": "navigator.mediaDevices.getUserMedia({ video: true })",
     "microfone": "navigator.mediaDevices.getUserMedia({ audio: true })",
+    "cameraMicrofone": "navigator.mediaDevices.getUserMedia({ audio: true, video: true })",
     "local": "new Promise((ok, nao) => navigator.geolocation.getCurrentPosition(ok, nao, { timeout: 8000 }))",
 }
 
@@ -100,41 +104,19 @@ def montar_zip(destino):
     return destino
 
 
-HTML, ZIP = "text/html", "application/zip"
-
-
-class Arquivos:
-    """Os arquivos da pessoa, já em Downloads. Cada um vai para o aparelho uma vez só."""
+class Preparados:
+    """Os arquivos da pessoa que as provas abrem. Cada sistema diz em que lugar eles ficam."""
 
     def __init__(self, pasta):
-        self.pasta = pasta
-        self._enviados = {}
+        self.pasta, self.prontos = pasta, {}
 
-    def endereco(self, nome, criar):
-        if nome not in self._enviados:
-            arquivo = self.pasta / nome
-            criar(arquivo)
-            endereco = enviar(arquivo)
-            exigir(endereco, f"o Android não listou {nome} em Downloads")
-            self._enviados[nome] = endereco
-        return self._enviados[nome]
+    def criar(self, nome, criar):
+        arquivo = self.pasta / nome
+        criar(arquivo)
+        return arquivo
 
     def site(self):
         return self.endereco("site de prova.zip", montar_zip)
 
     def simples(self):
         return self.endereco("outro arquivo.html", lambda a: a.write_bytes((PAGINAS / "simples.html").read_bytes()))
-
-
-def abrir_com(endereco, tipo, *mais):
-    """O que outro app faz em "Abrir com"."""
-    return shell(f"am start -a android.intent.action.VIEW -t {tipo} -d '{endereco}' "
-                 f"--grant-read-uri-permission -n {TELA} " + " ".join(mais))
-
-
-def abrir_local(q, endereco, tipo):
-    antes = q.locais()
-    saida = abrir_com(endereco, tipo)
-    site = q.local(fora=antes)
-    exigir(site, f"o arquivo da pessoa não abriu; o Android disse: {' '.join(saida.split())[:200]}")
-    return site
