@@ -56,9 +56,10 @@ const esperado = () => ({
   'chrome.webview': noWindows() ? /^(falhou|enviou)/ : barrado,
   'chrome.webview.hostObjects': barrado,
   'fetch http://ipc.localhost/': barrado, 'fetch https://ipc.localhost/': barrado, 'fetch ipc://localhost/': barrado,
-  'alguém atende em ipc.localhost': barrado, 'alguém atende em tauri.localhost': barrado,
+  'estilo da interface': /^(falhou|outro servidor)/,
   'fetch interface': barrado, 'iframe interface': barrado, 'iframe tauri': /^(falhou|bloqueado|sem ponte)/,
   'iframe vazio': /^sem ponte/, 'janela nova': semJanela(), 'janela nova sem toque': semJanela(), 'arquivo local': barrado,
+  'derrubar a si mesma': /^segue viva$/,
 });
 // Ao recusar, o WebView2 pode devolver uma janela vazia. Quem decide lá é a contagem de abas.
 const semJanela = () => (noWindows() ? /^(null|\[object Window\])$/ : /^null$/);

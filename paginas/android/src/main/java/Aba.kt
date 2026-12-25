@@ -27,8 +27,8 @@ interface Dono {
     fun fechou(aba: Aba)
     fun caiu(aba: Aba, quebrou: Boolean)
     fun escolherArquivo(parametros: WebChromeClient.FileChooserParams, resposta: ValueCallback<Array<Uri>>)
-    fun telaCheia(vista: View, aviso: WebChromeClient.CustomViewCallback)
-    fun sairDaTelaCheia()
+    fun telaCheia(aba: Aba, vista: View, resposta: WebChromeClient.CustomViewCallback)
+    fun sairDaTelaCheia(aba: Aba)
 }
 
 /**
@@ -42,6 +42,13 @@ class Aba(val id: Int, val web: WebView, private val dono: Dono) {
     var titulo = ""
         private set
     var caida = false
+        private set
+
+    /**
+     * Domínio da página que está mesmo na tela. O `web.url` não serve: ele já mostra o próximo
+     * endereço enquanto a página antiga continua aberta.
+     */
+    var dominio = ""
         private set
 
     init {
@@ -117,12 +124,17 @@ class Aba(val id: Int, val web: WebView, private val dono: Dono) {
         override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean =
             r.url.scheme !in setOf("http", "https", "about", "blob", "data")
 
-        override fun onPageStarted(v: WebView, url: String, icone: Bitmap?) = dono.mudou(this@Aba)
+        override fun onPageStarted(v: WebView, url: String, icone: Bitmap?) {
+            dono.sairDaTelaCheia(this@Aba)
+            dono.mudou(this@Aba)
+        }
 
         override fun onPageFinished(v: WebView, url: String) = dono.mudou(this@Aba)
 
-        override fun doUpdateVisitedHistory(v: WebView, url: String, recarga: Boolean) =
+        override fun doUpdateVisitedHistory(v: WebView, url: String, recarga: Boolean) {
+            dominio = Uri.parse(url.removePrefix("blob:")).host.orEmpty()
             dono.mudou(this@Aba)
+        }
 
         /** Sem isto, a queda de um site fecha o app inteiro. */
         override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean {
@@ -157,9 +169,9 @@ class Aba(val id: Int, val web: WebView, private val dono: Dono) {
         }
 
         override fun onShowCustomView(vista: View, aviso: CustomViewCallback) =
-            dono.telaCheia(vista, aviso)
+            dono.telaCheia(this@Aba, vista, aviso)
 
-        override fun onHideCustomView() = dono.sairDaTelaCheia()
+        override fun onHideCustomView() = dono.sairDaTelaCheia(this@Aba)
     }
 
     companion object {

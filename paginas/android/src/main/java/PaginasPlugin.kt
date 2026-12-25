@@ -23,6 +23,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -80,17 +81,17 @@ class PedidoTexto {
 
 /** Cria e controla os WebViews de sites. Tudo aqui roda no fio da tela. */
 @TauriPlugin
-class PaginasPlugin(private val atividade: Activity) : Plugin(atividade), Dono {
+class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
+    private var atividade = atividade
     private lateinit var tela: WebView
     private var palco: Palco? = null
     private var canal: Channel? = null
     private val abas = LinkedHashMap<Int, Aba>()
     private var ativa: Aba? = null
     private var proximo = 1
-    private val medidor = Medidor(atividade)
+    private var medidor = Medidor(atividade)
 
-    private var vistaCheia: View? = null
-    private var avisoCheia: WebChromeClient.CustomViewCallback? = null
+    private var cheia: TelaCheia? = null
 
     private var respostaArquivo: ValueCallback<Array<Uri>>? = null
     private var seletor: ActivityResultLauncher<Intent>? = null
@@ -107,10 +108,38 @@ class PaginasPlugin(private val atividade: Activity) : Plugin(atividade), Dono {
         webView.post { montar() }
     }
 
+    /**
+     * O Android pode recriar a tela, por exemplo quando as cores do sistema mudam, e o Tauri não
+     * chama `load` de novo. Este é o primeiro aviso que traz a interface nova.
+     */
+    override fun onWebViewHistoryChanged(webView: WebView) {
+        val nova = webView.context as? Activity ?: return
+        if (!atividade.isDestroyed || nova.isDestroyed) return
+        atividade = nova
+        medidor = Medidor(atividade)
+        load(webView)
+    }
+
+    override fun onDestroy(activity: AppCompatActivity) {
+        if (activity !== atividade) return
+        canal = null
+        sairDaTelaCheia()
+        entregarArquivos(Activity.RESULT_CANCELED, null)
+        seletor = null
+        medidor.parar()
+        abas.values.forEach { it.destruir() }
+        abas.clear()
+        ativa = null
+        palco = null
+    }
+
     private fun montar() {
-        if (palco != null) return
+        if (palco != null || atividade.isDestroyed) return
         (tela.parent as? ViewGroup)?.removeView(tela)
-        val novo = Palco(atividade, tela) { avisarMargens() }
+        val novo = Palco(atividade, tela) {
+            cheia?.posicionar()
+            avisarMargens()
+        }
         atividade.findViewById<ViewGroup>(android.R.id.content).addView(
             novo,
             FrameLayout.LayoutParams(
@@ -126,7 +155,7 @@ class PaginasPlugin(private val atividade: Activity) : Plugin(atividade), Dono {
             componente,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    if (vistaCheia != null) sairDaTelaCheia()
+                    if (cheia != null) sairDaTelaCheia()
                     else avisar("voltar", JSObject())
                 }
             },
@@ -140,7 +169,8 @@ class PaginasPlugin(private val atividade: Activity) : Plugin(atividade), Dono {
     private fun naTela(invoke: Invoke, acao: () -> JSObject?) {
         atividade.runOnUiThread {
             try {
-                if (palco == null) montar()
+                montar()
+                checkNotNull(palco) { "tela_fechada" }
                 invoke.resolve(acao() ?: JSObject())
             } catch (e: Exception) {
                 invoke.reject(e.message ?: e.javaClass.simpleName)
@@ -206,6 +236,7 @@ class PaginasPlugin(private val atividade: Activity) : Plugin(atividade), Dono {
     }
 
     private fun ativar(nova: Aba?) {
+        if (cheia?.dona !== nova) sairDaTelaCheia()
         abas.values.forEach { it.mostrar(it === nova) }
         ativa = nova
         avisar("abas", JSObject().apply {
@@ -304,6 +335,7 @@ class PaginasPlugin(private val atividade: Activity) : Plugin(atividade), Dono {
             put("local", "https://${Aba.MAQUINA_LOCAL}/")
             put("perfilSeparado", WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
             put("mesmoProcesso", processos())
+            put("reabriu", Reabertura.reabriu(atividade))
         }
     }
 
@@ -425,6 +457,7 @@ class PaginasPlugin(private val atividade: Activity) : Plugin(atividade), Dono {
     override fun novaJanela(): WebView = criar().web
 
     override fun fechou(aba: Aba) {
+        sairDaTelaCheia(aba)
         abas.remove(aba.id)
         aba.destruir()
         ativar(if (ativa === aba) abas.values.lastOrNull() else ativa)
@@ -474,34 +507,43 @@ class PaginasPlugin(private val atividade: Activity) : Plugin(atividade), Dono {
         avisar("arquivo", JSObject().put("quantos", seguros.size) as JSObject)
     }
 
-    override fun telaCheia(vista: View, aviso: WebChromeClient.CustomViewCallback) {
-        if (vistaCheia != null) {
-            aviso.onCustomViewHidden()
+    override fun telaCheia(aba: Aba, vista: View, resposta: WebChromeClient.CustomViewCallback) {
+        if (aba !== ativa || cheia != null) {
+            // Só depois desta chamada: o motor ainda está no meio da entrada em tela cheia.
+            aba.web.post { resposta.onCustomViewHidden() }
             return
         }
-        vista.setBackgroundColor(Color.BLACK)
+        val nova = TelaCheia(aba, vista, resposta)
         atividade.findViewById<ViewGroup>(android.R.id.content).addView(
-            vista,
+            nova,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT,
             ),
         )
-        vistaCheia = vista
-        avisoCheia = aviso
+        cheia = nova
         barrasDoSistema(false)
-        avisar("telaCheia", JSObject().put("ligada", true) as JSObject)
+        avisarTelaCheia(true, nova.dominio)
     }
 
-    override fun sairDaTelaCheia() {
-        val vista = vistaCheia ?: return
-        vistaCheia = null
-        (vista.parent as? ViewGroup)?.removeView(vista)
-        avisoCheia?.onCustomViewHidden()
-        avisoCheia = null
-        barrasDoSistema(true)
-        avisar("telaCheia", JSObject().put("ligada", false) as JSObject)
+    override fun sairDaTelaCheia(aba: Aba) {
+        if (cheia?.dona === aba) sairDaTelaCheia()
     }
+
+    private fun sairDaTelaCheia() {
+        val atual = cheia ?: return
+        // Antes de soltar: o motor responde com `onHideCustomView`, que volta para cá.
+        cheia = null
+        (atual.parent as? ViewGroup)?.removeView(atual)
+        atual.soltar()
+        barrasDoSistema(true)
+        avisarTelaCheia(false, atual.dominio)
+    }
+
+    private fun avisarTelaCheia(ligada: Boolean, dominio: String) = avisar("telaCheia", JSObject().apply {
+        put("ligada", ligada)
+        put("dominio", dominio)
+    })
 
     private fun barrasDoSistema(mostrar: Boolean) {
         val janela = atividade.window

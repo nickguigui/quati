@@ -23,8 +23,8 @@ use webview2_com::{
     Microsoft::Web::WebView2::Win32::{
         COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_JPEG,
         COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
-        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED, ICoreWebView2, ICoreWebView2_13,
-        ICoreWebView2_18, ICoreWebView2Profile2,
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED, ICoreWebView2, ICoreWebView2_2,
+        ICoreWebView2_13, ICoreWebView2_18, ICoreWebView2Profile2,
     },
     NewWindowRequestedEventHandler, ProcessFailedEventHandler, SourceChangedEventHandler,
     WindowCloseRequestedEventHandler, take_pwstr,
@@ -555,6 +555,12 @@ impl<R: Runtime> Tarefa<R> {
             Ok(())
         }));
         unsafe {
+            // `ClearBrowsingDataAll` deixou cookies para trás nas provas, então eles saem antes.
+            nucleo
+                .cast::<ICoreWebView2_2>()
+                .and_then(|w| w.CookieManager())
+                .and_then(|c| c.DeleteAllCookies())
+                .map_err(interno)?;
             nucleo
                 .cast::<ICoreWebView2_13>()
                 .and_then(|w| w.Profile())

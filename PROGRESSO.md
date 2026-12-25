@@ -88,7 +88,11 @@ Por isso:
 - Um teste automático abre uma página hostil que tenta chamar os comandos por todos os caminhos conhecidos. Se um passar, ou se `window.__TAURI_INTERNALS__` existir na página, a compilação falha.
 - HTML local não usa `file://`. Cada arquivo ou .zip ganha um endereço interno próprio, para não ler os dados de outro.
 - Aba anônima usa um perfil separado, apagado ao fechar. No Android, isso depende da versão do WebView; sem suporte, o app avisa e não abre a aba.
-- No Android 16 do emulador, há dois processos de desenho e só um cresce com as abas. Uma página que quebra fecha só ela, e o app continua.
+- Android com motor novo (133, no emulador do Android 16): interface e sites ficam em processos separados. Uma página que quebra fecha só ela, e o app continua.
+- Android com motor antigo (113, no emulador do Android 14): não há perfis separados, e tudo fica em um processo só. Uma página que quebra derruba a interface junto. O app reabre sozinho e avisa, mas perde as abas. A separação dos cookies também não existe ali.
+- Para a Fase 1: em motor sem perfis separados, o app pede para atualizar o componente WebView e explica como. Ao reabrir depois de uma queda, devolve as abas, sem recarregar sozinho a página que causou a queda.
+- O app definitivo **não pode incluir a permissão `paginas:prova`**. No Android, ela é a única trava dos comandos de teste, como rodar JavaScript em um site.
+- Tela cheia mostra sempre um aviso nativo com o domínio, para um site não imitar a barra de endereço.
 - Para a Fase 1: cada arquivo HTML do dono é servido só para a aba que o abriu, com origem própria. Na Fase 0, as páginas de teste internas respondem a qualquer site, porque não têm nada de particular.
 
 ### Liga e desliga
@@ -332,6 +336,7 @@ Vale a partir da Fase 1. Na Fase 0, a sessão principal fez a maior parte. No fi
 - 25/12/2026: plano escrito. O Supervisor reprovou a primeira versão com nove problemas; todos corrigidos aqui.
 - 25/12/2026: plano aprovado pelo dono e trazido para `nickguigui/quati`. Fase 0 começou.
 - 25/12/2026: revisão do Supervisor na Fase 0. Nenhum caminho para um site mandar no app. Apontou provas que podiam passar sem provar nada, tela cheia sem aviso, endereço errado e abas sem clique no Windows, e guia da chave sem versão fixa.
+- 25/12/2026: as provas novas acharam três defeitos: no Android 14 o app fechava inteiro quando o motor de páginas quebrava, no Android fechar uma aba em tela cheia deixava o vídeo preso na tela, e no Windows limpar dados deixava cookies. A primeira versão da amostra do Liquid Glass foi enviada ao dono.
 - 25/12/2026: acréscimo do dono: equipe nova com RH, a partir da Fase 1, efeitos sonoros na Fase 2 e som ambiente na Fase 4.
 
 ## Fontes conferidas

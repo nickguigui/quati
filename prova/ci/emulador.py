@@ -107,7 +107,8 @@ def por_que_fechou():
     """O Android guarda o motivo de cada vez que o app fechou: queda, trava ou falta de memória."""
     texto = adb("shell", "dumpsys", "activity", "exit-info", APP)
     (saida / "fechamentos.txt").write_text(texto)
-    motivos = re.findall(r" reason=\d+ \(([^)]*)\)[^#]*?description=([^\n]*)", texto)
+    # A lista também traz os processos das páginas, que o sistema fecha o tempo todo.
+    motivos = re.findall(rf"process={re.escape(APP)} reason=\d+ \(([^)]*)\)[^#]*?description=([^\n]*)", texto)
     return "; ".join(f"{m} {d}".strip() for m, d in motivos)[:300] or "o Android não registrou motivo"
 
 
@@ -117,7 +118,9 @@ def memoria(abas):
     for linha in adb("shell", "ps", "-A", "-o", "PID,NAME").splitlines():
         partes = linha.split()
         if len(partes) == 2 and (partes[1] == APP or "webview" in partes[1]):
-            pss = re.search(r"TOTAL(?: PSS)?:?\s+(\d+)", adb("shell", "dumpsys", "meminfo", partes[0]))
+            # `dumpsys meminfo` pede os números ao próprio processo, e no Android 14 isso quebrou o
+            # da página. O sistema já tem a conta, e ler de lá não mexe com ninguém.
+            pss = re.search(r"^Pss:\s+(\d+)", adb("shell", "cat", f"/proc/{partes[0]}/smaps_rollup"), re.M)
             if pss:
                 total[partes[1]] = total.get(partes[1], 0) + int(pss[1]) // 1024
     print(f"MEMORIA com {abas} aba(s): {total} soma {sum(total.values())} MB", flush=True)
@@ -154,7 +157,7 @@ def servir():
     threading.Thread(target=s.serve_forever, daemon=True).start()
 
 
-def depois_das_provas(pid):
+def depois_das_provas(pid, dividem):
     """O que só dá para ver de fora do app: leitor de tela, seletor de arquivo e queda."""
     tocar("Fechar")
     time.sleep(1)
@@ -166,6 +169,21 @@ def depois_das_provas(pid):
     (saida / "arvore-leitor-de-tela.xml").write_text(xml)
     na_interface, no_site = "Recarregar" in xml, "TOPO DA P" in xml
     anotar("Leitor de tela enxerga interface e site", na_interface and no_site, f"interface {na_interface}, site {no_site}")
+
+    # Um site em tela cheia pode desenhar uma barra de endereço falsa, então o aviso é obrigatório.
+    tocar("Vídeo em tela cheia")
+    time.sleep(1)
+    capturar("08-aviso-tela-cheia")
+    durante = arvore()
+    time.sleep(12)
+    depois = arvore()
+    adb("shell", "input", "keyevent", "BACK")
+    time.sleep(2)
+    volta = arvore()
+    avisou = "prova.quati.invalid" in durante and "Para sair" in durante
+    sumiu = "Para sair" not in depois
+    saiu = "Recarregar" in volta and "TOPO DA P" in volta
+    anotar("Aviso de tela cheia e Voltar", avisou and sumiu and saiu, f"avisou {avisou}, sumiu {sumiu}, Voltar saiu {saiu}")
 
     # Envio de arquivo: o toque é do sistema, e quem abre é o seletor do Android.
     rolar()
@@ -191,6 +209,9 @@ def depois_das_provas(pid):
         adb("shell", "input", "keyevent", "BACK")
         time.sleep(1.5)
     tocar("Quebrar uma página")
+    if dividem:
+        depois_de_reabrir(pid)
+        return
     # Sem a confirmação de que a página caiu mesmo, esta prova não valeria nada.
     caiu = False
     for _ in range(15):
@@ -211,6 +232,30 @@ def depois_das_provas(pid):
     capturar("10-depois-da-queda")
     abriu = "Recarregar" in xml and "TOPO DA P" in xml
     anotar("Depois da queda, o app continua", abriu, "outra página abriu" if abriu else "nenhuma página abre")
+
+
+def depois_de_reabrir(pid):
+    """Motor antigo: a página leva a interface junto, então o app precisa abrir de novo sozinho."""
+    novo = ""
+    for _ in range(25):
+        time.sleep(1)
+        novo = processo()
+        if novo and novo != pid:
+            break
+    time.sleep(8)
+    capturar("09-reaberto")
+    caiu = "INTERFACE CAIU" in adb("logcat", "-d", "-s", "Paginas:E")
+    avisou = achar("O app abriu de novo", 1) is not None
+    abriu = False
+    if novo and novo != pid:
+        tocar("2. Abrir página de teste")
+        time.sleep(4)
+        xml = arvore()
+        capturar("10-depois-da-queda")
+        abriu = "Recarregar" in xml and "TOPO DA P" in xml and processo() == novo
+    anotar("Depois da queda, o app continua", caiu and avisou and abriu,
+           f"motor antigo, página e interface no mesmo processo: o app reabriu sozinho e perdeu as abas; "
+           f"queda vista {caiu}, avisou {avisou}, outra página abriu {abriu}")
 
 
 def conferir_obrigatorias(fim):
@@ -240,11 +285,16 @@ def gravar(fim, memorias):
 
 def main():
     servir()
+    # Só o administrador do emulador lê a memória dos outros processos.
+    adb("root")
+    adb("wait-for-device")
     adb("reverse", "tcp:8099", "tcp:8099")
     adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
     # A tela inicial do emulador às vezes trava ao ligar, e o aviso cobre o app. Sem aviso, o
     # Android fecha quem travou. Se for o nosso app, `travadas` e o número do processo mostram.
     adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+    # Quem pede mais tempo ao Android recebe avisos mais longos. Aqui, dá tempo de ler a tela.
+    adb("shell", "settings", "put", "secure", "accessibility_non_interactive_ui_timeout_ms", "10000")
     # O Android explica a tela cheia só na primeira vez, por cima do nosso aviso.
     adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
     print(adb("install", "-r", "-g", str(apk), prazo=180).strip(), flush=True)
@@ -265,7 +315,8 @@ def main():
             capturar("erro-parou")
             situacao = "o app continuava aberto" if processo() == pid else f"o app fechou: {por_que_fechou()}"
             raise Parou(f"as provas de dentro do app não chegaram ao fim; {situacao}")
-        depois_das_provas(pid)
+        dividem = any("no mesmo processo: sim" in l for l in fim["linhas"])
+        depois_das_provas(pid, dividem)
     except Parou as e:
         anotar("O roteiro chegou ao fim", False, str(e))
     finally:

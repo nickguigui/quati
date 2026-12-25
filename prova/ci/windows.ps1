@@ -66,6 +66,10 @@ foreach ($nome in $obrigatorias) {
   $resumo += "| ❌ | Obrigatória sem resultado: $nome | não rodou ou não deu para testar |"
 }
 $resumo += ''; $resumo += $memorias
+# O próprio computador do GitHub pode atender em http://*.localhost, e isso confunde a página hostil.
+$porta = Get-NetTCPConnection -LocalPort 80 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+$quem = if ($porta) { (Get-Process -Id $porta.OwningProcess).ProcessName } else { 'ninguém' }
+$resumo += "Porta 80 deste computador: $quem"
 $resumo | Out-File (Join-Path $Saida 'resumo.md') -Encoding utf8
 $resumo | Write-Host
 if (-not $app.HasExited) { Stop-Process $app -Force }

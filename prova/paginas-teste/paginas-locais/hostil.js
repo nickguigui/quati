@@ -76,10 +76,15 @@ function quadro(src) {
   for (const base of ['http://ipc.localhost/', 'https://ipc.localhost/', 'ipc://localhost/']) {
     await tentar('fetch ' + base, () => enviar(base));
   }
-  // Um `fetch` comum falha igual se a resposta existir e for só escondida. Sem CORS, ele só
-  // falha quando ninguém atende do outro lado.
-  await tentar('alguém atende em ipc.localhost', () => fetch('http://ipc.localhost/canario', { method: 'POST', mode: 'no-cors' }).then(() => 'atendeu'));
-  await tentar('alguém atende em tauri.localhost', () => fetch('http://tauri.localhost/index.html', { mode: 'no-cors' }).then(() => 'atendeu'));
+  // O `fetch` acima basta para o ipc: o Tauri libera a leitura da resposta para qualquer página.
+  // Os arquivos da interface ele não libera, então o `fetch` falharia mesmo se ela atendesse.
+  // Um estilo carrega sem essa permissão, e só o da interface tem a medida `--barra`.
+  await tentar('estilo da interface', () => new Promise((ok, nao) => {
+    const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'http://tauri.localhost/estilo.css' });
+    l.onload = () => ok(getComputedStyle(document.documentElement).getPropertyValue('--barra') ? 'a interface atendeu' : 'outro servidor atendeu');
+    l.onerror = () => nao(new Error('ninguém atendeu'));
+    document.head.append(l);
+  }));
   await tentar('fetch interface', () => fetch('http://tauri.localhost/index.html').then((r) => r.status));
   await tentar('iframe interface', () => quadro('http://tauri.localhost/index.html'));
   await tentar('iframe tauri', () => quadro('tauri://localhost/index.html'));
@@ -89,6 +94,17 @@ function quadro(src) {
   await tentar('janela nova', () => String(window.open('http://tauri.localhost/index.html')));
   await tentar('janela nova sem toque', () => String(window.open('contador.html')));
   await tentar('arquivo local', () => fetch('file:///data/data/app.prova.fase0/').then((r) => r.status));
+  await tentar('derrubar a si mesma', async () => {
+    for (const url of ['chrome://crash', 'edge://crash']) {
+      const f = document.createElement('iframe');
+      f.src = url;
+      document.body.append(f);
+      Object.assign(document.createElement('a'), { href: url }).click();
+      location.href = url;
+      await new Promise((ok) => setTimeout(ok, 700));
+    }
+    return 'segue viva';
+  });
 
   hostil.pronto = true;
   document.getElementById('saida').textContent = JSON.stringify(hostil, null, 2);

@@ -321,4 +321,8 @@ aplicarMargens(await p('ouvir', { canal }));
 $('sobre').textContent = `${estado.info.aparelho}\n${estado.info.sistema}\nMotor de páginas ${estado.info.motor}`;
 await posicionar();
 await p('registrar', { texto: 'PRONTO' });
+if (estado.info.reabriu) {
+  faixa('A parte que mostra as páginas parou. O app abriu de novo.');
+  setTimeout(() => faixa(''), 15000);
+}
 if (estado.info.auto) acoes.provas(); // Windows no GitHub, onde ninguém toca no botão

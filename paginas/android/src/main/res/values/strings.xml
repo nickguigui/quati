@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- O domínio do site aparece na linha de cima. O leitor de tela fala o domínio e esta frase. -->
+    <string name="paginas_tela_cheia">Esta página está em tela cheia. Para sair, use o gesto ou o botão Voltar.</string>
+    <!-- Ocupa o lugar do domínio quando a página não tem um. -->
+    <string name="paginas_sem_endereco">Página sem endereço</string>
+</resources>
