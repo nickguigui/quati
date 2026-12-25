@@ -1,4 +1,4 @@
-# Quati (nome provisório)
+# Quati
 
 Navegador para Android e computador, em Rust + Tauri 2, que também abre arquivos HTML.
 

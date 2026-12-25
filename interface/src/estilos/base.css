@@ -1,0 +1,45 @@
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+  html {
+    background: var(--color-fundo);
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+  body {
+    font-size: var(--text-corpo);
+    line-height: var(--text-corpo--line-height);
+    color: var(--color-texto);
+    /* Palavra comprida (alemão, endereço) quebra em vez de empurrar a tela para o lado. */
+    overflow-wrap: break-word;
+  }
+  button,
+  label,
+  summary {
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-texto);
+    outline-offset: 2px;
+  }
+  /* A sombra faz o contorno das peças, e o Windows a apaga no alto contraste. */
+  @media (forced-colors: active) {
+    .shadow-barra,
+    .shadow-marca {
+      border: 1px solid;
+    }
+  }
+}
+
+/* Vale para o que o CSS move. O que a Motion move é com o Front-end, em `movimento/`. */
+[data-animacoes='desligadas'] :is(*, *::before, *::after) {
+  transition: none !important;
+  animation: none !important;
+}

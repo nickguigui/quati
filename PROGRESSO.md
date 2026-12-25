@@ -1,9 +1,9 @@
-# Quati (nome provisório): plano e progresso
+# Quati: plano e progresso
 
 Navegador próprio para Android e computador, em Rust + Tauri 2, que também abre arquivos HTML.
 
 **Situação em 25/12/2026:** plano aprovado pelo dono. Fase 0 entregue, com todas as provas automáticas passando. Faltam os testes no celular do dono.
-**Próximo passo:** Fase 1, sem esperar ok (veja "Autorização para seguir"). O resultado dos testes no celular entra assim que o dono mandar.
+**Próximo passo:** Fase 1, em andamento, sem esperar ok (veja "Autorização para seguir"). O resultado dos testes no celular entra assim que o dono mandar.
 
 ## Como retomar em outra sessão
 
@@ -21,7 +21,7 @@ Continua esperando por ele, porque só ele pode fazer ou decidir:
 
 - criar a chave definitiva, seguindo o `CHAVE.md`. Até lá, os APKs saem como versão de teste, em um app separado;
 - os testes no celular: fluidez, login do Google, TalkBack, câmera e gestos;
-- o identificador definitivo do app e a licença do código;
+- a licença do código;
 - qualquer gasto, publicação em loja, conta nova ou envio para a branch `main`.
 
 Uma fase só começa depois que as provas da anterior passarem.
@@ -42,7 +42,7 @@ Uma fase só começa depois que as provas da anterior passarem.
 
 | Assunto | Decisão | Quem decidiu |
 |---|---|---|
-| Nome | Quati, provisório | dono, 25/12/2026 |
+| Nome | Quati, definitivo | dono, 25/12/2026 |
 | Repositório | `nickguigui/quati`, público. O plano nasceu em `nickguigui/slaaaaaaa` | dono, 25/12/2026 |
 | Licença do código | Em aberto. Sem licença de código aberto, não há login do ChatGPT no app (Fase 5) | dono decide até a Fase 5 |
 | Pacote inicial | Simples. A primeira abertura mostra bem as opções Completo e Zen | dono, 25/12/2026 |
@@ -55,11 +55,12 @@ Uma fase só começa depois que as provas da anterior passarem.
 | Tela inicial | Sem itens prontos como "Receitas" e "Notícias": eram só exemplo na amostra. O fundo de faixas fica | dono, 25/12/2026 |
 | Botão Voltar do Android | Volta um passo: fecha o que está aberto, volta a página, volta à tela inicial. Só sai do app na tela inicial, sem nada aberto | dono, 25/12/2026 |
 | Versão simples do vidro | Fica no menu, como o tema escuro, e não na tela inicial | dono, 25/12/2026 |
-| APK da Fase 1 | Sai como "Quati Teste", em app separado (`app.prova.fase1`), até o dono criar a chave e escolher o identificador definitivo | técnica |
+| APK da Fase 1 | Sai como "Quati Teste", em app separado (`app.prova.fase1`), sem esperar pela chave. O dono cria a chave depois, com calma, pelo `CHAVE.md` | dono, 25/12/2026 |
 | Quem assina a versão oficial | Só a branch `main`, no ambiente `publicar` do GitHub, com aprovação do dono a cada versão | técnica, revisão do Supervisor |
 | WebView no Android | Plugin próprio em Kotlin, porque o Tauri não cria um segundo WebView ali | técnica |
 | WebView de sites no computador | Criado direto pelo wry/WebView2, fora do gerenciador do Tauri | técnica |
-| Identificador do app | Definitivo desde a Fase 1 e sem o nome do app, para trocar de nome sem perder dados | técnica |
+| Identificador do app | `io.github.nickguigui.quati`. Só entra na primeira versão assinada com a chave do dono. Antes disso, um app assinado com a chave de teste impediria a atualização | dono, 25/12/2026 |
+| Vidro que trava | O app descobre sozinho que o aparelho não aguenta e troca para a versão simples, com animações leves. Se a pessoa religar o vidro, vale a escolha dela | dono, 25/12/2026 |
 | Vidro em aparelho fraco ou sem animação | O estilo inteiro troca para uma versão simples. É uma exceção à skill, que pede para não criar substituto | dono, 25/12/2026 |
 
 ## Arquitetura
@@ -220,6 +221,12 @@ Chaves: Cofre de Credenciais no Windows, Secret Service no Linux, Android Keysto
 ## Fase 1 em detalhe
 
 O contrato entre as partes, com pastas, comandos, eventos e o que falta para estar pronto, está no [FASE-1.md](FASE-1.md).
+
+**Identificador conferido em 25/12/2026:**
+
+- Compilado de verdade com `io.github.nickguigui.quati`: o Tauri aceitou, o pacote saiu com esse nome e a assinatura vale. Falta instalar em um aparelho e testar o instalador do Windows com ele.
+- Livre no Google Play e no F-Droid, comparado com um app que existe. O Google só garante a reserva no cadastro.
+- O nome "Quati" sozinho não aparece em outro navegador. Existem "Quati Vantagens", "Quatis APP" e "Wild Quati", de outros assuntos. Não foi feita pesquisa de marca registrada.
 
 ## Fase 0 em detalhe
 
