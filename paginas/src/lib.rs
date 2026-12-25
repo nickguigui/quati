@@ -1,0 +1,71 @@
+//! WebViews de sites, separados da interface e sem ponte com o app.
+//!
+//! A interface fala com este plugin pelos comandos do Tauri. Os sites abrem em
+//! WebViews que o Tauri não conhece: Kotlin no Android, WebView2 no Windows.
+
+mod comandos;
+mod endereco;
+mod erro;
+
+#[cfg(target_os = "android")]
+#[path = "android.rs"]
+mod sistema;
+#[cfg(windows)]
+#[path = "windows.rs"]
+mod sistema;
+#[cfg(not(any(target_os = "android", windows)))]
+#[path = "outros.rs"]
+mod sistema;
+
+pub use erro::{Erro, Resultado};
+pub use sistema::Paginas;
+
+use tauri::{
+    Manager, Runtime,
+    plugin::{Builder, TauriPlugin},
+};
+
+/// Devolve o conteúdo de uma página que vem dentro do app. No Android, elas ficam nos
+/// arquivos do APK e esta função não é usada.
+pub type Locais = fn(&str) -> Option<&'static [u8]>;
+
+pub fn init<R: Runtime>(locais: Locais) -> TauriPlugin<R> {
+    Builder::new("paginas")
+        // A interface nunca sai dos endereços do app. Um site só abre pelo comando `abrir`.
+        .on_navigation(|_, url| endereco::da_interface(url))
+        .invoke_handler(tauri::generate_handler![
+            comandos::ouvir,
+            comandos::abrir,
+            comandos::trocar,
+            comandos::fechar,
+            comandos::navegar,
+            comandos::voltar,
+            comandos::recarregar,
+            comandos::layout,
+            comandos::areas,
+            comandos::margens,
+            comandos::informacoes,
+            comandos::memoria,
+            comandos::quadros_iniciar,
+            comandos::quadros_parar,
+            comandos::limpar_dados,
+            comandos::sair,
+            comandos::menu_abrir,
+            comandos::menu_fechar,
+            #[cfg(feature = "prova")]
+            comandos::avaliar,
+            #[cfg(feature = "prova")]
+            comandos::tocar,
+            #[cfg(feature = "prova")]
+            comandos::girar,
+            #[cfg(feature = "prova")]
+            comandos::derrubar,
+            #[cfg(feature = "prova")]
+            comandos::registrar,
+        ])
+        .setup(move |app, api| {
+            app.manage(Paginas::novo(app, api, locais)?);
+            Ok(())
+        })
+        .build()
+}

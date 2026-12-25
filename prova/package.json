@@ -1,0 +1,12 @@
+{
+  "name": "quati-prova",
+  "private": true,
+  "version": "0.0.1",
+  "description": "App descartável da Fase 0",
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

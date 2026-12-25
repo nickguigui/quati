@@ -1,0 +1,36 @@
+[package]
+name = "tauri-plugin-paginas"
+version = "0.0.1"
+description = "WebViews de sites, separados da interface e sem ponte com o app"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+links = "tauri-plugin-paginas"
+
+[features]
+# Comandos que só existem para as provas da Fase 0: rodar JavaScript no site,
+# simular toque, girar a tela e derrubar o processo da página.
+prova = []
+
+[build-dependencies]
+tauri-plugin = { version = "2.8.1", features = ["build"] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2.13.1", default-features = false }
+thiserror = "2"
+url = "2"
+
+[target.'cfg(windows)'.dependencies]
+base64 = "0.22"
+tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
+webview2-com = "0.39"
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging",
+] }
+wry = "0.58.2"

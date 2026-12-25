@@ -1,0 +1,154 @@
+use crate::{Paginas, Resultado, endereco};
+use serde_json::{Value, json};
+use tauri::{AppHandle, Manager, Runtime, command, ipc::Channel};
+
+/// O Tauri só descobre o tipo do app se o comando receber o `AppHandle`.
+async fn mandar<R: Runtime>(app: AppHandle<R>, comando: &str, dados: Value) -> Resultado<Value> {
+    app.state::<Paginas<R>>().executar(comando, dados).await
+}
+
+/// A interface passa um canal e recebe por ele o que muda: margens, páginas, voltar.
+#[command]
+pub async fn ouvir<R: Runtime>(app: AppHandle<R>, canal: Channel<Value>) -> Resultado<Value> {
+    app.state::<Paginas<R>>().ouvir(canal).await
+}
+
+#[command]
+pub async fn abrir<R: Runtime>(app: AppHandle<R>, url: String) -> Resultado<Value> {
+    let url = endereco::conferir(&url)?;
+    mandar(app, "abrir", json!({ "url": url.as_str() })).await
+}
+
+#[command]
+pub async fn trocar<R: Runtime>(app: AppHandle<R>, aba: u32) -> Resultado<Value> {
+    mandar(app, "trocar", json!({ "aba": aba })).await
+}
+
+#[command]
+pub async fn fechar<R: Runtime>(app: AppHandle<R>, aba: u32) -> Resultado<Value> {
+    mandar(app, "fechar", json!({ "aba": aba })).await
+}
+
+#[command]
+pub async fn navegar<R: Runtime>(app: AppHandle<R>, aba: u32, url: String) -> Resultado<Value> {
+    let url = endereco::conferir(&url)?;
+    mandar(app, "navegar", json!({ "aba": aba, "url": url.as_str() })).await
+}
+
+#[command]
+pub async fn voltar<R: Runtime>(app: AppHandle<R>, aba: u32) -> Resultado<Value> {
+    mandar(app, "voltar", json!({ "aba": aba })).await
+}
+
+#[command]
+pub async fn recarregar<R: Runtime>(app: AppHandle<R>, aba: u32) -> Resultado<Value> {
+    mandar(app, "recarregar", json!({ "aba": aba })).await
+}
+
+/// Altura das barras, em pixels da interface. O site ocupa o que sobra.
+#[command]
+pub async fn layout<R: Runtime>(app: AppHandle<R>, cima: f64, baixo: f64) -> Resultado<Value> {
+    mandar(app, "layout", json!({ "cima": cima, "baixo": baixo })).await
+}
+
+/// Onde o toque é da interface. Fora daqui, é do site.
+#[command]
+pub async fn areas<R: Runtime>(
+    app: AppHandle<R>,
+    modo: String,
+    retangulos: Vec<[f64; 4]>,
+) -> Resultado<Value> {
+    mandar(
+        app,
+        "areas",
+        json!({ "modo": modo, "retangulos": retangulos }),
+    )
+    .await
+}
+
+#[command]
+pub async fn margens<R: Runtime>(app: AppHandle<R>) -> Resultado<Value> {
+    mandar(app, "margens", json!({})).await
+}
+
+#[command]
+pub async fn informacoes<R: Runtime>(app: AppHandle<R>) -> Resultado<Value> {
+    mandar(app, "informacoes", json!({})).await
+}
+
+#[command]
+pub async fn memoria<R: Runtime>(app: AppHandle<R>) -> Resultado<Value> {
+    mandar(app, "memoria", json!({})).await
+}
+
+#[command]
+pub async fn quadros_iniciar<R: Runtime>(app: AppHandle<R>) -> Resultado<Value> {
+    mandar(app, "quadrosIniciar", json!({})).await
+}
+
+#[command]
+pub async fn quadros_parar<R: Runtime>(app: AppHandle<R>) -> Resultado<Value> {
+    mandar(app, "quadrosParar", json!({})).await
+}
+
+/// Apaga cookies e dados de todos os sites.
+#[command]
+pub async fn limpar_dados<R: Runtime>(app: AppHandle<R>) -> Resultado<Value> {
+    mandar(app, "limparDados", json!({})).await
+}
+
+#[command]
+pub async fn sair<R: Runtime>(app: AppHandle<R>) -> Resultado<Value> {
+    mandar(app, "sair", json!({})).await
+}
+
+/// Só no computador, onde o site fica sempre por cima da interface.
+/// `tecnica`: `transparente` (WebView do tamanho do menu) ou `foto`.
+#[command]
+pub async fn menu_abrir<R: Runtime>(
+    app: AppHandle<R>,
+    tecnica: String,
+    retangulo: [f64; 4],
+) -> Resultado<Value> {
+    mandar(
+        app,
+        "menuAbrir",
+        json!({ "tecnica": tecnica, "retangulo": retangulo }),
+    )
+    .await
+}
+
+#[command]
+pub async fn menu_fechar<R: Runtime>(app: AppHandle<R>) -> Resultado<Value> {
+    mandar(app, "menuFechar", json!({})).await
+}
+
+#[cfg(feature = "prova")]
+#[command]
+pub async fn avaliar<R: Runtime>(app: AppHandle<R>, aba: u32, js: String) -> Resultado<Value> {
+    mandar(app, "avaliar", json!({ "aba": aba, "js": js })).await
+}
+
+#[cfg(feature = "prova")]
+#[command]
+pub async fn tocar<R: Runtime>(app: AppHandle<R>, x: f64, y: f64) -> Resultado<Value> {
+    mandar(app, "tocar", json!({ "x": x, "y": y })).await
+}
+
+#[cfg(feature = "prova")]
+#[command]
+pub async fn girar<R: Runtime>(app: AppHandle<R>, paisagem: Option<bool>) -> Resultado<Value> {
+    mandar(app, "girar", json!({ "paisagem": paisagem })).await
+}
+
+#[cfg(feature = "prova")]
+#[command]
+pub async fn derrubar<R: Runtime>(app: AppHandle<R>, aba: u32) -> Resultado<Value> {
+    mandar(app, "derrubar", json!({ "aba": aba })).await
+}
+
+#[cfg(feature = "prova")]
+#[command]
+pub async fn registrar<R: Runtime>(app: AppHandle<R>, texto: String) -> Resultado<Value> {
+    mandar(app, "registrar", json!({ "texto": texto })).await
+}

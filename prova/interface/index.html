@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content">
+<title>Quati Prova</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body data-barra="dividida">
+
+<section id="inicio">
+  <h1>Quati: app de prova</h1>
+  <p>Feio de propósito. Serve só para testar. Não digite senhas aqui.</p>
+
+  <h2>Obrigatório</h2>
+  <button class="grande" data-acao="provas">1. Rodar provas<small>Leva cerca de 1 minuto. Não toque na tela.</small></button>
+  <button class="grande" data-acao="pagina">2. Abrir página de teste<small>Barra, menu, teclado, vídeo e foto</small></button>
+  <button class="grande" data-acao="google">3. Página do Google<small>Só o e-mail. Fecha sozinha antes da senha.</small></button>
+  <button class="grande" data-acao="relatorio">4. Copiar relatório<small>Para colar na conversa</small></button>
+
+  <h2>Opcional</h2>
+  <button class="grande" data-acao="quebrar">Quebrar uma página<small>Uma página de teste trava de propósito</small></button>
+  <p id="sobre"></p>
+</section>
+
+<div id="foto-pagina" hidden></div>
+
+<header id="cima" class="barra" data-area>
+  <form id="ir"><input id="endereco" aria-label="Endereço" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Endereço"></form>
+</header>
+
+<nav id="baixo" class="barra" data-area aria-label="Botões">
+  <button data-acao="voltar" aria-label="Voltar">Voltar</button>
+  <button data-acao="recarregar" aria-label="Recarregar">Recarregar</button>
+  <button data-acao="aba" id="abas" aria-label="Próxima aba">Aba 0/0</button>
+  <button data-acao="menu" id="abre-menu" aria-expanded="false">Menu</button>
+</nav>
+
+<div id="fundo-menu" hidden></div>
+<div id="menu" role="menu" hidden>
+  <button role="menuitem" data-barra-em="cima">Barra em cima</button>
+  <button role="menuitem" data-barra-em="baixo">Barra embaixo</button>
+  <button role="menuitem" data-barra-em="dividida">Barra dividida</button>
+  <hr>
+  <button role="menuitem" data-acao="nova">Nova aba</button>
+  <button role="menuitem" data-acao="camada" id="camada">Camada: cheia</button>
+  <button role="menuitem" data-acao="inicio">Tela inicial</button>
+</div>
+
+<div id="flutuante" data-area hidden><button id="no-flutuante">Botão flutuante: <span>0</span></button></div>
+
+<div id="faixa" data-area role="status" hidden></div>
+
+<section id="painel" hidden>
+  <h1 id="painel-titulo">Provas</h1>
+  <ul id="resultados"></ul>
+  <button class="grande" data-acao="relatorio" id="copiar" hidden>Copiar relatório</button>
+  <button class="grande" data-acao="fechar-painel" id="fechar-painel" hidden>Fechar</button>
+</section>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
