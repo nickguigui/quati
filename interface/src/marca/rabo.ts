@@ -1,4 +1,4 @@
-// O desenho do rabo do quati: as faixas largas da tela inicial e o rabo do logo.
+// O desenho do rabo do quati que atravessa a tela inicial: faixas largas, em leque.
 
 export type Tom = 'palha' | 'cafe' | 'ruivo' | 'creme'
 /** A ordem das cores do rabo, a partir do nome. */
@@ -51,35 +51,4 @@ export function bordasDoRabo(comeco: number, fim: number, medio: number) {
   const base = (fim - comeco) / quantos
   let p = comeco
   return Array.from({ length: quantos }, (_, i) => (p += base * (1.3 - (0.6 * i) / (quantos - 1))))
-}
-
-type Ponto = [number, number]
-type Rabo = { curva: [Ponto, Ponto, Ponto, Ponto]; grosso: number; fino: number; quantos: number }
-
-/** O rabo do logo, que sai de dentro do Q. Devolve o contorno de cada anel, da ponta para o corpo. */
-export function raboDoLogo({ curva: [p0, p1, p2, p3], grosso, fino, quantos }: Rabo) {
-  const em = (t: number) => {
-    const u = 1 - t
-    const peso = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]
-    const x = peso[0] * p0[0] + peso[1] * p1[0] + peso[2] * p2[0] + peso[3] * p3[0]
-    const y = peso[0] * p0[1] + peso[1] * p1[1] + peso[2] * p2[1] + peso[3] * p3[1]
-    const dx = 3 * u * u * (p1[0] - p0[0]) + 6 * u * t * (p2[0] - p1[0]) + 3 * t * t * (p3[0] - p2[0])
-    const dy = 3 * u * u * (p1[1] - p0[1]) + 6 * u * t * (p2[1] - p1[1]) + 3 * t * t * (p3[1] - p2[1])
-    const c = Math.hypot(dx, dy) || 1
-    return { x, y, nx: -dy / c, ny: dx / c, tx: dx / c, ty: dy / c, w: (grosso + (fino - grosso) * t) / 2 }
-  }
-  const lado = (t: number, s: number) => {
-    const q = em(t)
-    return `${n(q.x + q.nx * q.w * s)} ${n(q.y + q.ny * q.w * s)}`
-  }
-  const partes = Array.from({ length: quantos }, (_, i) => {
-    const passos = [0, 0.2, 0.4, 0.6, 0.8, 1].map((k) => (i + k) / quantos)
-    const fim = em((i + 1) / quantos)
-    // Cada anel termina em arco, para o rabo parecer redondo. O da ponta é mais cheio.
-    const arco = fim.w * (i === quantos - 1 ? 1.9 : 0.9)
-    const bico = `Q${n(fim.x + fim.tx * arco)} ${n(fim.y + fim.ty * arco)} ${lado((i + 1) / quantos, -1)}`
-    return `M${passos.map((t) => lado(t, 1)).join('L')}${bico}L${passos.reverse().map((t) => lado(t, -1)).join('L')}Z`
-  })
-  // Da ponta para o corpo: o arco de cada um cobre o começo do seguinte.
-  return partes.reverse()
 }

@@ -38,7 +38,8 @@ export function Faixas({ deitado, margens = { cima: 0, esquerda: 0 }, children }
   const antes: Tom[] = deitado ? ['palha'] : ['ruivo', 'palha']
 
   return (
-    <div ref={caixa} className="absolute inset-0 overflow-hidden bg-palha">
+    // A posição fica aqui, e não em classe: se o conteúdo mudasse o tamanho da caixa, a medida nunca pararia.
+    <div ref={caixa} className="overflow-hidden bg-palha" style={{ position: 'absolute', inset: 0 }}>
       {largura > 0 &&
         faixas.map(({ caixa, forma }, i) => (
           <div
