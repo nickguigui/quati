@@ -2,8 +2,8 @@
 
 Navegador próprio para Android e computador, em Rust + Tauri 2, que também abre arquivos HTML.
 
-**Situação em 25/12/2026:** plano aprovado pelo dono. Fase 0 no fim: correções da revisão em andamento.
-**Próximo passo:** mandar a amostra do Liquid Glass, terminar a Fase 0 e seguir para a Fase 1 sem esperar ok (veja "Autorização para seguir").
+**Situação em 25/12/2026:** plano aprovado pelo dono. Fase 0 entregue, com todas as provas automáticas passando. Faltam os testes no celular do dono.
+**Próximo passo:** Fase 1, sem esperar ok (veja "Autorização para seguir"). O resultado dos testes no celular entra assim que o dono mandar.
 
 ## Como retomar em outra sessão
 
@@ -30,7 +30,7 @@ Uma fase só começa depois que as provas da anterior passarem.
 
 | Fase | Entrega | Situação |
 |---|---|---|
-| 0 | Prova do WebView separado no Android e no Windows | em andamento |
+| 0 | Prova do WebView separado no Android e no Windows | entregue em 25/12/2026; falta o teste no celular do dono |
 | 1 | Navegador básico, player de HTML, base das animações, idiomas, liga/desliga, APK | não começou |
 | 2 | Organização da tela, três estilos, temas, efeitos sonoros | não começou |
 | 3 | Grupos de abas, importação, barra lateral | não começou |
@@ -238,7 +238,9 @@ Se falhar no Android, paro e explico as opções: interface nativa em Kotlin com
 
 ### Relatório da Fase 0
 
-Números da rodada 51726365307 do GitHub, em emuladores e no Windows do próprio GitHub.
+Todas as provas obrigatórias passaram na rodada 51729234053 do GitHub, código `3701ba3`, em emuladores e no Windows do próprio GitHub. As medidas de memória do Android 16 e do Windows são da rodada anterior.
+
+**Baixar:** [APK](https://github.com/nickguigui/quati/releases/download/fase-0/quati-prova.apk) e [instalador do Windows](https://github.com/nickguigui/quati/releases/download/fase-0/quati-prova-windows.exe). Os dois foram baixados pelo link público e são iguais aos compilados. O APK está assinado com a chave descartável.
 
 | Prova | Android 16, motor 133 | Android 14, motor 113 | Windows, motor 158 |
 |---|---|---|---|
@@ -249,11 +251,11 @@ Números da rodada 51726365307 do GitHub, em emuladores e no Windows do próprio
 | Três abas guardam o texto; endereço certo; aba nova só com toque | passou | passou | passou |
 | Limpar dados | passou | passou | passou |
 | Teclado e tela deitada | passou | passou | não se aplica |
-| Vídeo em tela cheia, com aviso e botão Voltar | passou | entrou, avisou e saiu; a medição do aviso falhou e está sendo refeita | não testado; o WebView2 faz sozinho |
+| Vídeo em tela cheia, com aviso e botão Voltar | passou | passou; o texto do aviso só foi lido no Android 16 | não testado; o WebView2 faz sozinho |
 | Leitor de tela enxerga interface e site | passou | passou | não testado |
 | Envio de arquivo abre o seletor | passou | passou | não testado |
 | Página que quebra | o app nem fecha | o app fecha, reabre sozinho e avisa, mas perde as abas | só a página fecha |
-| Memória, 1 aba e 5 abas | 206 MB e 222 MB | 173 MB e 175 MB | 214 MB e 333 MB |
+| Memória, 1 aba e 5 abas | 206 MB e 222 MB | 169 MB e 158 MB | 214 MB e 333 MB |
 
 **Conclusão:** a base funciona. Dá para ter sites separados da interface no Android e no Windows, sem trocar de motor.
 
@@ -267,6 +269,21 @@ Números da rodada 51726365307 do GitHub, em emuladores e no Windows do próprio
 - Fluidez. O emulador não tem placa de vídeo e fez cerca de 20 quadros por segundo em todas as opções. Só vale no celular.
 - Login do Google, TalkBack falando, câmera, gestos e recorte da tela: só no celular.
 - A chegada do arquivo escolhido até o site, links para outros programas e a recriação da tela pelo Android.
+
+**Testes no celular do dono**
+
+| | O que fazer | O que deve aparecer |
+|---|---|---|
+| Obrigatório | Tocar em "1. Rodar provas" e esperar sem tocar | "Tudo certo" no alto da lista |
+| Obrigatório | "2. Abrir página de teste", Menu, "Barra em cima" e depois "Barra embaixo" | a barra muda de lugar e o contador não volta a zero |
+| Obrigatório | Abrir o Menu em cima da página e tocar fora dele | o menu fecha e a página não recebe o toque |
+| Obrigatório | Digitar no campo de texto e girar o celular | o teclado não cobre o campo e o texto continua lá |
+| Obrigatório | "3. Página do Google", só o e-mail, e Avançar | o app diz que o Google aceitou e fecha antes da senha |
+| Obrigatório | "4. Copiar relatório" e colar na conversa | o texto do relatório |
+| Opcional | "Vídeo em tela cheia" e depois Voltar | aviso com o nome do site; Voltar sai do vídeo |
+| Opcional | "Enviar uma foto" | a galeria abre |
+| Opcional | "Quebrar uma página" | o app avisa e continua funcionando |
+| Opcional | Ligar o TalkBack e passar o dedo na página | ele lê os botões e o texto da página |
 
 ## Entrega e testes
 
