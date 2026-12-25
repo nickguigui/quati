@@ -21,7 +21,7 @@ Navegador próprio para Android e computador, em Rust + Tauri 2, que também abr
 | 1 | Navegador básico, player de HTML, base das animações, idiomas, liga/desliga, APK | não começou |
 | 2 | Organização da tela, três estilos, temas, efeitos sonoros | não começou |
 | 3 | Grupos de abas, importação, barra lateral | não começou |
-| 4 | Modo zen e controle de desempenho | não começou |
+| 4 | Modo zen, som ambiente e controle de desempenho | não começou |
 | 5 | IA para personalizar | não começou |
 | 6 | Revisão geral, animações e traduções | não começou |
 
@@ -36,6 +36,7 @@ Navegador próprio para Android e computador, em Rust + Tauri 2, que também abr
 | Chave da Fase 0 | Descartável e pública, no repositório, só para o app de prova. Ninguém digita senha nesse app | dono, 25/12/2026 |
 | Equipe a partir da Fase 1 | Nova divisão, com RH. Só entra quem tiver trabalho na fase | dono, 25/12/2026 |
 | Efeitos sonoros | Fase 2. Desligados em todos os pacotes, inclusive no Completo | dono, 25/12/2026 |
+| Som ambiente | Fase 4. Desligado de início. Link toca no player oficial do site; yt-dlp só no computador, instalado pelo usuário | dono, 25/12/2026 |
 | Agentes na Fase 0 | Sessão principal faz tudo; um Supervisor, só leitura, revisa no fim | dono, 25/12/2026 |
 | WebView no Android | Plugin próprio em Kotlin, porque o Tauri não cria um segundo WebView ali | técnica |
 | WebView de sites no computador | Criado direto pelo wry/WebView2, fora do gerenciador do Tauri | técnica |
@@ -93,6 +94,7 @@ Por isso:
 | Barra lateral | não | sim | sim |
 | Importação | sim | sim | sim |
 | Modo zen: respiração, meditação, alongamento, timer, sons (botão geral + um por parte) | não | sim | sim |
+| Som ambiente | não | não | não |
 | Lembretes de pausa | não | não | não |
 | Painel de desempenho | não | sim | não |
 | Limitadores | não | não | não |
@@ -103,7 +105,7 @@ Por isso:
 | Vibração | sim | sim | sim |
 | Barra some ao rolar | sim | sim | sim |
 
-Lembretes, limitadores, IA e efeitos sonoros só ligam quando o dono pede, em qualquer pacote.
+Lembretes, limitadores, IA, efeitos sonoros e som ambiente só ligam quando o dono pede, em qualquer pacote.
 
 ### Animações
 
@@ -253,7 +255,23 @@ Vale a partir da Fase 1. Na Fase 0, a sessão principal faz tudo e só o Supervi
 
 **Estilos:** Liquid Glass (padrão); Console retrô (fundo #e6e4da claro e #111310 escuro, destaque #bef23c, Lexend, ícones em pixel art, sem vidro e sem degradê; início com favoritos, abas e HTMLs em destaque, carrossel Cover Flow ou grade); Pontos (preto, branco, cinza, toque de vermelho, Doto, linhas finas, espaço). Todos funcionam com qualquer organização. Nome, logo, ícones e mascote próprios. Não pode ter cara de feito por IA.
 
-**Efeitos sonoros (Fase 2):** sons curtos que combinam com as animações: abrir e fechar aba, menus, botões, chaves e troca de tema. Totalmente desligados em todos os pacotes; o dono liga nas configurações. Botão geral, um botão por tipo de som, volume próprio e botão para ouvir antes. *A mensagem do dono chegou cortada neste ponto ("O a…"): pedir o resto antes da Fase 2.*
+**Efeitos sonoros (Fase 2):** sons curtos que combinam com as animações: abrir e fechar aba, menus, botões, chaves e troca de tema.
+
+- Totalmente desligados em todos os pacotes, inclusive no Completo. O dono liga nas configurações.
+- Botão geral, um botão por tipo de som, volume próprio e botão para ouvir antes.
+- O agente de Som cria sons originais, com um conjunto para cada estilo visual.
+- O dono pode trocar qualquer som por um MP3 dele, com limite de tamanho e duração, e voltar ao original.
+- O som nunca atrasa a animação e respeita o modo silencioso do celular.
+
+**Som ambiente (Fase 4, inspirado no Opera GX):**
+
+- Desligado de início. Volume próprio, repetição, entrada e saída suaves.
+- Fontes: sons do app, um MP3 do dono ou um link do YouTube, TikTok ou outro site.
+- Link: por padrão, toca em um miniplayer com o player oficial do site, sem baixar.
+- No computador, opção avançada com o yt-dlp instalado pelo usuário, para baixar só o áudio de conteúdo próprio, livre ou com permissão. A tela mostra esse aviso.
+- O yt-dlp não vem dentro do app. O link é validado e nunca vira comando do sistema.
+- No Android, dizer ao dono na Fase 4 o que é possível.
+- Baixa o volume ou pausa sozinho quando outro vídeo ou música começar.
 
 **Temas:** cor de destaque; seguir o sistema (padrão), claro, escuro ou automático com horário ajustável.
 
@@ -284,6 +302,7 @@ Vale a partir da Fase 1. Na Fase 0, a sessão principal faz tudo e só o Supervi
 | 8 Organização da tela | 2 |
 | 9 Estilos | 2 |
 | Efeitos sonoros (acréscimo) | 2 |
+| Som ambiente (acréscimo) | 4 |
 | Equipe nova e RH (acréscimo) | a partir da 1 |
 | 10 Temas | 2 |
 | 11 Modo zen | 4; barra lateral na 3 |
@@ -296,7 +315,7 @@ Vale a partir da Fase 1. Na Fase 0, a sessão principal faz tudo e só o Supervi
 
 - 25/12/2026: plano escrito. O Supervisor reprovou a primeira versão com nove problemas; todos corrigidos aqui.
 - 25/12/2026: plano aprovado pelo dono e trazido para `nickguigui/quati`. Fase 0 começou.
-- 25/12/2026: acréscimo do dono: equipe nova com RH, a partir da Fase 1, e efeitos sonoros na Fase 2.
+- 25/12/2026: acréscimo do dono: equipe nova com RH, a partir da Fase 1, efeitos sonoros na Fase 2 e som ambiente na Fase 4.
 
 ## Fontes conferidas
 
