@@ -165,6 +165,14 @@ Lembretes, limitadores, IA, efeitos sonoros e som ambiente só ligam quando o do
 - A cor de destaque escolhida pelo dono substitui a cor padrão de cada estilo e é ajustada para manter contraste.
 - Antes de mostrar qualquer tela: captura, crítica com design-critique, revisão com accessibility-review, correção e nova captura.
 
+**O que a amostra do vidro ensinou (para a Fase 2):**
+
+- Com a tela parada, o vidro não gasta nada: o desenho para sozinho.
+- O kit deixa um contexto gráfico vivo mesmo com um site aberto. Ele não desenha, mas ocupa memória. Soltar exige mexer no kit, o que a regra proíbe.
+- No tema claro, a chave desligada tem pouco contraste. A cor é do kit, então o fundo precisa compensar.
+- Os botões de escolha dentro de um painel de vidro pegam a cor da página, e não do painel.
+- O tempo até o vidro aparecer só pode ser medido no celular. Aqui não há placa de vídeo.
+
 ## O que o sistema não permite
 
 | Pedido | Android | Windows |
@@ -227,6 +235,38 @@ Entrega: um app mínimo e feio, em APK e instalador do Windows, e um relatório.
 | Leitor de tela | testado pelo dono no aparelho |
 
 Se falhar no Android, paro e explico as opções: interface nativa em Kotlin com o mesmo núcleo em Rust, ou motor próprio (GeckoView), com APK bem maior.
+
+### Relatório da Fase 0
+
+Números da rodada 51726365307 do GitHub, em emuladores e no Windows do próprio GitHub.
+
+| Prova | Android 16, motor 133 | Android 14, motor 113 | Windows, motor 158 |
+|---|---|---|---|
+| Site e interface ao mesmo tempo | passou | passou | passou |
+| Site não manda no app: página local e página da rede | passou, 0 comandos aceitos em 20 tentativas | passou, 0 em 20 | passou, 0 em 20 |
+| Barra em cima, embaixo e dividida, sem recarregar | passou | passou | passou |
+| Toque vai para o lugar certo, com menu sobre a página | passou | passou | passou |
+| Três abas guardam o texto; endereço certo; aba nova só com toque | passou | passou | passou |
+| Limpar dados | passou | passou | passou |
+| Teclado e tela deitada | passou | passou | não se aplica |
+| Vídeo em tela cheia, com aviso e botão Voltar | passou | entrou, avisou e saiu; a medição do aviso falhou e está sendo refeita | não testado; o WebView2 faz sozinho |
+| Leitor de tela enxerga interface e site | passou | passou | não testado |
+| Envio de arquivo abre o seletor | passou | passou | não testado |
+| Página que quebra | o app nem fecha | o app fecha, reabre sozinho e avisa, mas perde as abas | só a página fecha |
+| Memória, 1 aba e 5 abas | 206 MB e 222 MB | 173 MB e 175 MB | 214 MB e 333 MB |
+
+**Conclusão:** a base funciona. Dá para ter sites separados da interface no Android e no Windows, sem trocar de motor.
+
+**Escolhas técnicas que saem daqui:**
+
+- **Menu sobre a página no Windows:** usar a foto. O menu fica limpo, com sombra e cantos redondos, e a página congela enquanto ele está aberto. Na camada transparente, os cantos ficaram quadrados e o texto do site vazou por trás.
+- **Interface no Android:** camada em tela cheia. No emulador ela deu quase o mesmo que a recortada. O celular do dono decide.
+
+**O que não deu para testar aqui:**
+
+- Fluidez. O emulador não tem placa de vídeo e fez cerca de 20 quadros por segundo em todas as opções. Só vale no celular.
+- Login do Google, TalkBack falando, câmera, gestos e recorte da tela: só no celular.
+- A chegada do arquivo escolhido até o site, links para outros programas e a recriação da tela pelo Android.
 
 ## Entrega e testes
 
