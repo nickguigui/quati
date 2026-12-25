@@ -52,6 +52,9 @@ Uma fase só começa depois que as provas da anterior passarem.
 | Som ambiente | Fase 4. Desligado de início. Link toca no player oficial do site; yt-dlp só no computador, instalado pelo usuário | dono, 25/12/2026 |
 | Agentes na Fase 0 | Começou com a sessão principal e um Supervisor, só leitura. No fim, o dono pediu mais agentes: entraram Back-end Windows, Back-end Android e Design | dono, 25/12/2026 |
 | Amostra do Liquid Glass | Feita na Fase 0, a pedido do dono, só para ver. Fica em `amostras/` e não faz parte do app | dono, 25/12/2026 |
+| Tela inicial | Sem itens prontos como "Receitas" e "Notícias": eram só exemplo na amostra. O fundo de faixas fica | dono, 25/12/2026 |
+| Botão Voltar do Android | Volta um passo: fecha o que está aberto, volta a página, volta à tela inicial. Só sai do app na tela inicial, sem nada aberto | dono, 25/12/2026 |
+| Versão simples do vidro | Fica no menu, como o tema escuro, e não na tela inicial | dono, 25/12/2026 |
 | Quem assina a versão oficial | Só a branch `main`, no ambiente `publicar` do GitHub, com aprovação do dono a cada versão | técnica, revisão do Supervisor |
 | WebView no Android | Plugin próprio em Kotlin, porque o Tauri não cria um segundo WebView ali | técnica |
 | WebView de sites no computador | Criado direto pelo wry/WebView2, fora do gerenciador do Tauri | técnica |
@@ -88,9 +91,12 @@ Por isso:
 - Um teste automático abre uma página hostil que tenta chamar os comandos por todos os caminhos conhecidos. Se um passar, ou se `window.__TAURI_INTERNALS__` existir na página, a compilação falha.
 - HTML local não usa `file://`. Cada arquivo ou .zip ganha um endereço interno próprio, para não ler os dados de outro.
 - Aba anônima usa um perfil separado, apagado ao fechar. No Android, isso depende da versão do WebView; sem suporte, o app avisa e não abre a aba.
-- Android com motor novo (133, no emulador do Android 16): interface e sites ficam em processos separados. Uma página que quebra fecha só ela, e o app continua.
-- Android com motor antigo (113, no emulador do Android 14): não há perfis separados, e tudo fica em um processo só. Uma página que quebra derruba a interface junto. O app reabre sozinho e avisa, mas perde as abas. A separação dos cookies também não existe ali.
-- Para a Fase 1: em motor sem perfis separados, o app pede para atualizar o componente WebView e explica como. Ao reabrir depois de uma queda, devolve as abas, sem recarregar sozinho a página que causou a queda.
+- Android com motor novo (133, no emulador do Android 16): interface e sites ficam em processos separados. Quando uma página quebra, o app continua aberto. As abas dividem um processo entre si, então podem cair junto com ela.
+- Android com motor antigo (113, no emulador do Android 14): não há perfis separados, e tudo fica em um processo só. Uma página que quebra derruba a interface. O app reabre sozinho e avisa, mas perde as abas. Os cookies dos sites e da interface também ficam juntos.
+- **Risco no motor antigo:** com um processo só, um site que explore uma falha do motor chega à interface e, por ela, aos comandos do app. As provas não cobrem isso: elas mostram que o site não chama comandos por caminhos normais.
+- **A decidir na Fase 1:** se o app abre sites em motor sem processo separado. Recomendação: não abrir, explicar o motivo e levar para a atualização do WebView, que é gratuita na Play Store.
+- Para a Fase 1: ao reabrir depois de uma queda, devolver as abas sem recarregar sozinho a página que causou a queda. A marca de "reabriu" não pode vir de outro app.
+- Para a Fase 1, provas que faltam: vários `window.open` em um clique só, links para outros programas, freio contra reabrir em laço, recriação da tela e entrega real do arquivo escolhido.
 - O app definitivo **não pode incluir a permissão `paginas:prova`**. No Android, ela é a única trava dos comandos de teste, como rodar JavaScript em um site.
 - Tela cheia mostra sempre um aviso nativo com o domínio, para um site não imitar a barra de endereço.
 - Para a Fase 1: cada arquivo HTML do dono é servido só para a aba que o abriu, com origem própria. Na Fase 0, as páginas de teste internas respondem a qualquer site, porque não têm nada de particular.
@@ -336,7 +342,7 @@ Vale a partir da Fase 1. Na Fase 0, a sessão principal fez a maior parte. No fi
 - 25/12/2026: plano escrito. O Supervisor reprovou a primeira versão com nove problemas; todos corrigidos aqui.
 - 25/12/2026: plano aprovado pelo dono e trazido para `nickguigui/quati`. Fase 0 começou.
 - 25/12/2026: revisão do Supervisor na Fase 0. Nenhum caminho para um site mandar no app. Apontou provas que podiam passar sem provar nada, tela cheia sem aviso, endereço errado e abas sem clique no Windows, e guia da chave sem versão fixa.
-- 25/12/2026: as provas novas acharam três defeitos: no Android 14 o app fechava inteiro quando o motor de páginas quebrava, no Android fechar uma aba em tela cheia deixava o vídeo preso na tela, e no Windows limpar dados deixava cookies. A primeira versão da amostra do Liquid Glass foi enviada ao dono.
+- 25/12/2026: as provas novas acharam três defeitos: no Android 14 o app fechava inteiro quando o motor de páginas quebrava, no Android fechar uma aba em tela cheia deixava o vídeo preso na tela, e no Windows limpar dados deixava cookies. A primeira versão da amostra do Liquid Glass foi enviada ao dono, que gostou e pediu quatro mudanças: tirar os itens de exemplo, Voltar sem fechar, versão simples no menu e mais leveza.
 - 25/12/2026: acréscimo do dono: equipe nova com RH, a partir da Fase 1, efeitos sonoros na Fase 2 e som ambiente na Fase 4.
 
 ## Fontes conferidas

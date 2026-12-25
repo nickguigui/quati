@@ -266,7 +266,16 @@ const provas = {
     const depois = await abrir(local('contador.html'));
     await pronta(depois);
     const [caixa, biscoito] = await noSite(depois, ler);
-    return [caixa === null && !biscoito.includes('segredo'), `armazenamento ${caixa === null ? 'vazio' : 'SOBROU'}; cookies ${biscoito.includes('segredo') ? 'SOBRARAM' : 'vazios'}`];
+    // De novo, com a aba aberta: é outro caminho, porque o motor está em uso.
+    await noSite(depois, `(() => { document.cookie = 'aberto=1; max-age=9999; path=/'; })()`);
+    if (!(await noSite(depois, ler))[1].includes('aberto')) return [false, 'não consegui guardar com a aba aberta'];
+    await p('limpar_dados');
+    const nova = await abrir(local('contador.html'));
+    await pronta(nova);
+    const comAberta = (await noSite(nova, ler))[1];
+    const sobra = (texto, nome) => (texto.includes(nome) ? 'SOBRARAM' : 'vazios');
+    return [caixa === null && !biscoito.includes('segredo') && !comAberta.includes('aberto'),
+      `sem aba: armazenamento ${caixa === null ? 'vazio' : 'SOBROU'}, cookies ${sobra(biscoito, 'segredo')}; com aba aberta: cookies ${sobra(comAberta, 'aberto')}`];
   },
 
   async 'Teclado não cobre a página'() {
@@ -373,7 +382,7 @@ const provas = {
     return [true, partes.join('; ')];
   },
 
-  async 'Página que quebra só fecha ela mesma'() {
+  async 'Página que quebra não fecha o app'() {
     // No Android pode derrubar o app inteiro, então é a última prova do roteiro, feita de fora.
     if (!noWindows()) return [FALTA, 'toque em "Quebrar uma página" na tela inicial'];
     await fecharTodas();

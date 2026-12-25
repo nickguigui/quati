@@ -22,7 +22,8 @@ pkg update -y && pkg install -y openssl-tool curl
 3. Marque **Required reviewers**, escolha o seu usuário e toque em **Save protection rules**. Assim, nada é assinado sem você aprovar com um toque.
 4. Se houver a opção **Allow administrators to bypass configured protection rules**, desmarque. Salve de novo.
 5. Em **Deployment branches and tags**, escolha **Selected branches and tags**, toque em **Add deployment branch or tag rule**, escreva `main` e confirme. Assim, só o código da `main` chega perto da chave.
-6. Em **Environment secrets**, toque em **Add environment secret**. Em **Name**, escreva `CHAVE_ANDROID`. Deixe **Value** vazio e a página aberta.
+6. Proteja a `main`, porque quem muda a `main` muda também o roteiro que usa a chave. Em outra aba do navegador, abra <https://github.com/nickguigui/quati/settings/rules>, toque em **New ruleset** e **New branch ruleset**. Em **Ruleset Name**, escreva `main`. Mude **Enforcement status** para **Active**. Em **Target branches**, adicione pelo nome (**Include by pattern**) a branch `main`. Marque **Require a pull request before merging**, deixe **Block force pushes** marcado e toque em **Create**.
+7. Volte à página do ambiente. Em **Environment secrets**, toque em **Add environment secret**. Em **Name**, escreva `CHAVE_ANDROID`. Deixe **Value** vazio e a página aberta.
 
 ## 3. Crie a chave
 

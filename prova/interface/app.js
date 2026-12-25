@@ -292,7 +292,10 @@ const canal = new Channel();
 canal.onmessage = (m) => {
   if (m.tipo === 'margens') aplicarMargens(m);
   if (m.tipo === 'voltar') aoVoltar();
-  if (m.tipo === 'telaCheia') Object.assign(estado, { telaCheia: m.ligada, dominio: m.dominio });
+  if (m.tipo === 'telaCheia') {
+    Object.assign(estado, { telaCheia: m.ligada, dominio: m.dominio });
+    p('registrar', { texto: `TELACHEIA ${m.ligada}` });
+  }
   if (m.tipo === 'arquivo') estado.arquivo = m.quantos ? 'sim' : 'cancelada';
   if (m.tipo === 'abas') {
     estado.ativa = m.ativa;
@@ -323,6 +326,7 @@ await posicionar();
 await p('registrar', { texto: 'PRONTO' });
 if (estado.info.reabriu) {
   faixa('A parte que mostra as páginas parou. O app abriu de novo.');
-  setTimeout(() => faixa(''), 15000);
+  // Fica até a pessoa tocar em algo: um aviso destes não pode sumir antes de ser lido.
+  document.addEventListener('click', () => faixa(''), { once: true, capture: true });
 }
 if (estado.info.auto) acoes.provas(); // Windows no GitHub, onde ninguém toca no botão

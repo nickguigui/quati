@@ -18,7 +18,7 @@
     "Aviso de tela cheia e Voltar",
     "Envio de arquivo abre o seletor",
     "O app não fechou nem travou durante as provas",
-    "Depois da queda, o app continua"
+    "Depois da queda, o app volta a funcionar"
   ],
   "windows": [
     "Site e interface ao mesmo tempo",
@@ -31,6 +31,6 @@
     "Aba nova só com toque",
     "Limpar dados apaga mesmo",
     "Memória com 1 e 5 abas",
-    "Página que quebra só fecha ela mesma"
+    "Página que quebra não fecha o app"
   ]
 }

@@ -157,6 +157,8 @@ jobs:
           App de prova, feio de propósito. **Não digite senhas nele.** Desinstale no fim da Fase 0.
 
           Compilação ${{ github.run_number }}, código ${GITHUB_SHA::7}. As provas automáticas passaram no Android 14 e 16 e no Windows.
+
+          Em Android com o componente WebView antigo (113, no teste), uma página que quebra fecha o app. Ele reabre sozinho, mas perde as abas.
           FIM
           gh release view fase-0 >/dev/null 2>&1 || gh release create fase-0 --prerelease --target "$GITHUB_SHA" --title "Fase 0: app de prova" --notes-file notas.md
           gh release edit fase-0 --prerelease --notes-file notas.md

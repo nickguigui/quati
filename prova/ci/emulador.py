@@ -171,30 +171,45 @@ def depois_das_provas(pid, dividem):
     anotar("Leitor de tela enxerga interface e site", na_interface and no_site, f"interface {na_interface}, site {no_site}")
 
     # Um site em tela cheia pode desenhar uma barra de endereço falsa, então o aviso é obrigatório.
+    def trocas():
+        return re.findall(r"TELACHEIA (true|false)", adb("logcat", "-d", "-s", "QuatiProva:I"))[ja:]
+    ja = 0
+    ja = len(trocas())
     tocar("Vídeo em tela cheia")
     time.sleep(1)
     capturar("08-aviso-tela-cheia")
     durante = arvore()
-    time.sleep(12)
-    depois = arvore()
+    for _ in range(12):
+        time.sleep(5)
+        depois = arvore()
+        if "<node" in depois and "Para sair" not in depois:
+            break
+    antes_de_voltar = trocas()
     adb("shell", "input", "keyevent", "BACK")
     time.sleep(2)
     volta = arvore()
-    avisou = "prova.quati.invalid" in durante and "Para sair" in durante
-    sumiu = "Para sair" not in depois
-    saiu = "Recarregar" in volta and "TOPO DA P" in volta
+    # O texto exato: a barra de endereço, por baixo, também tem o domínio, mas dentro do endereço.
+    avisou = 'text="prova.quati.invalid"' in durante and "Para sair" in durante
+    sumiu = "<node" in depois and "Para sair" not in depois
+    # A árvore pode trazer o que está coberto, então quem diz que saiu é o motor.
+    saiu = antes_de_voltar == ["true"] and trocas() == ["true", "false"] and "Recarregar" in volta
     anotar("Aviso de tela cheia e Voltar", avisou and sumiu and saiu, f"avisou {avisou}, sumiu {sumiu}, Voltar saiu {saiu}")
 
     # Envio de arquivo: o toque é do sistema, e quem abre é o seletor do Android.
     rolar()
     capturar("08-antes-do-envio")
     tocar("Enviar uma foto")
-    time.sleep(4)
-    focos = re.findall(r"mCurrentFocus=(.*)", adb("shell", "dumpsys", "window"))
-    foco = next((f for f in focos if "u0" in f), "nenhum")
+    # `mCurrentFocus` mostrou a tela inicial com o seletor aberto, no Android 14. Esta é a tela
+    # que o Android diz estar ativa.
+    for _ in range(12):
+        time.sleep(1)
+        ativa = re.search(r"topResumedActivity=.*? u0 (\S+)", adb("shell", "dumpsys", "activity", "activities"))
+        ativa = ativa[1] if ativa else "nenhuma"
+        abriu = APP not in ativa and re.search(SELETORES, ativa, re.I) is not None
+        if abriu:
+            break
     capturar("08-envio-de-arquivo")
-    abriu = APP not in foco and re.search(SELETORES, foco, re.I) is not None
-    anotar("Envio de arquivo abre o seletor", abriu, foco.strip()[:120])
+    anotar("Envio de arquivo abre o seletor", abriu, ativa[:120])
     if abriu:
         adb("shell", "input", "keyevent", "BACK")
         time.sleep(2)
@@ -221,17 +236,17 @@ def depois_das_provas(pid, dividem):
             break
     capturar("09-pagina-quebrada")
     if processo() != pid:
-        anotar("Depois da queda, o app continua", False, "o app inteiro fechou")
+        anotar("Depois da queda, o app volta a funcionar", False, "o app inteiro fechou")
         return
     if not caiu:
-        anotar("Depois da queda, o app continua", False, "a página não caiu, ou o app não percebeu")
+        anotar("Depois da queda, o app volta a funcionar", False, "a página não caiu, ou o app não percebeu")
         return
     tocar("2. Abrir página de teste")
     time.sleep(4)
     xml = arvore()
     capturar("10-depois-da-queda")
     abriu = "Recarregar" in xml and "TOPO DA P" in xml
-    anotar("Depois da queda, o app continua", abriu, "outra página abriu" if abriu else "nenhuma página abre")
+    anotar("Depois da queda, o app volta a funcionar", abriu, "o app nem fechou; " + ("outra página abriu" if abriu else "nenhuma página abre"))
 
 
 def depois_de_reabrir(pid):
@@ -242,20 +257,21 @@ def depois_de_reabrir(pid):
         novo = processo()
         if novo and novo != pid:
             break
-    time.sleep(8)
+    time.sleep(6)
     capturar("09-reaberto")
     caiu = "INTERFACE CAIU" in adb("logcat", "-d", "-s", "Paginas:E")
-    avisou = achar("O app abriu de novo", 1) is not None
+    avisou = achar("O app abriu de novo") is not None
     abriu = False
     if novo and novo != pid:
+        # As abas de antes se perdem: o app volta para a tela inicial.
         tocar("2. Abrir página de teste")
         time.sleep(4)
         xml = arvore()
         capturar("10-depois-da-queda")
         abriu = "Recarregar" in xml and "TOPO DA P" in xml and processo() == novo
-    anotar("Depois da queda, o app continua", caiu and avisou and abriu,
-           f"motor antigo, página e interface no mesmo processo: o app reabriu sozinho e perdeu as abas; "
-           f"queda vista {caiu}, avisou {avisou}, outra página abriu {abriu}")
+    voltou = bool(novo) and novo != pid
+    anotar("Depois da queda, o app volta a funcionar", caiu and voltou and avisou and abriu,
+           f"queda da interface {caiu}; o app fechou e reabriu sozinho {voltou}; avisou {avisou}; outra página abriu {abriu}")
 
 
 def conferir_obrigatorias(fim):
@@ -294,7 +310,7 @@ def main():
     # Android fecha quem travou. Se for o nosso app, `travadas` e o número do processo mostram.
     adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
     # Quem pede mais tempo ao Android recebe avisos mais longos. Aqui, dá tempo de ler a tela.
-    adb("shell", "settings", "put", "secure", "accessibility_non_interactive_ui_timeout_ms", "10000")
+    adb("shell", "settings", "put", "secure", "accessibility_non_interactive_ui_timeout_ms", "30000")
     # O Android explica a tela cheia só na primeira vez, por cima do nosso aviso.
     adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
     print(adb("install", "-r", "-g", str(apk), prazo=180).strip(), flush=True)
@@ -315,8 +331,14 @@ def main():
             capturar("erro-parou")
             situacao = "o app continuava aberto" if processo() == pid else f"o app fechou: {por_que_fechou()}"
             raise Parou(f"as provas de dentro do app não chegaram ao fim; {situacao}")
-        dividem = any("no mesmo processo: sim" in l for l in fim["linhas"])
-        depois_das_provas(pid, dividem)
+        frase = " ".join(l for l in fim["linhas"] if "no mesmo processo" in l)
+        dividem, separados = "no mesmo processo: sim" in frase, "no mesmo processo: não." in frase
+        versao = int(adb("shell", "getprop", "ro.build.version.sdk"))
+        # Quem diz se dividem é o próprio app. Só o motor antigo do Android 14 pode dividir; no
+        # novo, seria um defeito nosso, e o caminho mais brando não vale.
+        anotar("Interface e sites em processos separados", separados or (False if versao >= 36 else None),
+               f"API {versao}, motor {fim['info'].get('motor')}: " + ("separados" if separados else "dividem o mesmo" if dividem else "não informado"))
+        depois_das_provas(pid, dividem and versao < 36)
     except Parou as e:
         anotar("O roteiro chegou ao fim", False, str(e))
     finally:

@@ -363,17 +363,22 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
     fun quadrosParar(invoke: Invoke) = naTela(invoke) { medidor.parar() }
 
     @Command
-    fun limparDados(invoke: Invoke) = naTela(invoke) {
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-            ProfileStore.getInstance().getProfile(Aba.PERFIL)?.let {
-                it.cookieManager.removeAllCookies(null)
-                it.webStorage.deleteAllData()
+    fun limparDados(invoke: Invoke) = atividade.runOnUiThread {
+        try {
+            val separado = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
+            val perfil = if (separado) ProfileStore.getInstance().getProfile(Aba.PERFIL) else null
+            // Sem o perfil, nenhum site foi aberto ainda, e não há o que apagar.
+            if (separado && perfil == null) return@runOnUiThread invoke.resolve(JSObject())
+            (perfil?.webStorage ?: WebStorage.getInstance()).deleteAllData()
+            val cookies = perfil?.cookieManager ?: CookieManager.getInstance()
+            cookies.removeAllCookies {
+                // Grava já no disco. Se o app fechasse antes disso, os cookies voltariam.
+                cookies.flush()
+                invoke.resolve(JSObject())
             }
-        } else {
-            CookieManager.getInstance().removeAllCookies(null)
-            WebStorage.getInstance().deleteAllData()
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: e.javaClass.simpleName)
         }
-        null
     }
 
     @Command

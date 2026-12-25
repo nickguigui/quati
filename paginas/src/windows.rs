@@ -10,8 +10,10 @@ use std::{
     borrow::Cow,
     cell::RefCell,
     collections::BTreeMap,
-    path::PathBuf,
+    fs, io,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
+    time::{Duration, Instant},
 };
 use tauri::{
     AppHandle, Manager, Runtime, WebviewWindow, WindowEvent, async_runtime, ipc::Channel,
@@ -23,8 +25,8 @@ use webview2_com::{
     Microsoft::Web::WebView2::Win32::{
         COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_JPEG,
         COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
-        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED, ICoreWebView2, ICoreWebView2_2,
-        ICoreWebView2_13, ICoreWebView2_18, ICoreWebView2Profile2,
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED, ICoreWebView2, ICoreWebView2_13,
+        ICoreWebView2_18, ICoreWebView2Profile2,
     },
     NewWindowRequestedEventHandler, ProcessFailedEventHandler, SourceChangedEventHandler,
     WindowCloseRequestedEventHandler, take_pwstr,
@@ -96,6 +98,20 @@ fn palco<T>(f: impl FnOnce(&mut Palco) -> T) -> T {
 
 fn interno(e: impl std::fmt::Display) -> Erro {
     Erro::Interno(e.to_string())
+}
+
+/// O WebView2 segura os arquivos até o processo dele terminar, um pouco depois de a última aba
+/// fechar. Por isso insiste, e só dá certo quando não sobra ninguém para gravar de volta.
+fn apagar_pasta(pasta: &Path) -> io::Result<()> {
+    let limite = Instant::now() + Duration::from_secs(15);
+    loop {
+        match fs::remove_dir_all(pasta) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(e) if Instant::now() > limite => return Err(e),
+            // Mesmo quando dá certo, confere na volta seguinte se a pasta não reapareceu.
+            _ => std::thread::sleep(Duration::from_millis(200)),
+        }
+    }
 }
 
 fn avisar(aviso: &Aviso, dados: Value) {
@@ -540,9 +556,19 @@ impl<R: Runtime> Tarefa<R> {
         }
     }
 
-    /// Um WebView invisível, só para isto: funciona sem aba aberta, não apaga pasta por conta
-    /// própria e segura o WebView2 aberto até acabar. A resposta só sai com os dados apagados.
+    /// A resposta só sai com os dados apagados.
+    ///
+    /// Sem aba aberta, apaga a pasta inteira. Pedir ao motor não basta ali: nas provas, os cookies
+    /// voltaram, provavelmente porque o processo da última aba ainda gravava os dele ao fechar.
+    /// Com aba aberta, um WebView invisível pede a limpeza ao motor.
     fn limpar(&self, tx: &Resposta) -> Resultado<()> {
+        if palco(|p| p.abas.is_empty()) {
+            let (pasta, tx) = (self.pasta.clone(), tx.clone());
+            async_runtime::spawn_blocking(move || {
+                let _ = tx.try_send(apagar_pasta(&pasta).map(|()| json!({})).map_err(interno));
+            });
+            return Ok(());
+        }
         let id = palco(Palco::novo_id);
         let web = self.construir(self.pasta.clone(), |b| {
             b.with_visible(false).with_focused(false)
@@ -555,12 +581,6 @@ impl<R: Runtime> Tarefa<R> {
             Ok(())
         }));
         unsafe {
-            // `ClearBrowsingDataAll` deixou cookies para trás nas provas, então eles saem antes.
-            nucleo
-                .cast::<ICoreWebView2_2>()
-                .and_then(|w| w.CookieManager())
-                .and_then(|c| c.DeleteAllCookies())
-                .map_err(interno)?;
             nucleo
                 .cast::<ICoreWebView2_13>()
                 .and_then(|w| w.Profile())
