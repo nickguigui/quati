@@ -2,6 +2,8 @@
 
 Navegador próprio para Android e computador, em Rust + Tauri 2, que também abre arquivos HTML.
 
+**O que importa mais, nas palavras do dono:** "Ele foca mais em visual e performance. Pra provar que os dois podem ter a mesma coisa." Na dúvida entre duas soluções, vale a bonita que também seja leve, com o custo medido.
+
 **Situação em 25/12/2026:** plano aprovado pelo dono. Fase 0 entregue, com todas as provas automáticas passando. Faltam os testes no celular do dono.
 **Próximo passo:** Fase 1, em andamento, sem esperar ok (veja "Autorização para seguir"). O resultado dos testes no celular entra assim que o dono mandar.
 
@@ -62,6 +64,10 @@ Uma fase só começa depois que as provas da anterior passarem.
 | Identificador do app | `io.github.nickguigui.quati`. Só entra na primeira versão assinada com a chave do dono. Antes disso, um app assinado com a chave de teste impediria a atualização | dono, 25/12/2026 |
 | Vidro que trava | O app descobre sozinho que o aparelho não aguenta e troca para a versão simples, com animações leves. Se a pessoa religar o vidro, vale a escolha dela | dono, 25/12/2026 |
 | Quarto estilo, Estúdio | Opção extra, inspirada no Photon Studio, o editor de fotos que o dono já usou de referência no OmniAnimate. Entra na Fase 2 com os outros; antes, na amostra. O nome Estúdio é provisório: Photon Studio é o produto de outra empresa | dono, 25/12/2026 |
+| Favoritos | Ficam no menu de três pontinhos, em um grupo só deles. Nunca em uma barra embaixo das abas, como no Chrome, nem no computador | dono, 25/12/2026 |
+| Botão do menu | Três pontinhos que viram a logo com uma animação ao abrir, como no Chrome, e voltam ao fechar | dono, 25/12/2026 |
+| Logo | Em aberto. O dono sugeriu uma cobra enrolada em forma de Q. O Design faz uma amostra com opções, e nada muda no app antes da escolha | dono decide |
+| Amostra 3 do vidro | Aprovada: "as animações estão muito boas". O vidro demora um pouco a entrar, e nesse tempo parece que falta algo; a Fase 2 resolve na abertura | dono, 25/12/2026 |
 | Vidro em aparelho fraco ou sem animação | O estilo inteiro troca para uma versão simples. É uma exceção à skill, que pede para não criar substituto | dono, 25/12/2026 |
 
 ## Arquitetura
