@@ -1,0 +1,285 @@
+# Quati (nome provisório): plano e progresso
+
+Navegador próprio para Android e computador, em Rust + Tauri 2, que também abre arquivos HTML.
+
+**Situação em 25/12/2026:** plano escrito, aguardando aprovação. Nenhum código foi criado.
+**Próximo passo:** depois do ok, Fase 0.
+
+## Como retomar em outra sessão
+
+1. Leia este arquivo inteiro. A seção "Requisitos completos" é a especificação.
+2. Confira a tabela "Fases" e a "Lista de pedidos" para saber onde parou.
+3. Trabalhe na branch `claude/inspiring-allen-tmyiuk`. Fale em português do Brasil.
+4. No fim de cada fase: pare, entregue algo testável e espere o ok.
+5. Atualize este arquivo a cada entrega.
+
+## Fases
+
+| Fase | Entrega | Situação |
+|---|---|---|
+| 0 | Prova do WebView separado no Android e no Windows | não começou |
+| 1 | Navegador básico, player de HTML, base das animações, idiomas, liga/desliga, APK | não começou |
+| 2 | Organização da tela, três estilos, temas | não começou |
+| 3 | Grupos de abas, importação, barra lateral | não começou |
+| 4 | Modo zen e controle de desempenho | não começou |
+| 5 | IA para personalizar | não começou |
+| 6 | Revisão geral, animações e traduções | não começou |
+
+## Decisões
+
+| Assunto | Decisão | Quem decidiu |
+|---|---|---|
+| Nome | Quati, provisório. Outras opções: Jangada, Proa | dono escolhe |
+| Repositório | Este, que é público, até o dono dizer outra coisa | dono escolhe |
+| Licença do código | Em aberto. Sem licença de código aberto, não há login do ChatGPT no app (Fase 5) | dono escolhe até a Fase 5 |
+| WebView no Android | Plugin próprio em Kotlin, porque o Tauri não cria um segundo WebView ali | técnica |
+| WebView de sites no computador | Criado direto pelo wry/WebView2, fora do gerenciador do Tauri | técnica |
+| Identificador do app | Definitivo desde a Fase 1 e sem o nome do app, para trocar de nome sem perder dados | técnica |
+| Vidro em aparelho fraco ou sem animação | O estilo inteiro troca para uma versão simples. É uma exceção à skill, que pede para não criar substituto | dono aprova |
+
+## Arquitetura
+
+```
+nucleo/      Rust puro: endereço, pesquisa, configurações, funções, .zip, importação. Testes rodam sem celular.
+app/         Tauri 2: comandos, janelas, banco SQLite, cofre de chaves.
+paginas/     Plugin dos WebViews de sites. Uma API em Rust; por baixo, Kotlin no Android,
+             WebView2 no Windows, WebKitGTK no Linux.
+interface/   React 19 + Tailwind 4. Nunca carrega conteúdo de sites.
+idiomas/     Um arquivo por idioma. Gera também os textos nativos do Android e do instalador.
+```
+
+### O ponto crítico: dois WebViews
+
+Conferido no código do Tauri 2.13.1 e do wry 0.58.2:
+
+- `Window::add_child`, que cria um segundo WebView na janela, só compila para computador e exige a opção `unstable`.
+- No Android, o wry guarda um WebView por tela, e as funções de posição e visibilidade não fazem nada. A documentação do wry marca WebView filho como não suportado.
+
+Por isso:
+
+- **Android:** o plugin cria os WebViews de sites direto em Kotlin, sem passar pelo Tauri. A interface fica em uma camada transparente por cima; o toque vai para o site ou para a interface conforme a área.
+- **Windows:** o site abre em um WebView2 filho, criado sem o `add_child` do Tauri, porque o `add_child` coloca `__TAURI_INTERNALS__` dentro de toda página. Ele sempre fica por cima da interface, então menus que passem sobre a página precisam de outra técnica. A Fase 0 compara duas: um WebView2 transparente por cima, só do tamanho do menu, ou uma foto da página enquanto o menu está aberto.
+- **Linux:** mesmo desenho, com WebKitGTK. O motor é outro, então alguns sites podem se comportar diferente.
+
+### Isolamento dos sites
+
+- O WebView de site não recebe ponte com o app: nem comando, nem objeto JavaScript, nem evento do Tauri.
+- Um teste automático abre uma página hostil que tenta chamar os comandos por todos os caminhos conhecidos. Se um passar, ou se `window.__TAURI_INTERNALS__` existir na página, a compilação falha.
+- HTML local não usa `file://`. Cada arquivo ou .zip ganha um endereço interno próprio, para não ler os dados de outro.
+- Aba anônima usa um perfil separado, apagado ao fechar. No Android, isso depende da versão do WebView; sem suporte, o app avisa e não abre a aba.
+- A confirmar na Fase 0: no Android, se interface e sites dividem o mesmo processo de desenho, e o que isso muda na segurança.
+
+### Liga e desliga
+
+- Uma lista única em Rust descreve cada função: nome, padrão, dependências, como iniciar e como parar.
+- O código de cada função só é carregado quando ela liga. Ao desligar: para timers, som, rede e tarefas, some da tela e solta a memória. Os dados ficam no banco.
+- Limite honesto: um pouco de código já lido pode ficar na memória até a interface recarregar. A interface pode recarregar sozinha sem mexer nas páginas abertas.
+- Teste: cada função é ligada e desligada, e o teste conta timers, tarefas, sons e conexões. O número precisa voltar ao de antes.
+- Sempre ligado: abrir páginas, barra de endereço, configurações e segurança.
+
+| Função | Simples (padrão) | Completo | Zen |
+|---|---|---|---|
+| Abas (desligada, vira uma página só) | sim | sim | sim |
+| Favoritos, histórico, downloads | sim | sim | sim |
+| Aba anônima | sim | sim | sim |
+| Player de HTML | sim | sim | sim |
+| Sugestões | não | sim | não |
+| Grupos de abas | não | sim | não |
+| Barra lateral | não | sim | sim |
+| Importação | sim | sim | sim |
+| Modo zen: respiração, meditação, alongamento, timer, sons (botão geral + um por parte) | não | sim | sim |
+| Lembretes de pausa | não | não | não |
+| Painel de desempenho | não | sim | não |
+| Limitadores | não | não | não |
+| Suspender abas paradas | sim | sim | sim |
+| IA para personalizar | não | não | não |
+| Sons da interface | não | sim | não |
+| Animações | completas | completas | completas |
+| Vibração | sim | sim | sim |
+| Barra some ao rolar | sim | sim | sim |
+
+Lembretes, limitadores e IA só ligam quando o dono pede, em qualquer pacote.
+
+### Animações
+
+- Biblioteca Motion, com um único arquivo de molas para o app inteiro. A mola pode ser interrompida ou invertida sem pulo, porque guarda posição e velocidade.
+- Valores iniciais, para ajustar no celular:
+
+| Uso | Duração percebida | Passar do ponto |
+|---|---|---|
+| Liquid Glass (fluida) | 0,45 s | leve |
+| Console retrô (rápida) | 0,28 s | com pulinho |
+| Pontos (seca) | 0,22 s | quase nada |
+| Modo zen (lenta) | 0,90 s | nenhum |
+
+- A página real não muda de tamanho durante o movimento, porque isso trava celular fraco. A animação usa uma foto da página e troca pela real no fim.
+- O app mede os quadros. Se cair abaixo da meta, reduz sozinho: primeiro o vidro, depois sombras, depois as animações secundárias.
+- Os componentes da skill de vidro não são alterados. Em aparelho fraco, ou com animações Desligadas, o estilo inteiro troca para uma versão simples. Nunca se mistura vidro com substituto na mesma tela.
+
+### Idiomas
+
+- Um arquivo por idioma (pt-BR, en, es, fr, de, ru), com plurais pelas regras de cada idioma. O Rust devolve códigos de erro, nunca frases.
+- Testes que falham se: faltar chave, faltar forma de plural do russo, sobrar variável ou aparecer texto fixo no código.
+- Fontes, conferido no Google Fonts: Lexend e Doto **não têm letras russas**. Em russo: Onest no lugar da Lexend e Handjet, também de pontos, no lugar da Doto. Todas são livres (OFL) e vão dentro do app.
+- O instalador do Windows (NSIS, do Tauri) já tem os seis idiomas de base.
+
+### Visual
+
+- **Identidade:** o rabo listrado do quati. O logo é um Q em que a cauda da letra é o rabo com anéis. Os anéis viram os grupos de abas: cada anel, uma cor.
+- **Liquid Glass:** componentes oficiais da skill, copiados sem alteração (licença MIT). Só nos controles, com um fundo de faixas largas para o vidro ter o que curvar. Sobre sites, barra simples.
+- **Console retrô:** cores e fonte pedidas pelo dono. O verde #bef23c sobre #e6e4da tem contraste de só 1,03:1, então no tema claro ele é usado como preenchimento com texto escuro, nunca como texto. O ZyperOS é GPL-3.0: serve de inspiração, sem copiar código, ícone ou arte.
+- **Pontos:** preto, branco, cinza e um vermelho. Títulos em Doto, linhas finas.
+- A cor de destaque escolhida pelo dono substitui a cor padrão de cada estilo e é ajustada para manter contraste.
+- Antes de mostrar qualquer tela: captura, crítica com design-critique, revisão com accessibility-review, correção e nova captura.
+
+## O que o sistema não permite
+
+| Pedido | Android | Windows |
+|---|---|---|
+| Ver RAM por aba | não; mostra o total do app e o número de abas vivas | aproximado: abas podem dividir um processo, e a tela avisa |
+| Limitar RAM | não há trava real; o app suspende abas ao passar do limite | igual: pede economia e suspende abas |
+| Limitar processador | não existe; o app só pausa abas paradas | sim, a testar na Fase 4 |
+| Limitar internet | sim, por um intermediário local; vale para todas as abas juntas | sim, a testar por aba na Fase 4 |
+| Suspender aba sem perder nada | parcial: volta endereço, histórico e rolagem; texto digitado pode se perder | sim, quando o sistema aceita |
+
+Outros limites:
+
+- O Google pode recusar login em navegadores feitos com WebView. Testar na Fase 0, no aparelho.
+- Extensões do Chrome não funcionam no Android. Avisos (push) de sites também não.
+- Sites da barra lateral param em segundo plano no Android, como em outros navegadores.
+- Android 8 ou mais novo, com o componente WebView 111 ou mais novo (exigência do Tailwind 4). Se estiver velho, o app explica como atualizar.
+- Instalador do Windows sem certificado pago mostra o aviso do SmartScreen.
+
+## Importação
+
+| Origem | Computador | Android |
+|---|---|---|
+| Chrome, Edge, Brave, Opera, Vivaldi | favoritos e histórico, lidos de uma cópia | arquivo HTML exportado no computador, ou Google Takeout. A ajuda do Chrome só descreve exportar pelo computador |
+| Firefox | favoritos e histórico | arquivo HTML exportado |
+| DuckDuckGo | arquivo HTML exportado | arquivo HTML exportado |
+
+Senhas não são importadas. O app mostra quantos itens achou e pede confirmação antes de gravar.
+
+## IA (Fase 5)
+
+- A IA devolve só um texto estruturado com mudanças. O Rust confere contra uma lista fechada de configurações; o que não estiver nela é recusado. Depois: prévia, confirmação e Desfazer.
+- A IA recebe só o pedido do dono e as configurações atuais. Texto, título e endereço de sites nunca entram.
+- Programa do computador roda em pasta vazia, sem ferramentas e com tempo limite.
+
+| Serviço | Chave de API | Conta |
+|---|---|---|
+| Claude | sim | A Anthropic não permite login do Claude em apps de terceiros nem passar pedidos pelo plano do usuário. Usar o programa instalado é zona cinzenta: só entra se as regras permitirem com clareza na Fase 5 |
+| ChatGPT | sim | Programa Codex no computador. Login oficial "Sign in with ChatGPT" para apps de código aberto, planos Plus e Pro: no computador; no Android, a confirmar |
+| Grok | sim | Programa Grok Build no computador |
+| OpenCode | sim | Programa OpenCode no computador |
+
+Chaves: Cofre de Credenciais no Windows, Secret Service no Linux, Android Keystore no celular.
+
+## Fase 0 em detalhe
+
+Entrega: um app mínimo e feio, em APK e instalador do Windows, e um relatório.
+
+| Prova | Passa se |
+|---|---|
+| Site em WebView separado | dois WebViews ao mesmo tempo, com a interface viva |
+| Isolamento | a página hostil não chama nenhum comando |
+| Barra em cima, embaixo e dividida | o contador da página de teste não zera |
+| Menu animado sobre a página | aparece por cima, e o toque vai para o lugar certo |
+| Três abas | trocar de aba mantém o texto digitado |
+| Teclado, rotação, câmera, gestos | nada coberto, página não recarrega |
+| Memória com 1 e 5 abas | medida e anotada |
+| Fluidez no celular do dono | quadros medidos com vídeo e rolagem, comparando a camada em tela cheia com uma interface só do tamanho das barras |
+| Envio de arquivo e vídeo em tela cheia | funcionam no WebView próprio do Android |
+| Login do Google e leitor de tela | testados pelo dono no aparelho |
+
+Se falhar no Android, paro e explico as opções: interface nativa em Kotlin com o mesmo núcleo em Rust, ou motor próprio (GeckoView), com APK bem maior.
+
+## Entrega e testes
+
+- GitHub Actions gera APK e instalador a cada envio e publica em Releases, com link direto para o celular.
+- Todos os APKs precisam da mesma assinatura, senão o Android recusa atualizar. Na Fase 0, chave descartável em um app separado. Antes da Fase 1, o dono cola a chave definitiva nos segredos do GitHub; ela nunca entra no código, porque quem a tiver pode assinar uma atualização falsa.
+- Emulador Android no GitHub Actions para os testes de fluxo. Capturas automáticas da interface nas combinações: em pé, deitado, com teclado × três estilos × três níveis de animação × alemão e russo.
+- Quadros por segundo, vibração, toque e login real só valem no aparelho do dono.
+- **Regra do Android no Brasil:** desde 30/09/2026 há exigência de desenvolvedor verificado, mas só nas lojas participantes. Instalar o APK direto continua igual. A regra geral chega em 2027; para isso existe uma conta gratuita de distribuição limitada, para até 50 aparelhos.
+
+## Equipe
+
+| Papel | Quem | Arquivos |
+|---|---|---|
+| CEO | sessão principal | `PROGRESSO.md`, decisões, integração |
+| Engenheiro | agente | `nucleo/`, `app/`, `paginas/`, `.github/` |
+| Designer | agente | `interface/`, `idiomas/` |
+| Testador | agente | pastas de teste; relata defeitos, não corrige |
+| Supervisor | agente, só leitura | nenhum; aprova ou devolve |
+
+Um arquivo tem um dono por vez. Troca de dono só depois de gravar no Git.
+
+## Requisitos completos
+
+**Skills carregadas em 25/12/2026:** liquid-glass-sites, frontend-design, backend-design, design-critique, design-system, accessibility-review e ux-copy. A skill liquid-glass, da Apple, não é usada.
+
+**Navegador:** barra de endereço (endereço abre, texto pesquisa), voltar, avançar, recarregar, abas, favoritos, histórico, downloads, aba anônima. Pesquisa por DuckDuckGo ou Google, à escolha. Grupos de abas com nome e cor, que recolhem.
+
+**O que o WebView próprio do Android precisa refazer (Fase 1):** envio de arquivos, downloads, vídeo em tela cheia, permissões de câmera, microfone e local, janelas novas, janelas de aviso dos sites, erro de certificado, links para outros apps, queda do processo da página, botão voltar.
+
+**Tela Funções:** tudo em um lugar, com busca, três pacotes prontos e botão de voltar ao padrão. Vale na hora, sem reiniciar e sem apagar dados.
+
+**Animações:** tudo que aparece, some, muda de lugar ou é tocado se move com mola e leve passar do ponto. Segue o dedo, pode ser interrompida ou invertida no meio. As coisas nascem de onde foram tocadas: a aba cresce até virar página, o menu sai do botão. O toque responde na hora e nunca espera. 60 quadros por segundo ou mais. Completas (padrão), Reduzidas ou Desligadas, respeitando o sistema. Vibração leve, desligável. Não alterar o movimento interno da skill de vidro.
+
+**Idiomas:** pt-BR, en, es, fr, de, ru. Segue o sistema; fora da lista, inglês. Troca na primeira abertura e nas configurações, na hora. Cada idioma com o próprio nome. Traduz menus, avisos, erros, zen, instalador e leitor de tela. Traduções naturais; datas, números e plurais corretos; telas cabem textos longos. Não traduz os sites.
+
+**Player de HTML:** abre .html pelo seletor e pelo "Abrir com"; abre .zip com HTML, CSS, JS e imagens, bloqueando arquivos que saiam da pasta e limitando o tamanho. Recentes, com opção de remover. Modo Navegador (padrão) ou Player de HTML.
+
+**Organização:** parecida com Chrome ou com DuckDuckGo. Barra em cima, embaixo ou dividida (padrão: endereço em cima, botões embaixo). Muda sem recarregar. Some ao rolar para baixo, volta ao rolar para cima, sobe com o teclado. Nada cobre página, câmera ou gestos.
+
+**Estilos:** Liquid Glass (padrão); Console retrô (fundo #e6e4da claro e #111310 escuro, destaque #bef23c, Lexend, ícones em pixel art, sem vidro e sem degradê; início com favoritos, abas e HTMLs em destaque, carrossel Cover Flow ou grade); Pontos (preto, branco, cinza, toque de vermelho, Doto, linhas finas, espaço). Todos funcionam com qualquer organização. Nome, logo, ícones e mascote próprios. Não pode ter cara de feito por IA.
+
+**Temas:** cor de destaque; seguir o sistema (padrão), claro, escuro ou automático com horário ajustável.
+
+**Modo zen:** barra lateral com sites e apps web do dono; respiração, meditação, alongamento, timer de foco; sons livres de direitos com volume próprio; lembretes desligados até o dono ativar. Sem prometer efeitos na saúde.
+
+**Desempenho:** painel de RAM, processador e internet; limitadores; abas mais pesadas; suspender abas paradas. Onde não houver limite real, a tela diz. Nenhum botão falso.
+
+**IA:** pedidos em qualquer idioma do app, inclusive ligar e desligar funções. Só configurações permitidas, sem rodar código. Prévia, confirmação, Desfazer. Chaves só no cofre do sistema. Nunca pedir senha nem copiar cookies. O navegador funciona inteiro sem IA.
+
+**Primeira abertura:** telas curtas e puláveis: idioma, estilo, organização e barra, tema, pesquisa, importação, funções. Tudo muda depois.
+
+**Testes:** em Rust para endereço, pesquisa, .zip, importação e configurações; traduções; cada função ligada e desligada; telas em todas as combinações. Só está pronto se compilação e testes passarem.
+
+**Relatório de cada entrega:** o que foi testado, o que falta testar em aparelho real, o que não deu para fazer e onde baixar.
+
+**Linux:** compila e roda os testes desde a Fase 1; instalador próprio na Fase 6, depois do Windows.
+
+## Lista de pedidos por fase
+
+| Seção do pedido | Fase |
+|---|---|
+| 2 Base técnica | 0 e 1 |
+| 3 Liga e desliga, tela Funções, pacotes | 1; cada função nova entra já com seu botão |
+| 4 Animações | base na 1, variações na 2, revisão na 6 |
+| 5 Idiomas | sistema na 1; cada tela nova já sai nos seis |
+| 6 Navegador | 1; grupos e importação na 3 |
+| 7 Player de HTML | 1 |
+| 8 Organização da tela | 2 |
+| 9 Estilos | 2 |
+| 10 Temas | 2 |
+| 11 Modo zen | 4; barra lateral na 3 |
+| 12 Desempenho | 4; suspensão simples na 1 |
+| 13 IA | 5 |
+| 14 Primeira abertura | idioma e pesquisa na 1; cresce a cada fase |
+| 16 Testes e entrega | desde a 0 |
+
+## Registro
+
+- 25/12/2026: plano escrito. O Supervisor reprovou a primeira versão com nove problemas; todos corrigidos aqui.
+
+## Fontes conferidas
+
+- Tauri e wry: código-fonte, versões 2.13.1 e 0.58.2
+- Android: https://developer.android.com/developer-verification/guides/faq
+- Claude: https://code.claude.com/docs/en/legal-and-compliance
+- ChatGPT: https://developers.openai.com/siwc/token-sharing-open-source
+- Grok: https://docs.grok.com/build/cli/headless-scripting
+- Vidro: https://github.com/bilalgursen/liquid-glass (MIT)
+- ZyperOS: https://github.com/tarikbc/ZyperOS (GPL-3.0, só inspiração)
+- Fontes: https://github.com/google/fonts
