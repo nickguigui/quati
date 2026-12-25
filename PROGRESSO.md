@@ -19,7 +19,7 @@ Navegador próprio para Android e computador, em Rust + Tauri 2, que também abr
 |---|---|---|
 | 0 | Prova do WebView separado no Android e no Windows | em andamento |
 | 1 | Navegador básico, player de HTML, base das animações, idiomas, liga/desliga, APK | não começou |
-| 2 | Organização da tela, três estilos, temas | não começou |
+| 2 | Organização da tela, três estilos, temas, efeitos sonoros | não começou |
 | 3 | Grupos de abas, importação, barra lateral | não começou |
 | 4 | Modo zen e controle de desempenho | não começou |
 | 5 | IA para personalizar | não começou |
@@ -34,6 +34,8 @@ Navegador próprio para Android e computador, em Rust + Tauri 2, que também abr
 | Licença do código | Em aberto. Sem licença de código aberto, não há login do ChatGPT no app (Fase 5) | dono decide até a Fase 5 |
 | Pacote inicial | Simples. A primeira abertura mostra bem as opções Completo e Zen | dono, 25/12/2026 |
 | Chave da Fase 0 | Descartável e pública, no repositório, só para o app de prova. Ninguém digita senha nesse app | dono, 25/12/2026 |
+| Equipe a partir da Fase 1 | Nova divisão, com RH. Só entra quem tiver trabalho na fase | dono, 25/12/2026 |
+| Efeitos sonoros | Fase 2. Desligados em todos os pacotes, inclusive no Completo | dono, 25/12/2026 |
 | Agentes na Fase 0 | Sessão principal faz tudo; um Supervisor, só leitura, revisa no fim | dono, 25/12/2026 |
 | WebView no Android | Plugin próprio em Kotlin, porque o Tauri não cria um segundo WebView ali | técnica |
 | WebView de sites no computador | Criado direto pelo wry/WebView2, fora do gerenciador do Tauri | técnica |
@@ -96,12 +98,12 @@ Por isso:
 | Limitadores | não | não | não |
 | Suspender abas paradas | sim | sim | sim |
 | IA para personalizar | não | não | não |
-| Sons da interface | não | sim | não |
+| Efeitos sonoros (botão geral + um por tipo) | não | não | não |
 | Animações | completas | completas | completas |
 | Vibração | sim | sim | sim |
 | Barra some ao rolar | sim | sim | sim |
 
-Lembretes, limitadores e IA só ligam quando o dono pede, em qualquer pacote.
+Lembretes, limitadores, IA e efeitos sonoros só ligam quando o dono pede, em qualquer pacote.
 
 ### Animações
 
@@ -208,15 +210,28 @@ Se falhar no Android, paro e explico as opções: interface nativa em Kotlin com
 
 ## Equipe
 
-| Papel | Quem | Arquivos |
-|---|---|---|
-| CEO | sessão principal | `PROGRESSO.md`, decisões, integração |
-| Engenheiro | agente | `nucleo/`, `app/`, `paginas/`, `.github/` |
-| Designer | agente | `interface/`, `idiomas/` |
-| Testador | agente | pastas de teste; relata defeitos, não corrige |
-| Supervisor | agente, só leitura | nenhum; aprova ou devolve |
+Vale a partir da Fase 1. Na Fase 0, a sessão principal faz tudo e só o Supervisor é chamado, no fim.
 
-Um arquivo tem um dono por vez. Troca de dono só depois de gravar no Git.
+| Papel | O que faz | Arquivos |
+|---|---|---|
+| CEO | sessão principal: decisões e integração | `PROGRESSO.md` |
+| Front-end | interface e animações | `interface/`, menos as pastas de Design e Som |
+| Back-end | Rust, Android e Windows | `nucleo/`, `app/`, `paginas/` |
+| Design | estilos, telas e acessibilidade | `interface/estilos/`, `idiomas/` |
+| GitHub | repositório, compilação, versões e links para baixar | `.github/` |
+| Som | efeitos sonoros e som ambiente | `interface/sons/` |
+| Testador | relata defeitos, não corrige | pastas de teste |
+| Supervisor | só leitura; aprova ou devolve | nenhum |
+| RH | no fim de cada fase, avalia cada agente pelo que entregou | nenhum; passa a avaliação ao CEO, que registra |
+
+- Só é chamado quem tiver trabalho na fase, para não gastar o limite do dono.
+- Um arquivo tem um dono por vez. Troca de dono só depois de gravar no Git.
+- Agente parado ou entregando mal é encerrado pelo RH, e outro entra com instruções melhores. O motivo vai para a tabela abaixo.
+- A divisão das pastas é proposta do CEO; o dono definiu os papéis.
+
+| Fase | Agente | Avaliação do RH | Decisão e motivo |
+|---|---|---|---|
+| | | | |
 
 ## Requisitos completos
 
@@ -237,6 +252,8 @@ Um arquivo tem um dono por vez. Troca de dono só depois de gravar no Git.
 **Organização:** parecida com Chrome ou com DuckDuckGo. Barra em cima, embaixo ou dividida (padrão: endereço em cima, botões embaixo). Muda sem recarregar. Some ao rolar para baixo, volta ao rolar para cima, sobe com o teclado. Nada cobre página, câmera ou gestos.
 
 **Estilos:** Liquid Glass (padrão); Console retrô (fundo #e6e4da claro e #111310 escuro, destaque #bef23c, Lexend, ícones em pixel art, sem vidro e sem degradê; início com favoritos, abas e HTMLs em destaque, carrossel Cover Flow ou grade); Pontos (preto, branco, cinza, toque de vermelho, Doto, linhas finas, espaço). Todos funcionam com qualquer organização. Nome, logo, ícones e mascote próprios. Não pode ter cara de feito por IA.
+
+**Efeitos sonoros (Fase 2):** sons curtos que combinam com as animações: abrir e fechar aba, menus, botões, chaves e troca de tema. Totalmente desligados em todos os pacotes; o dono liga nas configurações. Botão geral, um botão por tipo de som, volume próprio e botão para ouvir antes. *A mensagem do dono chegou cortada neste ponto ("O a…"): pedir o resto antes da Fase 2.*
 
 **Temas:** cor de destaque; seguir o sistema (padrão), claro, escuro ou automático com horário ajustável.
 
@@ -266,6 +283,8 @@ Um arquivo tem um dono por vez. Troca de dono só depois de gravar no Git.
 | 7 Player de HTML | 1 |
 | 8 Organização da tela | 2 |
 | 9 Estilos | 2 |
+| Efeitos sonoros (acréscimo) | 2 |
+| Equipe nova e RH (acréscimo) | a partir da 1 |
 | 10 Temas | 2 |
 | 11 Modo zen | 4; barra lateral na 3 |
 | 12 Desempenho | 4; suspensão simples na 1 |
@@ -277,6 +296,7 @@ Um arquivo tem um dono por vez. Troca de dono só depois de gravar no Git.
 
 - 25/12/2026: plano escrito. O Supervisor reprovou a primeira versão com nove problemas; todos corrigidos aqui.
 - 25/12/2026: plano aprovado pelo dono e trazido para `nickguigui/quati`. Fase 0 começou.
+- 25/12/2026: acréscimo do dono: equipe nova com RH, a partir da Fase 1, e efeitos sonoros na Fase 2.
 
 ## Fontes conferidas
 
