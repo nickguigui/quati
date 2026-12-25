@@ -14,9 +14,19 @@ pub async fn ouvir<R: Runtime>(app: AppHandle<R>, canal: Channel<Value>) -> Resu
 }
 
 #[command]
-pub async fn abrir<R: Runtime>(app: AppHandle<R>, url: String) -> Resultado<Value> {
+pub async fn abrir<R: Runtime>(
+    app: AppHandle<R>,
+    url: String,
+    anonima: Option<bool>,
+    fundo: Option<bool>,
+) -> Resultado<Value> {
     let url = endereco::conferir(&url)?;
-    mandar(app, "abrir", json!({ "url": url.as_str() })).await
+    let dados = json!({
+        "url": url.as_str(),
+        "anonima": anonima.unwrap_or(false),
+        "fundo": fundo.unwrap_or(false),
+    });
+    mandar(app, "abrir", dados).await
 }
 
 #[command]
@@ -38,6 +48,58 @@ pub async fn navegar<R: Runtime>(app: AppHandle<R>, aba: u32, url: String) -> Re
 #[command]
 pub async fn voltar<R: Runtime>(app: AppHandle<R>, aba: u32) -> Resultado<Value> {
     mandar(app, "voltar", json!({ "aba": aba })).await
+}
+
+#[command]
+pub async fn avancar<R: Runtime>(app: AppHandle<R>, aba: u32) -> Resultado<Value> {
+    mandar(app, "avancar", json!({ "aba": aba })).await
+}
+
+#[command]
+pub async fn parar<R: Runtime>(app: AppHandle<R>, aba: u32) -> Resultado<Value> {
+    mandar(app, "parar", json!({ "aba": aba })).await
+}
+
+/// Solta a memória da aba. `trocar` traz de volta endereço, histórico e rolagem.
+#[command]
+pub async fn suspender<R: Runtime>(app: AppHandle<R>, aba: u32) -> Resultado<Value> {
+    mandar(app, "suspender", json!({ "aba": aba })).await
+}
+
+/// Imagem da página, para a animação da aba.
+#[command]
+pub async fn foto<R: Runtime>(app: AppHandle<R>, aba: u32, largura: u32) -> Resultado<Value> {
+    let largura = largura.clamp(64, 2048);
+    mandar(app, "foto", json!({ "aba": aba, "largura": largura })).await
+}
+
+/// Resposta da pessoa a um evento `pedido`: aviso do site, permissão ou link externo.
+#[command]
+pub async fn responder<R: Runtime>(
+    app: AppHandle<R>,
+    pedido: u32,
+    sim: bool,
+    texto: Option<String>,
+) -> Resultado<Value> {
+    let dados = json!({ "pedido": pedido, "sim": sim, "texto": texto });
+    mandar(app, "responder", dados).await
+}
+
+#[command]
+pub async fn baixa_cancelar<R: Runtime>(app: AppHandle<R>, id: u32) -> Resultado<Value> {
+    mandar(app, "baixaCancelar", json!({ "id": id })).await
+}
+
+/// Abre o arquivo pronto no programa do sistema.
+#[command]
+pub async fn baixa_abrir<R: Runtime>(app: AppHandle<R>, id: u32) -> Resultado<Value> {
+    mandar(app, "baixaAbrir", json!({ "id": id })).await
+}
+
+/// Abre a página do WebView na loja, para quem tem motor antigo.
+#[command]
+pub async fn motor_atualizar<R: Runtime>(app: AppHandle<R>) -> Resultado<Value> {
+    mandar(app, "motorAtualizar", json!({})).await
 }
 
 #[command]

@@ -31,7 +31,7 @@ Uma fase só começa depois que as provas da anterior passarem.
 | Fase | Entrega | Situação |
 |---|---|---|
 | 0 | Prova do WebView separado no Android e no Windows | entregue em 25/12/2026; falta o teste no celular do dono |
-| 1 | Navegador básico, player de HTML, base das animações, idiomas, liga/desliga, APK | não começou |
+| 1 | Navegador básico, player de HTML, base das animações, idiomas, liga/desliga, APK | em andamento desde 25/12/2026 |
 | 2 | Organização da tela, três estilos, temas, efeitos sonoros | não começou |
 | 3 | Grupos de abas, importação, barra lateral | não começou |
 | 4 | Modo zen, som ambiente e controle de desempenho | não começou |
@@ -55,6 +55,7 @@ Uma fase só começa depois que as provas da anterior passarem.
 | Tela inicial | Sem itens prontos como "Receitas" e "Notícias": eram só exemplo na amostra. O fundo de faixas fica | dono, 25/12/2026 |
 | Botão Voltar do Android | Volta um passo: fecha o que está aberto, volta a página, volta à tela inicial. Só sai do app na tela inicial, sem nada aberto | dono, 25/12/2026 |
 | Versão simples do vidro | Fica no menu, como o tema escuro, e não na tela inicial | dono, 25/12/2026 |
+| APK da Fase 1 | Sai como "Quati Teste", em app separado (`app.prova.fase1`), até o dono criar a chave e escolher o identificador definitivo | técnica |
 | Quem assina a versão oficial | Só a branch `main`, no ambiente `publicar` do GitHub, com aprovação do dono a cada versão | técnica, revisão do Supervisor |
 | WebView no Android | Plugin próprio em Kotlin, porque o Tauri não cria um segundo WebView ali | técnica |
 | WebView de sites no computador | Criado direto pelo wry/WebView2, fora do gerenciador do Tauri | técnica |
@@ -64,8 +65,8 @@ Uma fase só começa depois que as provas da anterior passarem.
 ## Arquitetura
 
 ```
-nucleo/      Rust puro: endereço, pesquisa, configurações, funções, .zip, importação. Testes rodam sem celular.
-app/         Tauri 2: comandos, janelas, banco SQLite, cofre de chaves.
+nucleo/      Rust puro: endereço, pesquisa, configurações, funções, .zip, importação, banco SQLite. Testes rodam sem celular.
+app/         Tauri 2: comandos, janelas, cofre de chaves.
 paginas/     Plugin dos WebViews de sites. Uma API em Rust; por baixo, Kotlin no Android,
              WebView2 no Windows, WebKitGTK no Linux.
 interface/   React 19 + Tailwind 4. Nunca carrega conteúdo de sites.
@@ -94,7 +95,7 @@ Por isso:
 - Android com motor novo (133, no emulador do Android 16): interface e sites ficam em processos separados. Quando uma página quebra, o app continua aberto. As abas dividem um processo entre si, então podem cair junto com ela.
 - Android com motor antigo (113, no emulador do Android 14): não há perfis separados, e tudo fica em um processo só. Uma página que quebra derruba a interface. O app reabre sozinho e avisa, mas perde as abas. Os cookies dos sites e da interface também ficam juntos.
 - **Risco no motor antigo:** com um processo só, um site que explore uma falha do motor chega à interface e, por ela, aos comandos do app. As provas não cobrem isso: elas mostram que o site não chama comandos por caminhos normais.
-- **A decidir na Fase 1:** se o app abre sites em motor sem processo separado. Recomendação: não abrir, explicar o motivo e levar para a atualização do WebView, que é gratuita na Play Store.
+- **Decisão técnica da Fase 1, que o dono ainda pode mudar:** em motor sem processo separado, o app não abre sites. Ele explica o motivo e leva para a atualização do WebView, que é gratuita na Play Store. É uma linha no `tauri.conf.json`.
 - Para a Fase 1: ao reabrir depois de uma queda, devolver as abas sem recarregar sozinho a página que causou a queda. A marca de "reabriu" não pode vir de outro app.
 - Para a Fase 1, provas que faltam: vários `window.open` em um clique só, links para outros programas, freio contra reabrir em laço, recriação da tela e entrega real do arquivo escolhido.
 - O app definitivo **não pode incluir a permissão `paginas:prova`**. No Android, ela é a única trava dos comandos de teste, como rodar JavaScript em um site.
@@ -215,6 +216,10 @@ Senhas não são importadas. O app mostra quantos itens achou e pede confirmaç�
 | OpenCode | sim | Programa OpenCode no computador |
 
 Chaves: Cofre de Credenciais no Windows, Secret Service no Linux, Android Keystore no celular.
+
+## Fase 1 em detalhe
+
+O contrato entre as partes, com pastas, comandos, eventos e o que falta para estar pronto, está no [FASE-1.md](FASE-1.md).
 
 ## Fase 0 em detalhe
 
@@ -400,6 +405,7 @@ Vale a partir da Fase 1. Na Fase 0, a sessão principal fez a maior parte. No fi
 - 25/12/2026: plano aprovado pelo dono e trazido para `nickguigui/quati`. Fase 0 começou.
 - 25/12/2026: revisão do Supervisor na Fase 0. Nenhum caminho para um site mandar no app. Apontou provas que podiam passar sem provar nada, tela cheia sem aviso, endereço errado e abas sem clique no Windows, e guia da chave sem versão fixa.
 - 25/12/2026: as provas novas acharam três defeitos: no Android 14 o app fechava inteiro quando o motor de páginas quebrava, no Android fechar uma aba em tela cheia deixava o vídeo preso na tela, e no Windows limpar dados deixava cookies. A primeira versão da amostra do Liquid Glass foi enviada ao dono, que gostou e pediu quatro mudanças: tirar os itens de exemplo, Voltar sem fechar, versão simples no menu e mais leveza.
+- 25/12/2026: Fase 0 entregue. Android 14, Android 16 e Windows passaram, e os links foram conferidos. Fase 1 começou, com a equipe nova.
 - 25/12/2026: acréscimo do dono: equipe nova com RH, a partir da Fase 1, efeitos sonoros na Fase 2 e som ambiente na Fase 4.
 
 ## Fontes conferidas

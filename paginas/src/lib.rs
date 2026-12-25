@@ -3,6 +3,7 @@
 //! A interface fala com este plugin pelos comandos do Tauri. Os sites abrem em
 //! WebViews que o Tauri não conhece: Kotlin no Android, WebView2 no Windows.
 
+mod arquivo;
 mod comandos;
 mod endereco;
 mod erro;
@@ -17,6 +18,7 @@ mod sistema;
 #[path = "outros.rs"]
 mod sistema;
 
+pub use arquivo::Arquivo;
 pub use erro::{Erro, Resultado};
 pub use sistema::Paginas;
 
@@ -52,6 +54,14 @@ pub fn init<R: Runtime>(locais: Locais) -> TauriPlugin<R> {
             comandos::sair,
             comandos::menu_abrir,
             comandos::menu_fechar,
+            comandos::avancar,
+            comandos::parar,
+            comandos::suspender,
+            comandos::foto,
+            comandos::responder,
+            comandos::baixa_cancelar,
+            comandos::baixa_abrir,
+            comandos::motor_atualizar,
             #[cfg(feature = "prova")]
             comandos::avaliar,
             #[cfg(feature = "prova")]

@@ -139,6 +139,8 @@ jobs:
 
   publicar:
     name: Publicar links
+    # A Fase 0 foi entregue. O link do dono só muda se alguém mandar rodar à mão.
+    if: github.event_name == 'workflow_dispatch'
     needs: [rust, apk, emulador, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 10

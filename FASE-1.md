@@ -1,0 +1,136 @@
+# Fase 1: contrato entre as partes
+
+O `PROGRESSO.md` diz o que fazer e por quê. Este arquivo diz como as partes conversam, para todos trabalharem ao mesmo tempo. Quem precisar mudar algo daqui avisa o CEO antes; ninguém muda sozinho.
+
+## Entrega
+
+Navegador básico em APK e instalador do Windows: abas, favoritos, histórico, downloads, aba anônima, pesquisa, player de HTML, tela Funções com três pacotes, base das animações, seis idiomas, primeira abertura (idioma, pesquisa e funções) e suspensão simples de abas.
+
+Fora desta fase: três estilos, temas, sons, posições da barra e barra que some ao rolar (Fase 2); grupos, importação e barra lateral (Fase 3).
+
+Versão de teste até existir a chave definitiva: identificador `app.prova.fase1`, nome "Quati Teste", assinada com `prova/chave-descartavel/prova.p12`.
+
+## Quem mexe onde
+
+| Papel | Pastas |
+|---|---|
+| CEO | `*.md`, `Cargo.toml` da raiz, `paginas/src/` menos `windows.rs`, `paginas/permissions/`, `paginas/build.rs` |
+| Back-end núcleo | `nucleo/`, `app/` |
+| Back-end Android | `paginas/android/` |
+| Back-end Windows | `paginas/src/windows.rs` |
+| Front-end | `interface/`, menos `interface/src/estilos/` e `interface/src/marca/`; `idiomas/pt-BR.json` |
+| Design | `interface/src/estilos/`, `interface/src/marca/`, `app/icons/`; depois do Front-end, os seis arquivos de `idiomas/` |
+| GitHub | `.github/` |
+
+`prova/` fica como está e precisa continuar compilando: é a rede de segurança do isolamento.
+
+## Regras que valem para todos
+
+- Site nunca manda no app. Texto que vem de site (título, endereço, aviso, nome de arquivo) é dado: vai para a tela como texto, nunca como HTML, e nunca vira caminho ou comando.
+- O Rust devolve código de erro (`endereco_recusado`), nunca frase. Quem traduz é a interface.
+- Desligar uma função para tudo dela: timers, rede, tarefas, tela e memória. Os dados ficam no banco.
+- Nada de botão falso. O que ainda não existe aparece como "chega depois", sem chave.
+- Aba anônima não grava histórico, aba, ícone nem download no banco.
+- O app definitivo não inclui a permissão `paginas:prova` nem a feature `prova`.
+
+## Comandos do plugin (`plugin:paginas|...`)
+
+Já existem: `ouvir`, `abrir`, `trocar`, `fechar`, `navegar`, `voltar`, `recarregar`, `layout`, `areas`, `margens`, `informacoes`, `memoria`, `limpar_dados`, `sair`, `menu_abrir`, `menu_fechar`.
+
+Novos ou mudados:
+
+| Comando | Dados | Devolve |
+|---|---|---|
+| `abrir` | `url`, `anonima?`, `fundo?` | `{aba}`. `fundo` abre sem trocar de aba. Erros: `endereco_recusado`, `sem_suporte` (anônima), `motor_antigo` |
+| `avancar`, `parar` | `aba` | `{}` |
+| `suspender` | `aba` | `{}`. Solta a memória e guarda endereço, histórico da aba e rolagem. `trocar` traz de volta. A aba ativa não suspende |
+| `foto` | `aba`, `largura` | `{foto}` em `data:image/jpeg`, para a animação da aba. Vazio se não der |
+| `responder` | `pedido`, `sim`, `texto?` | `{}`. Resposta a um evento `pedido` |
+| `baixa_cancelar`, `baixa_abrir` | `id` | `{}`. `baixa_abrir` abre o arquivo pronto no programa do sistema |
+| `motor_atualizar` | | `{}`. Abre a página do WebView na Play Store |
+
+Só para o Rust do `app/`, sem comando para a interface, porque levam caminho de arquivo:
+
+| Método de `Paginas<R>` | Para quê |
+|---|---|
+| `escolher_arquivo()` | abre o seletor (.html, .htm, .zip) e copia o escolhido para uma pasta do app. Devolve `Option<Arquivo { caminho, nome }>` |
+| `arquivo_recebido()` | o arquivo que chegou pelo "Abrir com", uma vez só |
+| `abrir_local(id, pasta, inicio)` | abre uma aba que lê só aquela pasta, em `https://<id>.local.quati.invalid/`. `id` tem 32 letras e números em hexadecimal |
+
+**HTML local:** cada arquivo tem origem própria e só a aba que o abriu recebe os arquivos dele. Nenhum outro site, nem outra aba local, consegue ler esse endereço. Links para a internet saem dessa aba para uma aba comum.
+
+**Motor antigo:** com `plugins.paginas.exigirProcessoSeparado` ligado no `tauri.conf.json`, `abrir` devolve `motor_antigo` se sites e interface dividiriam o processo (sem `MULTI_PROFILE`). A interface explica e oferece `motor_atualizar`. O app de prova não liga isso. É a recomendação do CEO, e o dono ainda pode mudar.
+
+## Eventos do plugin (canal de `ouvir`, sempre com `tipo`)
+
+| `tipo` | Campos |
+|---|---|
+| `margens` | `cima`, `baixo`, `esquerda`, `direita`, `teclado` |
+| `abas` | `ativa`, `lista` |
+| `pagina` | `aba`, `url`, `titulo`, `podeVoltar`, `podeAvancar`, `carregando`, `progresso` (0 a 1), `segura`, `anonima`, `erro` (código ou ausente) |
+| `icone` | `aba`, `dados` (`data:image/png`, até 64x64) |
+| `pedido` | `pedido`, `aba`, `origem`, `especie`, `texto?`, `valor?` |
+| `pedidoCancelado` | `pedido` |
+| `baixa` | `id`, `nome`, `url`, `recebido`, `total` (-1 se não souber), `estado`, `anonima` |
+| `arquivoRecebido` | nada. A interface chama `html_pendente` |
+| `voltar` | botão ou gesto Voltar do Android |
+| `telaCheia` | `ligada`, `dominio` |
+| `caiu` | `aba`, `quebrou` |
+
+- `especie`: `aviso`, `confirma`, `pergunta`, `sairDaPagina`, `camera`, `microfone`, `cameraMicrofone`, `local`, `externo`.
+- `estado` da baixa: `andando`, `pronta`, `falhou`, `cancelada`.
+- Um `pedido` só vale para a aba ativa. De aba em segundo plano, é negado na hora. Trocar, navegar ou fechar cancela.
+- Certificado inválido nunca abre: vira `pagina` com `erro: "certificado"`. Outros: `sem_internet`, `nao_encontrado`, `demorou`, `falhou`.
+- Permissão vale só para aquela visita. Nada fica gravado nesta fase.
+
+## Comandos do app (`invoke("...")`)
+
+| Comando | Dados | Devolve |
+|---|---|---|
+| `config_ler` | | `Config` |
+| `config_mudar` | só os campos que mudam | `Config` inteira |
+| `funcoes_listar` | | `Funcao[]` |
+| `funcao_ligar` | `id`, `ligada` | `Funcao[]` |
+| `pacote_aplicar` | `pacote`: `simples`, `completo`, `zen` | `Funcao[]` |
+| `funcoes_padrao` | | `Funcao[]` |
+| `destino` | `texto` | `{tipo: "abrir" ou "pesquisar", url}` |
+| `favoritos_listar`, `favorito_criar`, `favorito_mudar`, `favorito_remover` | `url`, `titulo`, `id` | lista ou item |
+| `historico_registrar`, `historico_listar`, `historico_remover`, `historico_limpar` | `url`, `titulo`; `busca`, `antesDe`, `limite`; `id`; `desde` | lista ou `{}` |
+| `baixas_registrar`, `baixas_listar`, `baixa_esquecer` | campos do evento `baixa`; `id` | lista ou `{}` |
+| `abas_guardar`, `abas_ler` | `[{url, titulo, ativa}]` | lista |
+| `html_escolher`, `html_pendente` | | `Recente` ou `null`; já abre a aba |
+| `recentes_listar`, `recente_abrir`, `recente_remover` | `id` | lista ou `{aba}` |
+
+```ts
+type Config = {
+  idioma: "sistema" | "pt-BR" | "en" | "es" | "fr" | "de" | "ru";
+  busca: "duckduckgo" | "google";
+  animacoes: "completas" | "reduzidas" | "desligadas";
+  modo: "navegador" | "player";
+  primeiraVez: boolean;
+};
+type Funcao = {
+  id: string;
+  ligada: boolean;
+  disponivel: boolean;      // false: aparece como "chega depois"
+  depende: string[];
+  pacotes: ("simples" | "completo" | "zen")[]; // em quais vem ligada
+};
+type Recente = { id: string; nome: string; aberto: number; aba?: number };
+```
+
+Funções disponíveis nesta fase: `abas`, `favoritos`, `historico`, `downloads`, `anonima`, `player_html`, `suspender_abas`, `vibracao`. As outras da tabela do `PROGRESSO.md` entram na lista com `disponivel: false`.
+
+## Animações
+
+- Um arquivo só de molas, `interface/src/movimento/molas.ts`, com os valores do `PROGRESSO.md`. Nenhum tempo solto em componente.
+- Base desta fase: menu nasce do botão; aba cresce até virar página, usando `foto`; toque responde na hora; tudo pode ser interrompido.
+- Reduzidas: só aparece e some. Desligadas: nenhum movimento. O sistema com "menos movimento" conta como reduzidas.
+
+## Pronto quando
+
+1. Compila sem aviso no Linux, Android e Windows, e os testes passam.
+2. As provas da Fase 0 continuam passando.
+3. Provas novas no emulador e no Windows: origem do HTML local, .zip malicioso, download, permissão negada em segundo plano, aba anônima sem rastro, cada função ligada e desligada, vários `window.open` em um toque.
+4. Nenhuma chave faltando nos seis idiomas, e as telas cabem em alemão e russo.
+5. O Supervisor aprova, o RH avalia, e o APK é baixado pelo link público e conferido.

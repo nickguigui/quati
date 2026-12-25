@@ -19,6 +19,14 @@ permissions = [
   "allow-sair",
   "allow-menu-abrir",
   "allow-menu-fechar",
+  "allow-avancar",
+  "allow-parar",
+  "allow-suspender",
+  "allow-foto",
+  "allow-responder",
+  "allow-baixa-cancelar",
+  "allow-baixa-abrir",
+  "allow-motor-atualizar",
 ]
 
 [[set]]

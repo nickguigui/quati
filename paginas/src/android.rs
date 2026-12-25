@@ -28,6 +28,6 @@ impl<R: Runtime> Paginas<R> {
         self.0
             .run_mobile_plugin_async(comando, dados)
             .await
-            .map_err(|e| Erro::Interno(e.to_string()))
+            .map_err(|e| Erro::do_codigo(&e.to_string()))
     }
 }
