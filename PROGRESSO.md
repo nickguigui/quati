@@ -2,14 +2,14 @@
 
 Navegador próprio para Android e computador, em Rust + Tauri 2, que também abre arquivos HTML.
 
-**Situação em 25/12/2026:** plano escrito, aguardando aprovação. Nenhum código foi criado.
-**Próximo passo:** depois do ok, Fase 0.
+**Situação em 25/12/2026:** plano aprovado pelo dono. Fase 0 em andamento, e só ela.
+**Próximo passo:** terminar a Fase 0, entregar e esperar o ok do dono.
 
 ## Como retomar em outra sessão
 
 1. Leia este arquivo inteiro. A seção "Requisitos completos" é a especificação.
 2. Confira a tabela "Fases" e a "Lista de pedidos" para saber onde parou.
-3. Trabalhe na branch `claude/inspiring-allen-tmyiuk`. Fale em português do Brasil.
+3. Trabalhe no repositório `nickguigui/quati`, branch `claude/funny-franklin-4tgd4r`. Fale em português do Brasil.
 4. No fim de cada fase: pare, entregue algo testável e espere o ok.
 5. Atualize este arquivo a cada entrega.
 
@@ -17,7 +17,7 @@ Navegador próprio para Android e computador, em Rust + Tauri 2, que também abr
 
 | Fase | Entrega | Situação |
 |---|---|---|
-| 0 | Prova do WebView separado no Android e no Windows | não começou |
+| 0 | Prova do WebView separado no Android e no Windows | em andamento |
 | 1 | Navegador básico, player de HTML, base das animações, idiomas, liga/desliga, APK | não começou |
 | 2 | Organização da tela, três estilos, temas | não começou |
 | 3 | Grupos de abas, importação, barra lateral | não começou |
@@ -29,13 +29,16 @@ Navegador próprio para Android e computador, em Rust + Tauri 2, que também abr
 
 | Assunto | Decisão | Quem decidiu |
 |---|---|---|
-| Nome | Quati, provisório. Outras opções: Jangada, Proa | dono escolhe |
-| Repositório | Este, que é público, até o dono dizer outra coisa | dono escolhe |
-| Licença do código | Em aberto. Sem licença de código aberto, não há login do ChatGPT no app (Fase 5) | dono escolhe até a Fase 5 |
+| Nome | Quati, provisório | dono, 25/12/2026 |
+| Repositório | `nickguigui/quati`, público. O plano nasceu em `nickguigui/slaaaaaaa` | dono, 25/12/2026 |
+| Licença do código | Em aberto. Sem licença de código aberto, não há login do ChatGPT no app (Fase 5) | dono decide até a Fase 5 |
+| Pacote inicial | Simples. A primeira abertura mostra bem as opções Completo e Zen | dono, 25/12/2026 |
+| Chave da Fase 0 | Descartável e pública, no repositório, só para o app de prova. Ninguém digita senha nesse app | dono, 25/12/2026 |
+| Agentes na Fase 0 | Sessão principal faz tudo; um Supervisor, só leitura, revisa no fim | dono, 25/12/2026 |
 | WebView no Android | Plugin próprio em Kotlin, porque o Tauri não cria um segundo WebView ali | técnica |
 | WebView de sites no computador | Criado direto pelo wry/WebView2, fora do gerenciador do Tauri | técnica |
 | Identificador do app | Definitivo desde a Fase 1 e sem o nome do app, para trocar de nome sem perder dados | técnica |
-| Vidro em aparelho fraco ou sem animação | O estilo inteiro troca para uma versão simples. É uma exceção à skill, que pede para não criar substituto | dono aprova |
+| Vidro em aparelho fraco ou sem animação | O estilo inteiro troca para uma versão simples. É uma exceção à skill, que pede para não criar substituto | dono, 25/12/2026 |
 
 ## Arquitetura
 
@@ -190,7 +193,8 @@ Entrega: um app mínimo e feio, em APK e instalador do Windows, e um relatório.
 | Memória com 1 e 5 abas | medida e anotada |
 | Fluidez no celular do dono | quadros medidos com vídeo e rolagem, comparando a camada em tela cheia com uma interface só do tamanho das barras |
 | Envio de arquivo e vídeo em tela cheia | funcionam no WebView próprio do Android |
-| Login do Google e leitor de tela | testados pelo dono no aparelho |
+| Login do Google | a página de login aceita o navegador. O dono para antes da senha, porque a chave do app é pública |
+| Leitor de tela | testado pelo dono no aparelho |
 
 Se falhar no Android, paro e explico as opções: interface nativa em Kotlin com o mesmo núcleo em Rust, ou motor próprio (GeckoView), com APK bem maior.
 
@@ -242,7 +246,7 @@ Um arquivo tem um dono por vez. Troca de dono só depois de gravar no Git.
 
 **IA:** pedidos em qualquer idioma do app, inclusive ligar e desligar funções. Só configurações permitidas, sem rodar código. Prévia, confirmação, Desfazer. Chaves só no cofre do sistema. Nunca pedir senha nem copiar cookies. O navegador funciona inteiro sem IA.
 
-**Primeira abertura:** telas curtas e puláveis: idioma, estilo, organização e barra, tema, pesquisa, importação, funções. Tudo muda depois.
+**Primeira abertura:** telas curtas e puláveis: idioma, estilo, organização e barra, tema, pesquisa, importação, funções. O pacote Simples já vem marcado, e a tela de funções mostra Completo e Zen com o mesmo destaque, cada um com uma prévia do que liga. Tudo muda depois.
 
 **Testes:** em Rust para endereço, pesquisa, .zip, importação e configurações; traduções; cada função ligada e desligada; telas em todas as combinações. Só está pronto se compilação e testes passarem.
 
@@ -266,12 +270,13 @@ Um arquivo tem um dono por vez. Troca de dono só depois de gravar no Git.
 | 11 Modo zen | 4; barra lateral na 3 |
 | 12 Desempenho | 4; suspensão simples na 1 |
 | 13 IA | 5 |
-| 14 Primeira abertura | idioma e pesquisa na 1; cresce a cada fase |
+| 14 Primeira abertura | idioma, pesquisa e pacotes (Simples marcado; Completo e Zen bem visíveis) na 1; cresce a cada fase |
 | 16 Testes e entrega | desde a 0 |
 
 ## Registro
 
 - 25/12/2026: plano escrito. O Supervisor reprovou a primeira versão com nove problemas; todos corrigidos aqui.
+- 25/12/2026: plano aprovado pelo dono e trazido para `nickguigui/quati`. Fase 0 começou.
 
 ## Fontes conferidas
 
