@@ -25,6 +25,10 @@ inicio = time.time()
 resultados = []
 
 
+class Parou(Exception):
+    """O roteiro não consegue seguir."""
+
+
 def adb(*args, texto=True, prazo=60):
     r = subprocess.run(["adb", *args], capture_output=True, timeout=prazo)
     return r.stdout.decode("utf-8", "replace") if texto else r.stdout
@@ -42,12 +46,16 @@ def capturar(nome):
 
 def arvore():
     """O que o leitor de tela enxerga: textos e posições, da interface e do site."""
-    for _ in range(6):
-        adb("shell", "uiautomator", "dump", "/sdcard/tela.xml")
-        xml = adb("shell", "cat", "/sdcard/tela.xml")
+    aviso = ""
+    for _ in range(4):
+        # Apaga antes: se o comando falhar, o arquivo velho enganaria a prova.
+        adb("shell", "rm", "-f", "/sdcard/tela.xml")
+        aviso = adb("shell", "uiautomator dump /sdcard/tela.xml 2>&1")
+        xml = adb("shell", "cat /sdcard/tela.xml 2>/dev/null")
         if "<node" in xml:
             return xml
         time.sleep(1)
+    print(f"sem árvore da tela: {aviso.strip()[:200]}", flush=True)
     return ""
 
 
@@ -62,16 +70,35 @@ def achar(texto, tentativas=8):
     return None
 
 
+def rolar():
+    adb("shell", "input", "swipe", "500", "1500", "500", "1000", "400")
+    time.sleep(1.2)
+
+
+def achar_rolando(texto, vezes=6):
+    """O leitor de tela só enxerga o que aparece, então o que está abaixo pede rolagem."""
+    for _ in range(vezes):
+        onde = achar(texto, 1)
+        if onde:
+            return onde
+        rolar()
+    return None
+
+
 def tocar(texto):
-    onde = achar(texto)
+    onde = achar(texto, 3) or achar_rolando(texto)
     if not onde:
         capturar("erro-sem-" + re.sub(r"\W+", "-", texto))
-        raise SystemExit(f"não achei na tela: {texto}")
+        raise Parou(f"não achei na tela: {texto}")
     adb("shell", "input", "tap", str(onde[0]), str(onde[1]))
 
 
 def processo():
     return adb("shell", "pidof", APP).strip()
+
+
+def travadas():
+    return [l.strip() for l in adb("logcat", "-d", "-b", "all", "-s", "ActivityManager:E").splitlines() if f"ANR in {APP}" in l]
 
 
 def memoria(abas):
@@ -117,73 +144,54 @@ def servir():
     threading.Thread(target=s.serve_forever, daemon=True).start()
 
 
-def main():
-    servir()
-    adb("reverse", "tcp:8099", "tcp:8099")
-    adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
-    print(adb("install", "-r", "-g", str(apk), prazo=180).strip(), flush=True)
-    adb("logcat", "-c")
-    registro = subprocess.Popen(["adb", "logcat", "-v", "raw", "-v", "tag", "-s", "QuatiProva:I"], stdout=subprocess.PIPE)
-    limite = threading.Timer(420, registro.kill)
-    limite.start()
-    adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
+def depois_das_provas(pid):
+    """O que só dá para ver de fora do app: leitor de tela, seletor de arquivo e queda."""
+    tocar("Fechar")
+    time.sleep(1)
+
+    # O leitor de tela precisa enxergar a interface e o site ao mesmo tempo.
+    tocar("2. Abrir página de teste")
+    time.sleep(3)
+    xml = arvore()
+    (saida / "arvore-leitor-de-tela.xml").write_text(xml)
+    na_interface, no_site = "Recarregar" in xml, "TOPO DA P" in xml
+    anotar("Leitor de tela enxerga interface e site", na_interface and no_site, f"interface {na_interface}, site {no_site}")
+
+    # Envio de arquivo: o toque é do sistema, e quem abre é o seletor do Android.
+    rolar()
+    capturar("08-antes-do-envio")
+    tocar("Enviar uma foto")
     time.sleep(4)
-    capturar("00-inicio")
-    pid = processo()
+    focos = re.findall(r"mCurrentFocus=(.*)", adb("shell", "dumpsys", "window"))
+    foco = next((f for f in focos if "u0" in f), "nenhum")
+    capturar("08-envio-de-arquivo")
+    abriu = foco != "nenhum" and APP not in foco
+    anotar("Envio de arquivo abre o seletor", abriu, foco.strip()[:120])
+    if abriu:
+        adb("shell", "input", "keyevent", "BACK")
+        time.sleep(2)
 
-    tocar("1. Rodar provas")
-    fim, memorias = seguir_provas(registro)
-    limite.cancel()
-    registro.kill()
-    if fim is None:
-        capturar("erro-parou")
-        anotar("As provas chegaram ao fim", False, "o app parou no meio")
+    travou = travadas()
+    anotar("O app não fechou nem travou durante as provas", processo() == pid and not travou, "; ".join(travou)[:200])
 
-    if fim is not None:
-        tocar("Fechar")
-        time.sleep(1)
+    # Por último, porque pode derrubar o app.
+    for _ in range(4):
+        if achar("Quebrar uma página", 1):
+            break
+        adb("shell", "input", "keyevent", "BACK")
+        time.sleep(1.5)
+    tocar("Quebrar uma página")
+    time.sleep(6)
+    capturar("09-pagina-quebrada")
+    vivo = processo() == pid
+    # O processo pode continuar com a interface morta. Só vale se ela ainda responder.
+    responde = vivo and achar("Menu", 3) is not None
+    detalhe = "o app inteiro fechou" if not vivo else "a interface responde" if responde else "a interface sumiu"
+    anotar("Página que quebra não derruba o app", responde, detalhe)
 
-        # O leitor de tela precisa enxergar a interface e o site ao mesmo tempo.
-        tocar("2. Abrir página de teste")
-        time.sleep(3)
-        xml = arvore()
-        (saida / "arvore-leitor-de-tela.xml").write_text(xml)
-        anotar("Leitor de tela enxerga interface e site", "Recarregar" in xml and "TOPO DA P" in xml)
 
-        # Envio de arquivo: o toque é do sistema, e quem abre é o seletor do Android.
-        onde = achar("Enviar uma foto")
-        if onde:
-            adb("shell", "input", "tap", str(onde[0]), str(onde[1] + 90))
-            time.sleep(4)
-            foco = adb("shell", "dumpsys", "window")
-            foco = next((l for l in foco.splitlines() if "mCurrentFocus" in l), "")
-            capturar("08-envio-de-arquivo")
-            abriu = bool(foco) and APP not in foco
-            anotar("Envio de arquivo abre o seletor", abriu, foco.strip()[:120])
-            if abriu:
-                adb("shell", "input", "keyevent", "BACK")
-                time.sleep(2)
-        else:
-            anotar("Envio de arquivo abre o seletor", None, "não achei o campo na tela")
-
-        anotar("O app não fechou durante as provas", processo() == pid)
-
-        # Por último, porque pode derrubar o app.
-        for _ in range(4):
-            if achar("Quebrar uma página", 1):
-                break
-            adb("shell", "input", "keyevent", "BACK")
-            time.sleep(1.5)
-        adb("shell", "input", "swipe", "500", "1500", "500", "500", "300")
-        time.sleep(1)
-        tocar("Quebrar uma página")
-        time.sleep(6)
-        capturar("09-pagina-quebrada")
-        vivo = processo() == pid
-        anotar("Página que quebra não derruba o app", vivo, "o app continuou" if vivo else "o app inteiro fechou")
-
-    adb_log = adb("logcat", "-d", "-t", "3000", prazo=60)
-    (saida / "logcat.txt").write_text(adb_log)
+def gravar(fim, memorias):
+    (saida / "logcat.txt").write_text(adb("logcat", "-d", "-t", "3000", prazo=60))
     info = (fim or {}).get("info", {})
     dados = {"info": info, "resultados": resultados, "memorias": memorias, "segundos": round(time.time() - inicio)}
     (saida / "resultado.json").write_text(json.dumps(dados, indent=2, ensure_ascii=False))
@@ -192,6 +200,38 @@ def main():
     linhas += [f"| {marca[r['ok']]} | {r['nome']} | {r['detalhe'].replace('|', '/')} |" for r in resultados]
     linhas += [f"\nMemória com {m['abas']} aba(s): **{m['somaMB']} MB** ({m['processos']})" for m in memorias]
     (saida / "resumo.md").write_text("\n".join(linhas) + "\n")
+
+
+def main():
+    servir()
+    adb("reverse", "tcp:8099", "tcp:8099")
+    adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
+    # A tela inicial do emulador às vezes trava ao ligar, e o aviso cobre o app. Sem aviso, o
+    # Android fecha quem travou. Se for o nosso app, `travadas` e o número do processo mostram.
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+    print(adb("install", "-r", "-g", str(apk), prazo=180).strip(), flush=True)
+    adb("logcat", "-c")
+    registro = subprocess.Popen(["adb", "logcat", "-v", "raw", "-v", "tag", "-s", "QuatiProva:I"], stdout=subprocess.PIPE)
+    limite = threading.Timer(420, registro.kill)
+    fim, memorias = None, []
+    try:
+        adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
+        time.sleep(4)
+        capturar("00-inicio")
+        pid = processo()
+        limite.start()
+        tocar("1. Rodar provas")
+        fim, memorias = seguir_provas(registro)
+        if fim is None:
+            capturar("erro-parou")
+            raise Parou("as provas de dentro do app não chegaram ao fim")
+        depois_das_provas(pid)
+    except Parou as e:
+        anotar("O roteiro chegou ao fim", False, str(e))
+    finally:
+        limite.cancel()
+        registro.kill()
+        gravar(fim, memorias)
     if any(r["ok"] is False for r in resultados):
         sys.exit(1)
 

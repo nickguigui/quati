@@ -327,7 +327,7 @@ export async function rodar() {
   $('painel-titulo').textContent = falhas ? `${falhas} prova(s) falharam` : 'Tudo certo';
   $('painel').hidden = false;
   $('copiar').hidden = $('fechar-painel').hidden = false;
-  $('painel').scrollTop = 0;
+  $('resultados').scrollTop = 0;
   await enviarAreas();
   await foto('99-resultado');
   await p('registrar', { texto: 'FIM ' + JSON.stringify({ falhas, info: await p('informacoes'), linhas: relatorio.linhas }) });

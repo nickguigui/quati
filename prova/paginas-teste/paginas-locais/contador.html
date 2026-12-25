@@ -21,7 +21,8 @@
 <div class="faixa topo">TOPO DA PÁGINA</div>
 <main>
   <p>Contador. Se voltar a zero, a página recarregou.</p>
-  <div id="segundos">0</div>
+  <!-- Escondido do leitor de tela: falaria um número novo a cada segundo. -->
+  <div id="segundos" aria-hidden="true">0</div>
   <button id="alvo">Tocar aqui: <span id="toques">0</span></button>
   <label for="texto">Texto para não perder</label>
   <input id="texto" autocomplete="off" placeholder="Digite qualquer coisa">

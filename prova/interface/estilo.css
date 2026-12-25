@@ -56,7 +56,11 @@ body[data-barra="cima"] #menu { bottom: auto; top: calc(2 * var(--barra) + var(-
 }
 #foto-pagina { position: fixed; z-index: 5; background-size: 100% 100%; }
 
-#resultados { list-style: none; margin: 14px 0; padding: 0; user-select: text; }
+/* A lista rola e os botões ficam sempre à vista. */
+#painel { display: flex; flex-direction: column; overflow: hidden; padding-bottom: calc(var(--m-baixo) + 10px); }
+.lado { display: flex; gap: 10px; padding-top: 10px; border-top: 1px solid var(--linha); }
+.lado button { flex: 1; font-weight: 600; }
+#resultados { list-style: none; margin: 14px 0 0; padding: 0; user-select: text; flex: 1; min-height: 0; overflow-y: auto; }
 #resultados li { border-top: 1px solid var(--linha); padding: 10px 0; display: grid; grid-template-columns: 92px 1fr; gap: 10px; }
 #resultados b { font-weight: 700; } #resultados small { display: block; color: #5a5445; overflow-wrap: anywhere; }
 .sim { color: #1d5c4b; } .nao { color: #b02a12; } .falta { color: #7a5b00; }

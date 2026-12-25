@@ -251,7 +251,7 @@ const acoes = {
 
 async function aoVoltar() {
   if (estado.menu) return fecharMenu();
-  if (!$('painel').hidden) return;
+  if (!$('painel').hidden) return $('fechar-painel').hidden ? undefined : acoes['fechar-painel']();
   if (!$('inicio').hidden) return p('sair');
   const { voltou } = await p('voltar', { aba: estado.ativa }).catch(() => ({}));
   if (!voltou) await irParaInicio();
