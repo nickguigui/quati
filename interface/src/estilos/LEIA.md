@@ -56,6 +56,7 @@ A letra cresce com o texto ampliado do sistema; os espaços, não. Por isso use 
 
 - **Foco:** já vem pronto, com contorno de 3 px na cor do texto. Peça encostada na borda ou dentro de uma cápsula recebe também `foco-dentro`.
 - **`deitado:`** tela deitada ou com 900 px ou mais.
+- **Site aberto:** ponha `data-site` no `<html>`. O fundo da janela fica transparente no claro, no escuro e na aba anônima, porque no Android a interface fica por cima da página. Não dê fundo ao `<html>`, ao `<body>` nem ao elemento raiz: só as barras e os painéis têm cor.
 - **Animações desligadas:** ponha `data-animacoes="completas"`, `"reduzidas"` ou `"desligadas"` no `<html>`. Em `desligadas`, nenhuma transição de CSS roda.
 
 ## Peças da amostra, com estes nomes

@@ -8,6 +8,10 @@
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior: none;
   }
+  /* Com um site aberto, a interface fica por cima dele no Android: fundo pintado esconderia a página. */
+  html[data-site] {
+    background: transparent;
+  }
   body {
     font-size: var(--text-corpo);
     line-height: var(--text-corpo--line-height);
