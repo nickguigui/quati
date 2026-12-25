@@ -121,6 +121,23 @@ pub fn e_html_ou_zip(nome: &str) -> bool {
     })
 }
 
+/// O arquivo do "Abrir com", na linha de comando de um Quati: deste ou de um segundo. O caminho pode
+/// ser relativo a `pasta`, que é de onde aquele Quati foi aberto.
+pub fn arquivo_pedido<A: Into<PathBuf>>(
+    argumentos: impl IntoIterator<Item = A>,
+    pasta: &Path,
+) -> Option<PathBuf> {
+    // O primeiro é o próprio programa.
+    argumentos
+        .into_iter()
+        .skip(1)
+        .map(|a| pasta.join(a.into()))
+        .find(|c| {
+            let nome = c.file_name().unwrap_or_default().to_string_lossy();
+            e_html_ou_zip(&nome) && c.is_file()
+        })
+}
+
 // ----------------------------------------------------------------------- endereços
 
 /// `https://site.com:8080`. Vazio se o endereço não é da web.
@@ -688,6 +705,35 @@ mod testes {
     }
 
     #[test]
+    fn arquivo_pedido_vale_da_pasta_de_quem_pediu() {
+        let pasta = pasta_de_teste("pedido");
+        let outra = pasta.join("outra pasta");
+        fs::create_dir_all(outra.join("pasta.html")).unwrap();
+        let pagina = outra.join("página 1.html");
+        fs::write(&pagina, "x").unwrap();
+        fs::write(outra.join("nota.txt"), "x").unwrap();
+        let pedir = |argumentos: &[&str], pasta| arquivo_pedido(argumentos, pasta);
+
+        let inteiro = pagina.to_str().unwrap();
+        assert_eq!(
+            pedir(&["quati.exe", "página 1.html"], &outra),
+            Some(pagina.clone())
+        );
+        assert_eq!(pedir(&["quati.exe", inteiro], &pasta), Some(pagina.clone()));
+        assert_eq!(
+            pedir(&["quati.exe", "--algo", "nota.txt", inteiro], &outra),
+            Some(pagina.clone())
+        );
+        // Outra pasta, tipo recusado, pasta com nome de página, o próprio programa e nada.
+        assert_eq!(pedir(&["quati.exe", "página 1.html"], &pasta), None);
+        assert_eq!(pedir(&["quati.exe", "nota.txt"], &outra), None);
+        assert_eq!(pedir(&["quati.exe", "pasta.html"], &outra), None);
+        assert_eq!(pedir(&[inteiro], &outra), None);
+        assert_eq!(pedir(&[], &outra), None);
+        fs::remove_dir_all(pasta).unwrap();
+    }
+
+    #[test]
     fn origem_so_da_web() {
         assert_eq!(origem("https://Site.com:8443/a?b"), "https://site.com:8443");
         assert_eq!(origem("https://u:s@site.com/"), "https://site.com");
@@ -940,6 +986,8 @@ mod testes {
         // Só o tamanho: o disco não guarda os zeros.
         let filme = File::create(pasta.join("f.mp4")).unwrap();
         filme.set_len(MAXIMO_RESPOSTA * 4).unwrap();
+        // Aberto, o Windows não deixaria apagar a pasta no fim.
+        drop(filme);
         let pedir = |metodo: &str, faixa: &str| servir(&pasta, "https://m/f.mp4", metodo, faixa);
         assert_eq!(pedir("GET", "").codigo, 413);
         assert_eq!(pedir("HEAD", "").codigo, 200);

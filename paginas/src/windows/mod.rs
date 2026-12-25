@@ -19,7 +19,7 @@ use std::{
     borrow::Cow,
     cell::{Cell, RefCell},
     collections::BTreeMap,
-    path::PathBuf,
+    path::{Path, PathBuf},
     rc::Rc,
     sync::{Arc, Mutex},
     thread,
@@ -178,6 +178,22 @@ impl<R: Runtime> Paginas<R> {
             recebido: Mutex::new(casca::do_abrir_com()),
             vez: async_runtime::Mutex::default(),
         })))
+    }
+
+    /// O que um segundo Quati recebeu ao abrir. Só o Rust do app chama: a interface não vê caminho.
+    pub fn receber_de_outro(&self, argumentos: Vec<String>, pasta: String) {
+        let casa = self.0.clone();
+        // Fora do fio da janela: o arquivo pode estar na rede, e o segundo Quati espera para fechar.
+        async_runtime::spawn_blocking(move || {
+            let Some(arquivo) = regras::arquivo_pedido(argumentos, Path::new(&pasta)) else {
+                return;
+            };
+            if let Ok(mut recebido) = casa.recebido.lock() {
+                *recebido = Some(arquivo);
+            }
+            // Se a interface ainda não ouve, `ouvir` avisa depois.
+            casa.avisar(json!({ "tipo": "arquivoRecebido" }));
+        });
     }
 
     fn janela(&self) -> Resultado<WebviewWindow<R>> {

@@ -147,9 +147,11 @@ fn todo_comando_responde_a_interface_e_a_mais_ninguem() {
 
     for (comando, dados) in exemplos {
         if let Err(e) = t.pedir(comando, dados.clone()) {
-            // Códigos esperados aqui: o Linux não abre páginas, e aquele recente não existe.
+            // Códigos esperados aqui: o Linux não abre páginas, aquele recente não existe, e no
+            // Windows o seletor de arquivos precisa de uma janela de verdade, que o teste não tem.
+            let sem_janela = cfg!(windows) && comando == "html_escolher" && e == "falha_interna";
             assert!(
-                e == "sem_suporte" || e == "nao_encontrado",
+                e == "sem_suporte" || e == "nao_encontrado" || sem_janela,
                 "{comando}: {e}"
             );
         }
@@ -293,8 +295,8 @@ fn funcao_desligada_recusa_menos_para_apagar() {
     }
 }
 
-/// Estes comandos são do plugin, que pergunta ao app. No Linux, passar da pergunta dá
-/// `sem_suporte`.
+/// Estes comandos são do plugin, que pergunta ao app. Passar da pergunta também dá erro: o Linux não
+/// abre páginas, e no Windows a janela do teste é de mentira. O que importa é qual erro.
 #[test]
 fn plugin_recusa_anonima_e_suspensao_desligadas() {
     let t = abrir();
@@ -307,21 +309,24 @@ fn plugin_recusa_anonima_e_suspensao_desligadas() {
             json!({ "aba": 1 }),
         ),
     ] {
-        for (ligada, codigo) in [(false, "funcao_desligada"), (true, "sem_suporte")] {
-            t.ok("funcao_ligar", json!({ "id": funcao, "ligada": ligada }));
-            assert_eq!(
-                t.pedir(comando, dados.clone()),
-                Err(json!(codigo)),
-                "{funcao}"
-            );
-        }
+        t.ok("funcao_ligar", json!({ "id": funcao, "ligada": false }));
+        let desligada = t.pedir(comando, dados.clone());
+        assert_eq!(desligada, Err(json!("funcao_desligada")), "{funcao}");
+        t.ok("funcao_ligar", json!({ "id": funcao, "ligada": true }));
+        passou_da_pergunta(t.pedir(comando, dados));
     }
     t.ok("funcao_ligar", json!({ "id": "anonima", "ligada": false }));
     let comum = json!({ "url": "https://a.com/" });
-    assert_eq!(
-        t.pedir("plugin:paginas|abrir", comum),
-        Err(json!("sem_suporte"))
-    );
+    passou_da_pergunta(t.pedir("plugin:paginas|abrir", comum));
+}
+
+#[track_caller]
+fn passou_da_pergunta(resposta: Result<Value, Value>) {
+    if cfg!(windows) {
+        assert_ne!(resposta, Err(json!("funcao_desligada")));
+    } else {
+        assert_eq!(resposta, Err(json!("sem_suporte")));
+    }
 }
 
 #[test]

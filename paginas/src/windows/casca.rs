@@ -4,6 +4,7 @@ use super::regras;
 use crate::{Erro, Resultado};
 use serde_json::{Value, json};
 use std::{
+    env,
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
     os::windows::fs::OpenOptionsExt,
@@ -157,10 +158,7 @@ pub fn apagar_pasta(pasta: &Path) -> io::Result<()> {
 
 /// O arquivo com que o Windows abriu o app, pelo "Abrir com".
 pub fn do_abrir_com() -> Option<PathBuf> {
-    std::env::args_os()
-        .skip(1)
-        .map(PathBuf::from)
-        .find(|c| regras::e_html_ou_zip(&nome_de(c)) && c.is_file())
+    regras::arquivo_pedido(env::args_os(), &env::current_dir().unwrap_or_default())
 }
 
 /// `None` se a pessoa desistir.

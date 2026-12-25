@@ -16,7 +16,13 @@
     "active": true,
     "targets": ["nsis"],
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.icns", "icons/icon.ico"],
-    "android": { "minSdkVersion": 26 }
+    "android": { "minSdkVersion": 26 },
+    "windows": {
+      "nsis": {
+        "installerHooks": "windows/abrir-com.nsh",
+        "languages": ["English", "PortugueseBR", "SpanishInternational", "French", "German", "Russian"]
+      }
+    }
   },
   "plugins": {
     "paginas": { "exigirProcessoSeparado": true }

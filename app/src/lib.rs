@@ -52,9 +52,26 @@ fn ligada<R: Runtime>(app: &AppHandle<R>, funcao: &str) -> bool {
     Estado::de(app).is_ok_and(|e| e.com_funcao(funcao, |_| Ok(())).is_ok())
 }
 
+/// Abriram o Quati de novo. Quem aparece é este, com o arquivo que o outro recebeu.
+#[cfg(windows)]
+fn segundo<R: Runtime>(app: &AppHandle<R>, argumentos: Vec<String>, pasta: String) {
+    use tauri::Manager;
+    if let Some(paginas) = app.try_state::<tauri_plugin_paginas::Paginas<R>>() {
+        paginas.receber_de_outro(argumentos, pasta);
+    }
+    if let Some(janela) = app.get_webview_window("main") {
+        let _ = janela.unminimize();
+        let _ = janela.set_focus();
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn executar() {
-    montar(Builder::default())
+    let construtor = Builder::default();
+    // Vem antes de tudo: um segundo Quati termina aqui, sem mexer nos dados do primeiro.
+    #[cfg(windows)]
+    let construtor = construtor.plugin(tauri_plugin_single_instance::init(segundo));
+    montar(construtor)
         .run(tauri::generate_context!())
         .expect("falha ao abrir o app");
 }
