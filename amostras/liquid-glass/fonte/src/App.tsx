@@ -2,7 +2,9 @@ import { memo, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useS
 import * as I from './icones'
 import { COMECO, abaAtiva, andar, paginaDaAba, type Camada, type Navegacao, type Pagina, type Passo } from './navegacao'
 import type { ItemDoMenu, Pecas } from './pecas'
-import { desenhaVidro, mudar, mudarTema, temVidro, useMidia, usePreferencias, type Animacoes } from './preferencias'
+import { Chave, Opcoes } from './controles'
+import { copiar, momento, relatorio } from './medidas'
+import { escolherVidro, mudar, mudarTema, querVidro, useMidia, usePreferencias, type Animacoes, type Preferencias } from './preferencias'
 import { TONS, aneis, bordasDoRabo, type Tom } from './rabo'
 import { simples } from './simples'
 import { SITES, paginaDe, siteDe } from './sites'
@@ -12,26 +14,86 @@ import { useVoltar } from './voltar'
 const DEITADO = '(orientation: landscape), (min-width: 900px)'
 
 export function App() {
-  const preferencias = usePreferencias()
+  const { fase, aviso } = usePreferencias()
   const deitado = useMidia(DEITADO)
   const [nav, ir] = useReducer(andar, COMECO)
   const voltar = useVoltar(nav, ir)
   const pagina = paginaDaAba(abaAtiva(nav))
-  const pecas = temVidro(preferencias) ? vidro : simples
   const palco = usePalco(pagina)
   const comum = { nav, ir, voltar, deitado }
 
-  // Com o site aberto, a tela inicial para de existir para o toque, o leitor de tela e o vidro.
-  const guardada = palco.assentado
+  useMomentos(nav, palco.aberto)
+
+  // Com o site aberto, a tela inicial para de existir para o toque e o leitor de tela, e não é
+  // pintada. Ela não é desmontada: refazer o vidro no meio da volta travaria a animação.
+  const casa = { ...comum, naVez: pagina === 'inicio' }
   return (
     <>
-      <div className="casa" inert={pagina !== 'inicio' || undefined} data-guardada={guardada || undefined}>
-        {!guardada && <Barras P={pecas} {...comum} naVez={pagina === 'inicio'} parte="topo" />}
+      <div className="casa" inert={pagina !== 'inicio' || undefined} data-guardada={palco.assentado || undefined}>
+        {fase !== 'vidro' && <Conjunto key="simples" P={simples} {...casa} />}
+        {fase !== 'simples' && <Conjunto key="vidro" P={vidro} {...casa} naVez={casa.naVez && fase === 'vidro'} oculto={fase === 'montando'} />}
         <Inicio deitado={deitado} />
-        {!guardada && !deitado && <Barras P={pecas} {...comum} naVez={pagina === 'inicio'} parte="baixo" />}
       </div>
       {palco.pagina && <Site palco={palco} pagina={palco.pagina} {...comum} naVez={pagina !== 'inicio'} />}
+      {nav.camada === 'medidas' && <Medidas fechar={() => ir({ tipo: 'camada', qual: 'medidas', aberta: false })} />}
+      <Aviso texto={aviso} />
     </>
+  )
+}
+
+/**
+ * As barras da tela inicial em um dos dois estilos. Enquanto o vidro é desenhado pela primeira vez, o
+ * conjunto dele fica escondido, sem toque, e o vidro não enxerga as barras simples que estão no lugar.
+ */
+function Conjunto({ oculto, ...barras }: Omit<PropsDasBarras, 'parte'> & { oculto?: boolean }) {
+  return (
+    <div className="conjunto" data-oculto={oculto || undefined} inert={oculto || undefined} data-glass-skip={barras.P === simples ? '' : undefined}>
+      <Barras {...barras} parte="topo" />
+      {!barras.deitado && <Barras {...barras} parte="baixo" />}
+    </div>
+  )
+}
+
+/** Mede os quadros de cada animação: abrir e fechar menu, abas e ajustes, e abrir e fechar um site. */
+function useMomentos({ camada }: Navegacao, aberto: boolean) {
+  const antes = useRef({ camada, aberto })
+  useEffect(() => {
+    const era = antes.current
+    antes.current = { camada, aberto }
+    const nome = era.aberto !== aberto ? 'site' : era.camada !== camada ? (camada ?? era.camada) : null
+    if (nome && nome !== 'medidas') void momento(nome)
+  }, [camada, aberto])
+}
+
+/** Recado curto, que some sozinho. O leitor de tela também lê. */
+function Aviso({ texto }: { texto: string }) {
+  useEffect(() => {
+    if (!texto) return
+    const some = setTimeout(() => mudar({ aviso: '' }), 7000)
+    return () => clearTimeout(some)
+  }, [texto])
+  const ultimo = useRef('')
+  if (texto) ultimo.current = texto
+  return (
+    <div className="aviso" role="status" data-visivel={!!texto || undefined}>
+      <p aria-hidden={!texto}>{ultimo.current}</p>
+    </div>
+  )
+}
+
+/** Só aparece quando o navegador não deixa copiar: o texto fica pronto para a pessoa selecionar. */
+function Medidas({ fechar }: { fechar: () => void }) {
+  const [texto] = useState(relatorio)
+  const caixa = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => caixa.current?.select(), [])
+  return (
+    <section role="dialog" aria-label="Medidas" className="s-solta medidas" data-glass-skip="" onKeyDown={(e) => e.key === 'Escape' && fechar()}>
+      <h2>Copie este texto</h2>
+      <textarea ref={caixa} readOnly value={texto} rows={12} aria-label="Medidas" onFocus={(e) => e.target.select()} />
+      <button type="button" onClick={fechar}>
+        Fechar
+      </button>
+    </section>
   )
 }
 
@@ -127,16 +189,25 @@ function Barras({ P, nav, ir, voltar, deitado, naVez, parte, recarregar }: Props
       tipo: 'marca',
       nome: 'Versão simples',
       icone: <I.Simples />,
-      ligado: !temVidro(preferencias),
-      // Sem WebGL2 ou com as animações desligadas, só existe a versão simples.
-      desligado: !desenhaVidro || preferencias.animacoes === 'desligadas',
+      ligado: !querVidro(preferencias),
+      desligado: soSimples(preferencias),
       aoMudar: (simples) => {
+        // O estilo só troca com o menu já fechado.
         camada('menu').aoMudar(false)
-        mudar({ vidro: !simples })
+        escolherVidro(!simples)
       },
     },
     // Espera o menu devolver o foco ao botão dele; senão o painel fecharia ao perder o foco.
     { tipo: 'acao', nome: 'Ajustes', icone: <I.Ajustes />, aoEscolher: () => setTimeout(() => ir({ tipo: 'camada', qual: 'ajustes', aberta: true }), 120) },
+    {
+      tipo: 'acao',
+      nome: 'Copiar medidas',
+      icone: <I.Copiar />,
+      aoEscolher: async () => {
+        if (await copiar(relatorio())) mudar({ aviso: 'Medidas copiadas.' })
+        else ir({ tipo: 'camada', qual: 'medidas', aberta: true })
+      },
+    },
   ]
 
   const campo = <P.Campo valor={noInicio ? '' : siteDe(pagina).endereco} aoEnviar={(texto) => ir({ tipo: 'abrir', pagina: paginaDe(texto) })} />
@@ -152,7 +223,7 @@ function Barras({ P, nav, ir, voltar, deitado, naVez, parte, recarregar }: Props
   )
   const ajustes = (
     <P.Painel nome="Ajustes" {...camada('ajustes')} icone={<I.Ajustes />}>
-      <LinhasDeAjustes P={P} />
+      <LinhasDeAjustes />
     </P.Painel>
   )
 
@@ -188,31 +259,37 @@ const ANIMACOES: { valor: Animacoes; nome: string }[] = [
   { valor: 'desligadas', nome: 'Desligadas' },
 ]
 
-function LinhasDeAjustes({ P }: { P: Pecas }) {
+/** Sem WebGL2 ou com as animações desligadas, só existe a versão simples. */
+const soSimples = (p: Preferencias) => p.semVidro === 'webgl2' || p.animacoes === 'desligadas'
+
+function LinhasDeAjustes() {
   const p = usePreferencias()
-  const semMovimento = p.animacoes === 'desligadas'
+  const nota =
+    p.semVidro === 'webgl2'
+      ? 'Este navegador não consegue desenhar o vidro.'
+      : p.animacoes === 'desligadas'
+        ? 'Volta quando as animações forem ligadas.'
+        : p.troca
+          ? 'Estava lento neste celular.'
+          : 'Só na tela inicial. Sobre sites, a barra é simples.'
   return (
-    <div className="ajustes">
-      {/* A placa deixa o texto sobre cor lisa. As abas ficam fora dela: são vidro, e o vidro enxerga a página. */}
-      <div className="placa">
-        <label className="linha">
-          <span>Tema escuro</span>
-          <P.Chave ligada={p.tema === 'escuro'} aoMudar={mudarTema} />
-        </label>
-        <label className="linha">
-          <span>
-            Vidro
-            <small>
-              {!desenhaVidro ? 'Este navegador não consegue desenhar o vidro.' : semMovimento ? 'Volta quando as animações forem ligadas.' : 'Só na tela inicial. Sobre sites, a barra é simples.'}
-            </small>
-          </span>
-          <P.Chave ligada={temVidro(p)} desligada={!desenhaVidro || semMovimento} aoMudar={(ligado) => mudar({ vidro: ligado })} />
-        </label>
-        <span aria-hidden className="linha">
-          Animações
+    // No vidro, a placa deixa o texto e os controles sobre cor lisa.
+    <div className="ajustes placa">
+      <label className="linha">
+        <span>Tema escuro</span>
+        <Chave ligada={p.tema === 'escuro'} aoMudar={mudarTema} />
+      </label>
+      <label className="linha">
+        <span>
+          Vidro
+          <small>{nota}</small>
         </span>
-      </div>
-      <P.Opcoes nome="Animações" valor={p.animacoes} opcoes={ANIMACOES} aoMudar={(animacoes) => mudar({ animacoes })} />
+        <Chave ligada={querVidro(p)} desligada={soSimples(p)} aoMudar={escolherVidro} />
+      </label>
+      <span aria-hidden className="linha">
+        Animações
+      </span>
+      <Opcoes nome="Animações" valor={p.animacoes} opcoes={ANIMACOES} aoMudar={(animacoes) => mudar({ animacoes })} />
     </div>
   )
 }

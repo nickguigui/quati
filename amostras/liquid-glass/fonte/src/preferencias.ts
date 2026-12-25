@@ -1,11 +1,18 @@
 import { useSyncExternalStore } from 'react'
+import type { SemVidro } from './motor'
 
 export type Animacoes = 'completas' | 'reduzidas' | 'desligadas'
 export type Preferencias = {
   tema: 'claro' | 'escuro'
   animacoes: Animacoes
-  /** O que a pessoa pediu. O que aparece na tela é `temVidro()`. */
-  vidro: boolean
+  /** `auto`: o vidro entra se o celular aguentar. `sim` e `nao`: a pessoa escolheu, ou ele não aguentou. */
+  vidro: 'auto' | 'sim' | 'nao'
+  /** Por que a troca automática aconteceu. Vazio se não houve. */
+  troca: string
+  semVidro: SemVidro | null
+  /** O que está na tela. Em `montando`, o vidro é desenhado escondido e quem aparece é a versão simples. */
+  fase: 'simples' | 'montando' | 'vidro'
+  aviso: string
 }
 
 // Guardada antes de `matchMedia` ser trocado, mais abaixo.
@@ -17,61 +24,63 @@ const sistema = {
   maisContraste: consultar('(prefers-contrast: more)'),
 }
 
-/** O vidro é desenhado com WebGL2. Sem ele, o estilo inteiro usa a versão simples. */
-export const desenhaVidro = (() => {
+// Só a escolha do estilo fica guardada. Em arquivo aberto por outro aplicativo, guardar pode ser proibido.
+const GAVETA = 'quati-amostra'
+function guardado(): Partial<Preferencias> {
   try {
-    const prova = document.createElement('canvas').getContext('webgl2')
-    // Solta o contexto da prova: o celular tem poucos, e o vidro usa um só para a tela toda.
-    prova?.getExtension('WEBGL_lose_context')?.loseContext()
-    return !!prova
+    const { vidro, troca } = JSON.parse(localStorage.getItem(GAVETA) ?? '{}')
+    return vidro === 'sim' || vidro === 'nao' ? { vidro, troca: String(troca ?? '') } : {}
   } catch {
-    return false
+    return {}
   }
-})()
+}
 
 let atual: Preferencias = {
   tema: sistema.escuro.matches ? 'escuro' : 'claro',
   animacoes: sistema.menosMovimento.matches ? 'reduzidas' : 'completas',
-  vidro: !sistema.menosTransparencia.matches && !sistema.maisContraste.matches,
+  vidro: 'auto',
+  troca: '',
+  semVidro: null,
+  fase: 'simples',
+  aviso: '',
+  ...guardado(),
 }
+export const agora = () => atual
 
-export const temVidro = (p: Preferencias) => p.vidro && desenhaVidro && p.animacoes !== 'desligadas'
+/** Se o vidro deve estar na tela. Quando ele entra e sai é com `regente.ts`. */
+export const querVidro = (p: Preferencias) =>
+  p.animacoes !== 'desligadas' && !p.semVidro && (p.vidro === 'sim' || (p.vidro === 'auto' && !sistema.menosTransparencia.matches && !sistema.maisContraste.matches))
 
 const ouvintes = new Set<() => void>()
 const movimento = new EventTarget()
+export const ouvir = (f: () => void) => (ouvintes.add(f), () => void ouvintes.delete(f))
 
 function pintar() {
-  const raiz = document.documentElement
-  raiz.dataset.theme = atual.tema === 'escuro' ? 'dark' : 'light'
-  raiz.dataset.animacoes = atual.animacoes
-  raiz.dataset.estilo = temVidro(atual) ? 'vidro' : 'simples'
+  const dados = document.documentElement.dataset
+  const novos = { theme: atual.tema === 'escuro' ? 'dark' : 'light', animacoes: atual.animacoes, estilo: atual.fase === 'vidro' ? 'vidro' : 'simples' }
+  // Só o que mudou: o vidro relê a página inteira a cada escrita aqui.
+  for (const [nome, valor] of Object.entries(novos)) if (dados[nome] !== valor) dados[nome] = valor
 }
 pintar()
 
-type ComTransicao = Document & { startViewTransition?: (f: () => void) => unknown }
-
 export function mudar(parte: Partial<Preferencias>) {
   const antes = atual
-  const aplicar = () => {
-    atual = { ...atual, ...parte }
-    pintar()
-    if (antes.animacoes !== atual.animacoes) movimento.dispatchEvent(new Event('change'))
-    ouvintes.forEach((f) => f())
-  }
-  // Trocar de tema ou de estilo muda a tela toda: uma passagem suave entre as duas imagens.
-  const depois = { ...atual, ...parte }
-  const telaToda = depois.tema !== antes.tema || temVidro(depois) !== temVidro(antes)
-  const doc = document as ComTransicao
-  // Espera o toque terminar: durante a passagem, o navegador perderia o clique que vem depois dele.
-  if (telaToda && depois.animacoes !== 'desligadas' && doc.startViewTransition) setTimeout(() => doc.startViewTransition!(aplicar), 60)
-  else aplicar()
+  atual = { ...atual, ...parte }
+  pintar()
+  if (antes.vidro !== atual.vidro || antes.troca !== atual.troca)
+    try {
+      localStorage.setItem(GAVETA, JSON.stringify({ vidro: atual.vidro, troca: atual.troca }))
+    } catch {
+      // Vale só até fechar a página.
+    }
+  if (antes.animacoes !== atual.animacoes) movimento.dispatchEvent(new Event('change'))
+  ouvintes.forEach((f) => f())
 }
 
-export const usePreferencias = () =>
-  useSyncExternalStore(
-    (f) => (ouvintes.add(f), () => ouvintes.delete(f)),
-    () => atual,
-  )
+/** A pessoa escolheu: daqui em diante o app não troca mais sozinho. */
+export const escolherVidro = (ligado: boolean) => mudar({ vidro: ligado ? 'sim' : 'nao', troca: '', semVidro: atual.semVidro === 'webgl2' ? 'webgl2' : null })
+
+export const usePreferencias = () => useSyncExternalStore(ouvir, agora)
 
 // Enquanto a pessoa não escolher, o tema segue o sistema.
 let escolheuTema = false
@@ -81,7 +90,7 @@ export const mudarTema = (escuro: boolean) => {
 }
 sistema.escuro.addEventListener('change', (e) => !escolheuTema && mudar({ tema: e.matches ? 'escuro' : 'claro' }))
 sistema.menosMovimento.addEventListener('change', (e) => mudar({ animacoes: e.matches ? 'reduzidas' : 'completas' }))
-sistema.menosTransparencia.addEventListener('change', (e) => mudar({ vidro: !e.matches }))
+sistema.menosTransparencia.addEventListener('change', () => mudar({}))
 
 // Os componentes de vidro perguntam ao sistema se devem se mexer, e não são alterados. Aqui a
 // resposta passa a ser a escolha da pessoa, que já começa igual à do sistema.

@@ -122,21 +122,17 @@ button {
   outline-offset: -3px;
 }
 
-/* Tema e estilo trocam a tela inteira de uma vez, sem segurar os toques. */
-::view-transition {
-  pointer-events: none;
-}
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 0.26s;
-}
-
 /* ── Tela inicial ───────────────────────────────────────────────────────── */
 
-.casa[data-guardada] .inicio {
+.casa[data-guardada] {
   visibility: hidden;
 }
+.conjunto[data-oculto] {
+  opacity: 0;
+}
 .inicio {
+  /* Nada do que se mexe nas barras refaz a conta do fundo. */
+  contain: strict;
   position: relative;
   overflow: hidden;
   background: var(--palha);
@@ -288,29 +284,13 @@ button {
   line-height: 1.35;
   opacity: 0.82;
 }
-/* No vidro, o painel tem uma placa lisa por baixo do texto. As abas são de vidro e ficam fora dela. */
+/* No vidro, o painel é a moldura, e o texto e os controles ficam em uma placa lisa. */
 :root[data-estilo='vidro'] .casa .placa {
-  margin-inline: -8px;
-  padding: 2px 12px;
+  margin: 0 -8px -8px;
+  padding: 2px 12px 12px;
   border-radius: 18px;
   background: var(--superficie);
   color: var(--sobre-superficie);
-}
-:root[data-estilo='vidro'] .casa .opcoes {
-  margin-top: 6px;
-}
-.opcoes {
-  display: flex;
-  width: 100%;
-}
-.opcoes [role='radio'] {
-  flex: 1;
-  padding-inline: 0;
-}
-.opcoes [role='radio']::after {
-  content: '';
-  position: absolute;
-  inset: -4px 0;
 }
 
 /* ── Conjunto simples ───────────────────────────────────────────────────── */
@@ -776,6 +756,67 @@ button {
 .corpo footer {
   font-size: 15px;
   opacity: 0.75;
+}
+
+/* ── Recados ────────────────────────────────────────────────────────────── */
+
+.aviso {
+  position: fixed;
+  z-index: 40;
+  inset: auto 16px calc(76px + env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+.aviso p {
+  max-width: 380px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: var(--sobre-superficie);
+  color: var(--superficie);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-wrap: balance;
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    transform 0.2s ease-out,
+    opacity 0.2s ease-out;
+}
+.aviso[data-visivel] p {
+  opacity: 1;
+  transform: none;
+}
+.medidas {
+  position: fixed;
+  z-index: 50;
+  inset: auto 12px calc(12px + env(safe-area-inset-bottom));
+  display: grid;
+  gap: 12px;
+  max-width: 480px;
+  margin-inline: auto;
+  padding: 16px;
+  border-radius: 26px;
+}
+.medidas h2 {
+  font-size: 17px;
+  font-weight: 650;
+}
+.medidas textarea {
+  width: 100%;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--tocado);
+  font-size: 14px;
+  line-height: 1.4;
+  resize: none;
+}
+.medidas button {
+  min-height: 48px;
+  border-radius: 24px;
+  background: var(--tocado);
+  font-weight: 650;
 }
 
 /* ── Animações reduzidas e desligadas ───────────────────────────────────── */

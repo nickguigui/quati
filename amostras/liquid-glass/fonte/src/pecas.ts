@@ -1,5 +1,4 @@
 import type { FC, ReactNode } from 'react'
-import type { Animacoes } from './preferencias'
 
 /**
  * As peças de uma barra. Há dois conjuntos completos com o mesmo contrato, `vidro.tsx` e
@@ -20,6 +19,4 @@ export type Pecas = {
   Botoes: FC<{ nome: string; acoes: Acao[] }>
   Menu: FC<{ nome: string; lado: Lado; aberto: boolean; aoMudar: (aberto: boolean) => void; itens: ItemDoMenu[]; children: ReactNode }>
   Painel: FC<{ nome: string; aberto: boolean; aoMudar: (aberto: boolean) => void; icone: ReactNode; children: ReactNode }>
-  Chave: FC<{ ligada: boolean; aoMudar: (ligada: boolean) => void; desligada?: boolean }>
-  Opcoes: FC<{ nome: string; valor: Animacoes; opcoes: { valor: Animacoes; nome: string }[]; aoMudar: (valor: Animacoes) => void }>
 }

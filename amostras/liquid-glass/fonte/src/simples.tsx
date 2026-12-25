@@ -16,7 +16,6 @@ import {
   MenuTrigger,
 } from '@ui-sdk/react/menu'
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@ui-sdk/react/popover'
-import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from '@ui-sdk/react/segmented-control'
 import { Toolbar, ToolbarButton } from '@ui-sdk/react/toolbar'
 import { Certo, Fechar, Lupa } from './icones'
 import type { Pecas } from './pecas'
@@ -36,6 +35,7 @@ export const simples: Pecas = {
           if (!texto.trim()) return
           entrada.current?.blur()
           aoEnviar(texto)
+          if (!valor) setTimeout(() => setTexto(''), 900)
         }}
       >
         <Lupa />
@@ -137,20 +137,5 @@ export const simples: Pecas = {
         {children}
       </PopoverContent>
     </Popover>
-  ),
-
-  Chave: ({ ligada, aoMudar, desligada }) => (
-    <input type="checkbox" role="switch" className="s-chave" checked={ligada} disabled={desligada} onChange={(e) => aoMudar(e.target.checked)} />
-  ),
-
-  Opcoes: ({ nome, valor, opcoes, aoMudar }) => (
-    <SegmentedControl aria-label={nome} value={valor} onValueChange={(v) => v && aoMudar(v)} className="s-opcoes">
-      <SegmentedControlIndicator className="s-opcoes-marca" />
-      {opcoes.map((o) => (
-        <SegmentedControlItem key={o.valor} value={o.valor}>
-          {o.nome}
-        </SegmentedControlItem>
-      ))}
-    </SegmentedControl>
   ),
 }

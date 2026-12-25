@@ -17,14 +17,9 @@ import {
   GlassMenuTrigger,
 } from '@/components/liquid-glass/glass-menu'
 import { GlassPopover, GlassPopoverContent, GlassPopoverTitle, GlassPopoverTrigger } from '@/components/liquid-glass/glass-popover'
-import { GlassTabs } from '@/components/liquid-glass/glass-tabs'
-import { Switch } from '@/components/liquid-glass/controls/Switch'
 import { Lupa } from './icones'
 import type { Pecas } from './pecas'
-import { useConvite, usePreferencias } from './preferencias'
-
-/** A cor de "ligado", em cada tema. Os controles pedem um valor, não uma variável de CSS. */
-const useLigado = () => (usePreferencias().tema === 'escuro' ? '#F08B4E' : '#B8481C')
+import { useConvite } from './preferencias'
 
 const LINHA = 'min-h-12'
 
@@ -38,7 +33,10 @@ export const vidro: Pecas = {
         className="campo"
         onSubmit={(e) => {
           e.preventDefault()
-          if (texto.trim()) aoEnviar(texto)
+          if (!texto.trim()) return
+          aoEnviar(texto)
+          // Limpa a barra do início depois que a página cobriu a tela.
+          setTimeout(() => setTexto(valor), 900)
         }}
       >
         <GlassInput
@@ -73,7 +71,7 @@ export const vidro: Pecas = {
   ),
 
   Menu: ({ nome, lado, aberto, aoMudar, itens, children }) => (
-    <GlassMenu open={aberto} onOpenChange={aoMudar}>
+    <GlassMenu tempo="quick" open={aberto} onOpenChange={aoMudar}>
       <GlassMenuTrigger aria-label={nome} className="w-12 px-0">
         {children}
       </GlassMenuTrigger>
@@ -121,14 +119,5 @@ export const vidro: Pecas = {
         {children}
       </GlassPopoverContent>
     </GlassPopover>
-  ),
-
-  Chave({ ligada, aoMudar, desligada }) {
-    const cor = useLigado()
-    return <Switch size="md" label="" color={cor} checked={ligada} onChange={aoMudar} disabled={desligada} />
-  },
-
-  Opcoes: ({ nome, valor, opcoes, aoMudar }) => (
-    <GlassTabs aria-label={nome} size="lg" className="opcoes" value={valor} onValueChange={aoMudar} options={opcoes.map((o) => ({ value: o.valor, label: o.nome }))} />
   ),
 }

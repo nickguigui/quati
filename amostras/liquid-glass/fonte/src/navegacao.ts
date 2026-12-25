@@ -2,7 +2,7 @@
 export type Pagina = string
 type Aba = { id: number; historico: Pagina[]; posicao: number }
 /** O que está aberto por cima da tela. Só um por vez. */
-export type Camada = 'menu' | 'abas' | 'ajustes'
+export type Camada = 'menu' | 'abas' | 'ajustes' | 'medidas'
 export type Navegacao = { abas: Aba[]; ativa: number; proxima: number; camada: Camada | null }
 
 export type Passo =

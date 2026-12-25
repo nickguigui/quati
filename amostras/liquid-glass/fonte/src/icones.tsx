@@ -15,6 +15,7 @@ export const Mais = () => <Icone><path d="M12 4.5v15M4.5 12h15" /></Icone>
 export const Fechar = () => <Icone><path d="m6 6 12 12M18 6 6 18" /></Icone>
 export const Recarregar = () => <Icone><path d="M20 5v5h-5" /><path d="M19.5 10A8 8 0 1 0 20 14" /></Icone>
 export const Lua = () => <Icone><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" /></Icone>
+export const Copiar = () => <Icone><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5" /><path d="M15.5 8.5V6.5A2.5 2.5 0 0 0 13 4H6.5A2.5 2.5 0 0 0 4 6.5V13a2.5 2.5 0 0 0 2.5 2.5h2" /></Icone>
 /** Uma cápsula lisa, sem brilho. */
 export const Simples = () => <Icone><rect x="3" y="7.5" width="18" height="9" rx="4.5" /></Icone>
 export const Certo = () => <Icone><path d="m5 12.5 4.5 4.5L19 7.5" /></Icone>
