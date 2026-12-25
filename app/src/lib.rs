@@ -1,10 +1,48 @@
 //! Navegador Quati.
 
+mod comandos;
+mod erro;
+mod estado;
+#[cfg(test)]
+mod testes;
+
+use estado::Vaga;
 use tauri::{Builder, Runtime};
 
 /// Tudo do app, menos abrir a janela. Os testes montam o mesmo app sem tela.
 fn montar<R: Runtime>(construtor: Builder<R>) -> Builder<R> {
-    construtor.plugin(tauri_plugin_paginas::init(|_| None))
+    construtor
+        .plugin(tauri_plugin_paginas::init(|_| None))
+        .invoke_handler(tauri::generate_handler![
+            comandos::config_ler,
+            comandos::config_mudar,
+            comandos::funcoes_listar,
+            comandos::funcao_ligar,
+            comandos::pacote_aplicar,
+            comandos::funcoes_padrao,
+            comandos::destino,
+            comandos::favoritos_listar,
+            comandos::favorito_criar,
+            comandos::favorito_mudar,
+            comandos::favorito_remover,
+            comandos::historico_registrar,
+            comandos::historico_listar,
+            comandos::historico_remover,
+            comandos::historico_limpar,
+            comandos::baixas_registrar,
+            comandos::baixas_listar,
+            comandos::baixa_esquecer,
+            comandos::abas_guardar,
+            comandos::abas_ler,
+            comandos::html_escolher,
+            comandos::html_pendente,
+            comandos::recentes_listar,
+            comandos::recente_abrir,
+            comandos::recente_remover,
+            comandos::avisos_ler,
+        ])
+        // Vazio até o primeiro uso: a janela já pode chamar comandos antes do `setup` terminar.
+        .manage(Vaga::default())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -12,14 +50,4 @@ pub fn executar() {
     montar(Builder::default())
         .run(tauri::generate_context!())
         .expect("falha ao abrir o app");
-}
-
-#[cfg(test)]
-mod testes {
-    #[test]
-    fn app_abre_com_a_configuracao_real() {
-        let contexto = tauri::generate_context!();
-        assert_eq!(contexto.config().plugins.0["paginas"]["exigirProcessoSeparado"], true);
-        super::montar(tauri::test::mock_builder()).build(contexto).expect("o app não abriu");
-    }
 }

@@ -73,6 +73,8 @@ Só para o Rust do `app/`, sem comando para a interface, porque levam caminho de
 
 ## Eventos do plugin (canal de `ouvir`, sempre com `tipo`)
 
+`ouvir` devolve as margens mais `ativa` e `lista` (números das abas). Se `lista` não vier vazia, a interface só recarregou e as abas continuam vivas: não restaure de `abas_ler`. Logo depois chega um `pagina` de cada aba.
+
 | `tipo` | Campos |
 |---|---|
 | `margens` | `cima`, `baixo`, `esquerda`, `direita`, `teclado` |
@@ -88,6 +90,7 @@ Só para o Rust do `app/`, sem comando para a interface, porque levam caminho de
 | `caiu` | `aba`, `quebrou` |
 
 - `especie`: `aviso`, `confirma`, `pergunta`, `sairDaPagina`, `camera`, `microfone`, `cameraMicrofone`, `local`, `externo`.
+- Em `externo`, `texto` é o endereço (ex.: `tel:+55...`) e `valor` é o pacote do app, se o link disse qual.
 - `estado` da baixa: `andando`, `pronta`, `falhou`, `cancelada`.
 - `som` existe no Windows. No Android, o WebView não informa se a página toca som, e o campo não vem: a aba só não suspende quando está ativa ou baixando algo.
 - Um `pedido` só vale para a aba ativa. De aba em segundo plano, é negado na hora. Trocar, navegar ou fechar cancela.

@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Path
 import android.graphics.RectF
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
@@ -42,6 +43,10 @@ class Palco(atividade: Activity, private val tela: View, private val aoMudarMarg
 
     /** Altura do teclado, ou zero. */
     var teclado = 0
+        private set
+
+    /** Quantas vezes a pessoa começou um toque ou uma tecla na página. Os freios contam por aqui. */
+    var toques = 0
         private set
 
     private var barraCima = 0
@@ -120,6 +125,7 @@ class Palco(atividade: Activity, private val tela: View, private val aoMudarMarg
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
         if (e.actionMasked == MotionEvent.ACTION_DOWN) {
             dono = if (daInterface(e.x, e.y)) tela else sites
+            if (dono === sites) toques++
         }
         val alvo = dono ?: return false
         val tratou = entregar(e, alvo) { v, ev -> v.dispatchTouchEvent(ev) }
@@ -127,6 +133,11 @@ class Palco(atividade: Activity, private val tela: View, private val aoMudarMarg
             dono = null
         }
         return tratou
+    }
+
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && sites.hasFocus()) toques++
+        return super.dispatchKeyEvent(e)
     }
 
     /**

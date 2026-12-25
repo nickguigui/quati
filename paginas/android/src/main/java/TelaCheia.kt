@@ -30,7 +30,7 @@ class TelaCheia(
     val dona: Aba,
     vista: View,
     private val resposta: WebChromeClient.CustomViewCallback,
-) : FrameLayout(dona.web.context) {
+) : FrameLayout(vista.context) {
     val dominio = dona.dominio
     private val aviso = Aviso(context, dominio)
 
@@ -83,7 +83,11 @@ private class Aviso(context: Context, dominio: String) : LinearLayout(context) {
             setStroke(context.dp(2), Color.WHITE)
             cornerRadius = context.dp(12).toFloat()
         }
-        val titulo = dominio.ifEmpty { context.getString(R.string.paginas_sem_endereco) }
+        val titulo = when {
+            // O endereço de um arquivo local é um número sorteado, que não diz nada à pessoa.
+            dominio.endsWith(Local.FINAL) -> context.getString(R.string.paginas_arquivo)
+            else -> dominio.ifEmpty { context.getString(R.string.paginas_sem_endereco) }
+        }
         val frase = context.getString(R.string.paginas_tela_cheia)
         addView(texto(titulo, 18f).apply {
             typeface = Typeface.DEFAULT_BOLD

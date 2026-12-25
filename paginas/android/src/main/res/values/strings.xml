@@ -4,4 +4,6 @@
     <string name="paginas_tela_cheia">Esta página está em tela cheia. Para sair, use o gesto ou o botão Voltar.</string>
     <!-- Ocupa o lugar do domínio quando a página não tem um. -->
     <string name="paginas_sem_endereco">Página sem endereço</string>
+    <!-- Ocupa o lugar do domínio quando a página é um HTML da pessoa. -->
+    <string name="paginas_arquivo">Arquivo deste aparelho</string>
 </resources>

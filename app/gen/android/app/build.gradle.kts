@@ -18,12 +18,22 @@ android {
     compileSdk = 37
     namespace = "app.prova.fase1"
     defaultConfig {
-        manifestPlaceholders["usesCleartextTraffic"] = "false"
+        // Um navegador precisa abrir sites http. O isolamento não pode depender deste bloqueio.
+        manifestPlaceholders["usesCleartextTraffic"] = "true"
         applicationId = "app.prova.fase1"
         minSdk = 26
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+    }
+    // Chave descartável e pública, até o dono criar a definitiva. Ver prova/chave-descartavel/LEIA.md
+    signingConfigs {
+        create("descartavel") {
+            storeFile = file("../../../../prova/chave-descartavel/prova.p12")
+            storePassword = "descartavel"
+            keyAlias = "prova"
+            keyPassword = "descartavel"
+        }
     }
     buildTypes {
         getByName("debug") {
@@ -39,6 +49,7 @@ android {
             }
         }
         getByName("release") {
+            signingConfig = signingConfigs.getByName("descartavel")
             optimization {
                enable = true
             }
