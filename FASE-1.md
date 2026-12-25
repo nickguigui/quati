@@ -75,11 +75,11 @@ Só para o Rust do `app/`, sem comando para a interface, porque levam caminho de
 |---|---|
 | `margens` | `cima`, `baixo`, `esquerda`, `direita`, `teclado` |
 | `abas` | `ativa`, `lista` |
-| `pagina` | `aba`, `url`, `titulo`, `podeVoltar`, `podeAvancar`, `carregando`, `progresso` (0 a 1), `segura`, `anonima`, `erro` (código ou ausente) |
+| `pagina` | `aba`, `url`, `titulo`, `podeVoltar`, `podeAvancar`, `carregando`, `progresso` (0 a 1), `segura`, `anonima`, `erro` (código ou ausente), `som` (só onde o sistema informa) |
 | `icone` | `aba`, `dados` (`data:image/png`, até 64x64) |
 | `pedido` | `pedido`, `aba`, `origem`, `especie`, `texto?`, `valor?` |
 | `pedidoCancelado` | `pedido` |
-| `baixa` | `id`, `nome`, `url`, `recebido`, `total` (-1 se não souber), `estado`, `anonima` |
+| `baixa` | `id`, `aba`, `nome`, `url`, `recebido`, `total` (-1 se não souber), `estado`, `anonima` |
 | `arquivoRecebido` | nada. A interface chama `html_pendente` |
 | `voltar` | botão ou gesto Voltar do Android |
 | `telaCheia` | `ligada`, `dominio` |
@@ -87,6 +87,7 @@ Só para o Rust do `app/`, sem comando para a interface, porque levam caminho de
 
 - `especie`: `aviso`, `confirma`, `pergunta`, `sairDaPagina`, `camera`, `microfone`, `cameraMicrofone`, `local`, `externo`.
 - `estado` da baixa: `andando`, `pronta`, `falhou`, `cancelada`.
+- `som` existe no Windows. No Android, o WebView não informa se a página toca som, e o campo não vem: a aba só não suspende quando está ativa ou baixando algo.
 - Um `pedido` só vale para a aba ativa. De aba em segundo plano, é negado na hora. Trocar, navegar ou fechar cancela.
 - Certificado inválido nunca abre: vira `pagina` com `erro: "certificado"`. Outros: `sem_internet`, `nao_encontrado`, `demorou`, `falhou`.
 - Permissão vale só para aquela visita. Nada fica gravado nesta fase.
