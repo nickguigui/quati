@@ -6,8 +6,9 @@ mod estado;
 #[cfg(test)]
 mod testes;
 
-use estado::Vaga;
-use tauri::{Builder, Runtime};
+use estado::{Estado, Vaga};
+use tauri::{AppHandle, Builder, Runtime};
+use tauri_plugin_paginas::Guarda;
 
 /// Tudo do app, menos abrir a janela. Os testes montam o mesmo app sem tela.
 fn montar<R: Runtime>(construtor: Builder<R>) -> Builder<R> {
@@ -43,6 +44,12 @@ fn montar<R: Runtime>(construtor: Builder<R>) -> Builder<R> {
         ])
         // Vazio até o primeiro uso: a janela já pode chamar comandos antes do `setup` terminar.
         .manage(Vaga::default())
+        .manage(Guarda::<R>(ligada))
+}
+
+/// Na dúvida, não: sem banco, uma função opcional conta como desligada.
+fn ligada<R: Runtime>(app: &AppHandle<R>, funcao: &str) -> bool {
+    Estado::de(app).is_ok_and(|e| e.com_funcao(funcao, |_| Ok(())).is_ok())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

@@ -118,9 +118,14 @@ async fn trocar_escolhas<R: Runtime>(
     .await
 }
 
+/// Abrir páginas é sempre ligado: sem banco, vale o buscador padrão.
 #[command]
 pub async fn destino<R: Runtime>(app: AppHandle<R>, texto: String) -> Resultado<Destino> {
-    no_banco(&app, move |b| destino::escolher(&texto, b.config()?.busca)).await
+    fora(&app, move |e| {
+        let config = e.com_banco(|b| b.config()).unwrap_or_default();
+        destino::escolher(&texto, config.busca)
+    })
+    .await
 }
 
 #[command]

@@ -1,10 +1,24 @@
-use crate::{Paginas, Resultado, endereco};
+use crate::{Erro, Guarda, Paginas, Resultado, endereco};
 use serde_json::{Value, json};
-use tauri::{AppHandle, Manager, Runtime, command, ipc::Channel};
+use tauri::{AppHandle, Manager, Runtime, async_runtime::spawn_blocking, command, ipc::Channel};
 
 /// O Tauri só descobre o tipo do app se o comando receber o `AppHandle`.
 async fn mandar<R: Runtime>(app: AppHandle<R>, comando: &str, dados: Value) -> Resultado<Value> {
     app.state::<Paginas<R>>().executar(comando, dados).await
+}
+
+/// A tela já esconde o que está desligado; esta é a garantia. O app consulta o banco dele,
+/// então a pergunta sai da linha principal.
+async fn exigir<R: Runtime>(app: &AppHandle<R>, funcao: &'static str) -> Resultado<()> {
+    let Some(guarda) = app.try_state::<Guarda<R>>().map(|g| g.0) else {
+        return Ok(());
+    };
+    let app = app.clone();
+    spawn_blocking(move || guarda(&app, funcao))
+        .await
+        .map_err(|e| Erro::Interno(e.to_string()))?
+        .then_some(())
+        .ok_or(Erro::FuncaoDesligada)
 }
 
 /// A interface passa um canal e recebe por ele o que muda: margens, páginas, voltar.
@@ -21,9 +35,13 @@ pub async fn abrir<R: Runtime>(
     fundo: Option<bool>,
 ) -> Resultado<Value> {
     let url = endereco::conferir(&url)?;
+    let anonima = anonima.unwrap_or(false);
+    if anonima {
+        exigir(&app, "anonima").await?;
+    }
     let dados = json!({
         "url": url.as_str(),
-        "anonima": anonima.unwrap_or(false),
+        "anonima": anonima,
         "fundo": fundo.unwrap_or(false),
     });
     mandar(app, "abrir", dados).await
@@ -63,6 +81,7 @@ pub async fn parar<R: Runtime>(app: AppHandle<R>, aba: u32) -> Resultado<Value> 
 /// Solta a memória da aba. `trocar` traz de volta endereço, histórico e rolagem.
 #[command]
 pub async fn suspender<R: Runtime>(app: AppHandle<R>, aba: u32) -> Resultado<Value> {
+    exigir(&app, "suspender_abas").await?;
     mandar(app, "suspender", json!({ "aba": aba })).await
 }
 

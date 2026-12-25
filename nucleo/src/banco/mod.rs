@@ -19,6 +19,8 @@ use std::{
 /// Visitas guardadas. Acima disto, saem as mais antigas ao abrir o app.
 const MAX_HISTORICO: u32 = 50_000;
 const MAX_BAIXAS: u32 = 1_000;
+/// Começo do nome de um banco estragado, guardado ao lado do novo.
+const ESTRAGADO: &str = "quati-estragado-";
 
 pub struct Banco {
     con: Connection,
@@ -51,8 +53,11 @@ impl Banco {
         esquema::migrar(&mut con, esquema::MIGRACOES)?;
         esquema::conferir_tabelas(&con)?;
         let banco = Self { con };
-        banco.arrumar()?;
-        Ok(banco)
+        match banco.arrumar() {
+            Err(e @ Erro::BancoEstragado(_)) => Err(e),
+            // Com o disco cheio não dá para arrumar, mas ainda dá para ler.
+            _ => Ok(banco),
+        }
     }
 
     /// Só ao abrir: nenhum download sobrevive ao fim do app, e as listas não crescem para sempre.
@@ -73,11 +78,25 @@ impl Banco {
         )?;
         Ok(())
     }
+
+    /// O banco guardado ao lado ainda tem o histórico antigo.
+    fn apagar_estragados(&self) -> Resultado<()> {
+        let Some(pasta) = self.con.path().and_then(|p| Path::new(p).parent()) else {
+            return Ok(());
+        };
+        for item in fs::read_dir(pasta)? {
+            let item = item?;
+            if item.file_name().to_string_lossy().starts_with(ESTRAGADO) {
+                fs::remove_file(item.path())?;
+            }
+        }
+        Ok(())
+    }
 }
 
 /// O diário (`-wal`) precisa ir junto: ao lado de um banco novo, ele estragaria o novo.
 fn guardar_estragado(arquivo: &Path) -> Resultado<()> {
-    let destino = arquivo.with_file_name(format!("quati-estragado-{}.db", agora()));
+    let destino = arquivo.with_file_name(format!("{ESTRAGADO}{}.db", agora()));
     for final_ in ["", "-wal", "-shm"] {
         match fs::rename(com_final(arquivo, final_), com_final(&destino, final_)) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e.into()),
@@ -160,6 +179,12 @@ pub(crate) mod testes {
         drop(b);
         let (b, refeito) = Banco::abrir(&arquivo).unwrap();
         assert!(!refeito, "o aviso é uma vez só");
+        assert_eq!(b.favoritos().unwrap().len(), 1);
+
+        b.historico_limpar(Some(0)).unwrap();
+        assert!(!guardados(pasta.path()).is_empty(), "só uma parte");
+        b.historico_limpar(None).unwrap();
+        assert!(guardados(pasta.path()).is_empty(), "o velho também sai");
         assert_eq!(b.favoritos().unwrap().len(), 1);
     }
 

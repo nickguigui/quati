@@ -68,9 +68,12 @@ pub fn escolher(texto: &str, busca: Busca) -> Resultado<Destino> {
 }
 
 /// Endereço que pode ser guardado e reaberto depois: site da internet, nunca interno nem local.
+/// Usuário e senha escritos no endereço ficam de fora.
 pub fn guardavel(texto: &str) -> Resultado<String> {
-    let url = Url::parse(texto.trim()).map_err(|_| Erro::EnderecoRecusado)?;
+    let mut url = Url::parse(texto.trim()).map_err(|_| Erro::EnderecoRecusado)?;
     conferir(&url)?;
+    let sem_senha = url.set_username("").and_then(|()| url.set_password(None));
+    sem_senha.map_err(|()| Erro::EnderecoRecusado)?;
     Ok(url.into())
 }
 
@@ -372,6 +375,10 @@ mod testes {
         assert_eq!(
             guardavel("https://exemplo.com").unwrap(),
             "https://exemplo.com/"
+        );
+        assert_eq!(
+            guardavel("https://ana:segredo@exemplo.com/x").unwrap(),
+            "https://exemplo.com/x"
         );
         for ruim in [
             "exemplo.com",

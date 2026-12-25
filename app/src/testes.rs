@@ -293,6 +293,37 @@ fn funcao_desligada_recusa_menos_para_apagar() {
     }
 }
 
+/// Estes comandos são do plugin, que pergunta ao app. No Linux, passar da pergunta dá
+/// `sem_suporte`.
+#[test]
+fn plugin_recusa_anonima_e_suspensao_desligadas() {
+    let t = abrir();
+    let anonima = json!({ "url": "https://a.com/", "anonima": true });
+    for (funcao, comando, dados) in [
+        ("anonima", "plugin:paginas|abrir", anonima),
+        (
+            "suspender_abas",
+            "plugin:paginas|suspender",
+            json!({ "aba": 1 }),
+        ),
+    ] {
+        for (ligada, codigo) in [(false, "funcao_desligada"), (true, "sem_suporte")] {
+            t.ok("funcao_ligar", json!({ "id": funcao, "ligada": ligada }));
+            assert_eq!(
+                t.pedir(comando, dados.clone()),
+                Err(json!(codigo)),
+                "{funcao}"
+            );
+        }
+    }
+    t.ok("funcao_ligar", json!({ "id": "anonima", "ligada": false }));
+    let comum = json!({ "url": "https://a.com/" });
+    assert_eq!(
+        t.pedir("plugin:paginas|abrir", comum),
+        Err(json!("sem_suporte"))
+    );
+}
+
 #[test]
 fn historico_desligado_guarda_o_que_ja_tinha() {
     let t = abrir();
@@ -370,6 +401,25 @@ fn banco_estragado_nao_impede_de_abrir_e_avisa_uma_vez() {
     assert_eq!(t.ok("config_ler", json!({}))["primeiraVez"], true);
     assert_eq!(t.ok("avisos_ler", json!({})), json!(["banco_refeito"]));
     assert_eq!(t.ok("avisos_ler", json!({})), json!([]));
+}
+
+#[test]
+fn sem_banco_a_barra_ainda_funciona() {
+    let pasta = tempfile::tempdir().unwrap();
+    // Uma pasta no lugar do arquivo: o banco não abre de jeito nenhum.
+    fs::create_dir_all(pasta.path().join("dados/quati.db")).unwrap();
+    let t = abrir_em(pasta);
+    assert_eq!(
+        t.pedir("config_ler", json!({})),
+        Err(json!("banco_indisponivel"))
+    );
+    assert_eq!(
+        t.ok("destino", json!({ "texto": "gatos" })),
+        json!({ "tipo": "pesquisar", "url": "https://duckduckgo.com/?q=gatos" })
+    );
+    // Quando o problema passa, o próximo comando já usa o banco.
+    fs::remove_dir(t.banco().join("dados/quati.db")).unwrap();
+    assert_eq!(t.ok("config_ler", json!({}))["primeiraVez"], true);
 }
 
 #[test]

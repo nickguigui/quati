@@ -20,6 +20,8 @@ pub enum Erro {
     /// Não é .html, .htm nem .zip.
     #[error("arquivo_recusado")]
     ArquivoRecusado,
+    #[error("funcao_desligada")]
+    FuncaoDesligada,
     #[error("falha_interna: {0}")]
     Interno(String),
 }

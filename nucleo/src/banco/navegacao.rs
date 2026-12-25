@@ -202,12 +202,15 @@ impl Banco {
         self.esvaziar_diario()
     }
 
-    /// Sem `desde`, apaga tudo.
+    /// Sem `desde`, apaga tudo, inclusive o que ficou em um banco estragado.
     pub fn historico_limpar(&self, desde: Option<i64>) -> Resultado<()> {
         self.con.execute(
             "DELETE FROM historico WHERE quando >= ?1",
             [desde.unwrap_or(i64::MIN)],
         )?;
+        if desde.is_none() {
+            self.apagar_estragados()?;
+        }
         self.esvaziar_diario()
     }
 

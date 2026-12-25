@@ -668,7 +668,7 @@ impl<R: Runtime> Tarefa<R> {
                                 avisar(&aviso, json!({ "tipo": "menu", "item": item }));
                             }
                         })
-                        .with_html(include_str!("menu-windows.html"))
+                        .with_html(include_str!("../menu-windows.html"))
                 })?;
                 let velho = palco(|p| p.sobreposto.replace(menu));
                 drop(velho);

@@ -8,11 +8,17 @@ mod comandos;
 mod endereco;
 mod erro;
 
+// Só contas com texto e caminho, do Windows: assim os testes delas rodam no Linux.
+#[cfg(any(windows, test))]
+#[cfg_attr(not(windows), allow(dead_code))]
+#[path = "windows/regras.rs"]
+mod regras;
+
 #[cfg(target_os = "android")]
 #[path = "android.rs"]
 mod sistema;
 #[cfg(windows)]
-#[path = "windows.rs"]
+#[path = "windows/mod.rs"]
 mod sistema;
 #[cfg(not(any(target_os = "android", windows)))]
 #[path = "outros.rs"]
@@ -23,13 +29,17 @@ pub use erro::{Erro, Resultado};
 pub use sistema::Paginas;
 
 use tauri::{
-    Manager, Runtime,
+    AppHandle, Manager, Runtime,
     plugin::{Builder, TauriPlugin},
 };
 
 /// Devolve o conteúdo de uma página que vem dentro do app. No Android, elas ficam nos
 /// arquivos do APK e esta função não é usada.
 pub type Locais = fn(&str) -> Option<&'static [u8]>;
+
+/// O app responde se uma função opcional está ligada. Precisa entrar com `manage` antes da
+/// janela abrir. Sem ela, tudo vale: é o caso do app de prova.
+pub struct Guarda<R: Runtime>(pub fn(&AppHandle<R>, &str) -> bool);
 
 /// A configuração (`plugins.paginas`) é lida pela parte de cada sistema. O tipo `Value`
 /// aceita o app que não configura nada.
