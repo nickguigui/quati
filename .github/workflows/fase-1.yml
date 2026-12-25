@@ -1,0 +1,217 @@
+name: Fase 1
+
+on:
+  push:
+    branches: ["claude/**", "main"]
+    paths-ignore: ["**.md", "amostras/**", "ferramentas/**"]
+  workflow_dispatch:
+
+# Só o último envio interessa.
+concurrency:
+  group: fase-1-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  RUST: "1.97.0"
+  NDK: "29.0.14206865"
+
+jobs:
+  # Uma interface só, a mesma em todos os programas que saem daqui.
+  interface:
+    name: Interface
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults: { run: { working-directory: interface } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "22" }
+      - run: npm ci
+      - run: npm run tipos
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: interface, path: interface/dist, if-no-files-found: error }
+
+  rust:
+    name: Testes em Rust
+    needs: interface
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: interface, path: interface/dist }
+      - run: rustup toolchain install $RUST --profile minimal -c rustfmt,clippy && rustup default $RUST
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo fmt --all --check
+      - run: cargo clippy -p quati-nucleo -p quati -p tauri-plugin-paginas --all-targets --locked -- -D warnings
+      - run: cargo test -p quati-nucleo -p quati -p tauri-plugin-paginas --locked
+
+  apk:
+    name: APK (${{ matrix.nome }})
+    needs: interface
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        include:
+          - { nome: celular, alvos: "aarch64 armv7", rust: "aarch64-linux-android armv7-linux-androideabi" }
+          - { nome: emulador, alvos: "x86_64", rust: "x86_64-linux-android" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: interface, path: interface/dist }
+      - run: rustup toolchain install $RUST --profile minimal && rustup default $RUST && rustup target add ${{ matrix.rust }}
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "22" }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { key: "${{ matrix.nome }}" }
+      - run: npm ci
+        working-directory: app
+      - name: Compilar
+        working-directory: app
+        run: |
+          export NDK_HOME="$ANDROID_HOME/ndk/$NDK"
+          npx tauri android build --ci --apk --target ${{ matrix.alvos }} \
+            --config '{"bundle":{"android":{"versionCode":${{ github.run_number }}}}}'
+          mkdir -p ../saida
+          cp gen/android/app/build/outputs/apk/universal/release/*.apk ../saida/quati-teste.apk
+      - name: Conferir assinatura, versão e depuração
+        run: |
+          B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$B/apksigner" verify --verbose --print-certs saida/quati-teste.apk | head -12
+          "$B/aapt2" dump badging saida/quati-teste.apk > ficha.txt
+          grep -E "^package|native-code|SdkVersion|uses-permission" ficha.txt
+          grep -q "name='app.prova.fase1'" ficha.txt
+          if grep -q application-debuggable ficha.txt; then echo "APK aberto para depuração"; exit 1; fi
+      - name: Testes do plugin em Kotlin
+        if: matrix.nome == 'emulador'
+        # Depois de compilar: é ali que o Tauri escreve os arquivos de que o Gradle precisa.
+        working-directory: app/gen/android
+        run: ./gradlew :tauri-plugin-paginas:testDebugUnitTest --console=plain
+      - name: APK de depuração, só para o controle da prova de inspeção
+        if: matrix.nome == 'emulador'
+        working-directory: app
+        run: |
+          export NDK_HOME="$ANDROID_HOME/ndk/$NDK"
+          npx tauri android build --ci --debug --apk --target ${{ matrix.alvos }}
+          cp gen/android/app/build/outputs/apk/universal/debug/*.apk ../saida/quati-depuracao.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "apk-${{ matrix.nome }}", path: saida, if-no-files-found: error }
+
+  emulador:
+    name: Provas ${{ matrix.parte }}
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { parte: android-16-seguranca, api: 36, alvo: google_apis }
+          - { parte: android-16-uso, api: 36, alvo: google_apis }
+          - { parte: android-14, api: 34, alvo: google_apis }
+          # Android igual ao das lojas. Os de cima são versões de teste, que inspecionam qualquer app.
+          - { parte: entrega, api: 36, alvo: google_apis_playstore }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: apk-emulador, path: saida }
+      - name: Liberar a aceleração do emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.alvo }}
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disable-animations: false
+          # O padrão da ação desliga as câmeras. As provas de permissão precisam de uma, de mentira.
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          script: python3 provas/rodar.py ${{ matrix.parte }} saida/quati-teste.apk relato --depuracao saida/quati-depuracao.apk
+      - if: always()
+        run: cat relato/resumo.md >> "$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "provas-${{ matrix.parte }}", path: relato }
+
+  windows:
+    name: Windows
+    needs: interface
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: interface, path: interface/dist }
+      - run: rustup toolchain install $env:RUST --profile minimal -c clippy; rustup default $env:RUST
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "22" }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: npm ci
+        working-directory: app
+      - run: npx tauri build --ci
+        working-directory: app
+      - run: |
+          New-Item -ItemType Directory -Force saida | Out-Null
+          Copy-Item target/release/bundle/nsis/*-setup.exe saida/quati-teste-windows.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: windows, path: saida/quati-teste-windows.exe, if-no-files-found: error }
+      # O código do Windows só compila aqui, então os avisos dele também só aparecem aqui.
+      - run: cargo clippy -p quati-nucleo -p quati -p tauri-plugin-paginas --all-targets --locked -- -D warnings
+      - run: cargo test -p quati-nucleo -p quati -p tauri-plugin-paginas --locked
+      - name: Provas
+        run: python provas/rodar_windows.py saida/quati-teste-windows.exe relato
+      - if: always()
+        run: if (Test-Path relato/resumo.md) { Get-Content relato/resumo.md >> $env:GITHUB_STEP_SUMMARY }
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: provas-windows, path: relato }
+
+  publicar:
+    name: Publicar links
+    needs: [rust, apk, emulador, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: apk-celular, path: saida }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: windows, path: saida }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat > notas.md <<FIM
+          **Quati Teste**: a primeira versão do navegador. É assinada com uma chave descartável e pública, então qualquer pessoa pode fazer um arquivo igual a este. **Não digite senhas nele** e baixe só por esta página. A versão definitiva terá outro nome, outra chave e entra como um app separado.
+
+          Compilação ${{ github.run_number }}, código ${GITHUB_SHA::7}. As provas automáticas passaram no Android 14 e 16 e no Windows.
+
+          No Android, o app precisa do Android System WebView atualizado. Com um antigo, ele abre, explica o motivo e não abre sites.
+
+          \`\`\`
+          $(cd saida && sha256sum quati-teste.apk quati-teste-windows.exe)
+          \`\`\`
+          FIM
+          gh release view fase-1 >/dev/null 2>&1 || gh release create fase-1 --prerelease --target "$GITHUB_SHA" --title "Fase 1: Quati Teste" --notes-file notas.md
+          gh release upload fase-1 saida/quati-teste.apk saida/quati-teste-windows.exe --clobber
+          gh release edit fase-1 --prerelease --notes-file notas.md

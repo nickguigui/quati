@@ -7,7 +7,7 @@ const p = <T = unknown>(comando: string, dados: Record<string, unknown> = {}) =>
 
 export const paginas = {
   ouvir(aoChegar: (evento: Evento) => void) {
-    return p<Margens>('ouvir', { canal: new Channel<Evento>(aoChegar) })
+    return p<Margens & { ativa: number; lista: number[] }>('ouvir', { canal: new Channel<Evento>(aoChegar) })
   },
   informacoes: () => p<Informacoes>('informacoes'),
   /** Sempre em segundo plano: quem decide o que aparece é `trocar`. */

@@ -3,11 +3,12 @@
 import { abaAtual, abas, abrirUrl, achar, irAoInicio, irPara, mostrar, novaAba, voltarPagina } from './estado/abas'
 import { fotoDe } from './estado/fotos'
 import { fecharDeCima } from './estado/pilha'
-import { aberto, fecharTudo, type Caixa } from './estado/tela'
+import { aberto, fecharTudo } from './estado/tela'
 import { caixaDe, cancelarVoo, decolar, recolher } from './movimento/voo'
 import { paginas } from './ponte/paginas'
 
 const campo = () => caixaDe(document.querySelector('[data-campo]'))
+const cartao = (id: number) => caixaDe(document.querySelector(`[data-cartao="${id}"]`))
 
 /** Sai da tela inicial: a página nasce da barra de endereço. */
 function sairDoInicio(abrir: () => void) {
@@ -19,7 +20,9 @@ function sairDoInicio(abrir: () => void) {
 }
 
 export function digitou(texto: string) {
-  if (texto.trim()) sairDoInicio(() => void irPara(texto.trim()))
+  if (!texto.trim()) return
+  sairDoInicio(() => void irPara(texto.trim()))
+  aberto.mudar({ grade: false })
 }
 
 /** De uma lista, como favoritos ou histórico. */
@@ -28,16 +31,21 @@ export function abrirDaLista(url: string, titulo: string) {
   fecharTudo()
 }
 
-export function abrirAba(id: number, de: Caixa | null) {
-  const foto = fotoDe(id)
+export function abrirAba(id: number) {
   mostrar(id)
-  decolar(id, de, foto, false, () => aberto.mudar({ grade: false }))
+  decolar(id, cartao(id), fotoDe(id), false, () => aberto.mudar({ grade: false }))
+}
+
+/** A página encolhe até o cartão dela. */
+export function chegarNaGrade() {
+  const { vista, atual } = abas.ler()
+  if (vista === 'pagina') recolher(atual, cartao(atual), fotoDe(atual))
 }
 
 /** Sai da grade para a aba da vez. */
-export function fecharGrade(cartao: (id: number) => Caixa | null) {
+export function fecharGrade() {
   const { vista, atual } = abas.ler()
-  if (vista === 'pagina' && achar(atual)) return abrirAba(atual, cartao(atual))
+  if (vista === 'pagina' && achar(atual)) return abrirAba(atual)
   aberto.mudar({ grade: false })
 }
 

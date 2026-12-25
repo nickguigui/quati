@@ -15,6 +15,8 @@ const caminho = (idioma: Idioma) => `../../../idiomas/${idioma}.json`
 
 const loja = criarLoja<{ idioma: Idioma; textos: Textos | null }>({ idioma: 'en', textos: null })
 
+export const idiomaDoSistema = () => escolherIdioma('sistema', navigator.languages)
+
 let vez = 0
 export async function trocarIdioma(escolha: Config['idioma']) {
   const minha = ++vez
@@ -41,8 +43,9 @@ export function useT() {
 
 // ---------------------------------------------------- números, datas e tamanhos
 
-const formatos = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat | Intl.RelativeTimeFormat>()
-function formato<F extends Intl.NumberFormat | Intl.DateTimeFormat | Intl.RelativeTimeFormat>(nome: string, criar: (idioma: Idioma) => F): F {
+type Formato = Intl.NumberFormat | Intl.DateTimeFormat | Intl.RelativeTimeFormat | Intl.ListFormat
+const formatos = new Map<string, Formato>()
+function formato<F extends Formato>(nome: string, criar: (idioma: Idioma) => F): F {
   let f = formatos.get(nome) as F | undefined
   if (!f) formatos.set(nome, (f = criar(loja.ler().idioma)))
   return f
@@ -50,6 +53,7 @@ function formato<F extends Intl.NumberFormat | Intl.DateTimeFormat | Intl.Relati
 
 export const numero = (n: number) => formato('numero', (i) => new Intl.NumberFormat(i)).format(n)
 export const porcento = (n: number) => formato('porcento', (i) => new Intl.NumberFormat(i, { style: 'percent' })).format(n)
+export const enumerar = (nomes: string[]) => formato('lista', (i) => new Intl.ListFormat(i)).format(nomes)
 export const hora = (ms: number) => formato('hora', (i) => new Intl.DateTimeFormat(i, { timeStyle: 'short' })).format(ms)
 
 /** "hoje", "ontem" ou a data por extenso. */

@@ -6,6 +6,7 @@ import { useMovimento } from '../estado/config'
 import { aparar } from '../estado/endereco'
 import { usePeca } from '../estado/frente'
 import { usar } from '../estado/loja'
+import { useTemJanela } from '../estado/pilha'
 import { alturaDasBarras, tela } from '../estado/tela'
 import { Fechar } from '../marca/icones'
 import { BotaoIcone } from '../pecas/Botao'
@@ -29,6 +30,8 @@ function Tira({ aviso }: { aviso: TipoAviso }) {
   const t = useT()
   const { move, entrar, sair } = useMovimento()
   const medidas = usar(tela, (e) => e)
+  // Acima das telas e dos diálogos, mas não do menu, que nasce no mesmo canto.
+  const altura = useTemJanela() ? 'z-60' : 'z-25'
   const caixa = useRef<HTMLDivElement>(null)
   usePeca(caixa, aviso.id)
   useEffect(() => {
@@ -38,17 +41,17 @@ function Tira({ aviso }: { aviso: TipoAviso }) {
   }, [aviso])
 
   const dados = aviso.dados && Object.fromEntries(Object.entries(aviso.dados).map(([c, v]) => [c, typeof v === 'string' ? aparar(v, 80) : v]))
-  const fora = { opacity: 0, y: move ? 24 : 0 }
+  const fora = { opacity: 0, transform: `translateY(${move ? 24 : 0}px)` }
   return (
     // Quem é medido é a caixa parada, e não a peça que se move dentro dela.
     <div
       ref={caixa}
-      className="pointer-events-none fixed right-[calc(var(--m-dir)+8px)] left-[calc(var(--m-esq)+8px)] z-60 mx-auto max-w-[520px] py-2"
+      className={`pointer-events-none fixed right-[calc(var(--m-dir)+8px)] left-[calc(var(--m-esq)+8px)] mx-auto max-w-[520px] py-2 ${altura}`}
       style={{ bottom: `calc(var(--m-fundo) + ${alturaDasBarras(medidas).baixo}px)` }}
     >
       <m.div
         initial={fora}
-        animate={{ opacity: 1, y: 0 }}
+        animate={{ opacity: 1, transform: 'translateY(0px)' }}
         exit={{ ...fora, transition: sair }}
         transition={entrar}
         className="pointer-events-auto flex items-center gap-1 rounded-painel bg-texto py-1 pr-1 pl-5 text-superficie"

@@ -20,6 +20,8 @@ export function Campo({ solto }: { solto: boolean }) {
   /** O que está sendo digitado, ou `null` com o campo parado. */
   const [texto, setTexto] = useState<string | null>(null)
   const editando = texto !== null
+  /** Ganhou o foco agora, e a pessoa ainda não mexeu no texto. */
+  const recem = useRef(false)
 
   useCamada(editando, () => entrada.current?.blur())
   // No Android, o Voltar fecha o teclado sem passar por aqui. O campo sai junto.
@@ -57,16 +59,24 @@ export function Campo({ solto }: { solto: boolean }) {
         <input
           ref={entrada}
           aria-label={t('endereco.nome')}
-          placeholder={aba ? '' : t(anonimo ? 'endereco.convite_anonimo' : 'endereco.convite')}
+          placeholder={aba ? '' : t(anonimo ? 'endereco.convite_anonimo' : 'endereco.nome')}
           value={texto ?? (aba ? endereco || parado : '')}
           onFocus={(e) => {
             setTexto(endereco)
-            const alvo = e.target
-            // Depois do toque, que colocaria o cursor no meio do texto.
-            requestAnimationFrame(() => alvo.select())
+            e.target.select()
+            recem.current = true
+          }}
+          onClick={(e) => {
+            // O primeiro toque põe o cursor no meio do texto e desfaz a seleção.
+            const { selectionStart, selectionEnd } = e.currentTarget
+            if (recem.current && selectionStart === selectionEnd) e.currentTarget.select()
+            recem.current = false
           }}
           onBlur={() => setTexto(null)}
-          onChange={(e) => setTexto(e.target.value)}
+          onChange={(e) => {
+            recem.current = false
+            setTexto(e.target.value)
+          }}
           inputMode="url"
           enterKeyHint="go"
           autoCapitalize="off"

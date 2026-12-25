@@ -26,8 +26,8 @@ function Fundo() {
   return (
     <m.main
       className="fixed inset-0 z-0 overflow-hidden"
-      initial={{ opacity: 0, scale: move ? 0.96 : 1 }}
-      animate={{ opacity: 1, scale: 1 }}
+      initial={{ opacity: 0, transform: `scale(${move ? 0.96 : 1})` }}
+      animate={{ opacity: 1, transform: 'scale(1)' }}
       exit={{ opacity: 0, transition: sair }}
       transition={entrar}
     >

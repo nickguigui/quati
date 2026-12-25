@@ -328,6 +328,7 @@ export function aoMudarAbas({ ativa, lista }: Extract<Evento, { tipo: 'abas' }>)
   doMotor = lista
   for (const nativa of sumiram) {
     soltas.delete(nativa)
+    nomes.delete(nativa)
     const estado = abas.ler()
     const lugar = estado.lista.findIndex((a) => a.nativa === nativa)
     const aba = estado.lista[lugar]
@@ -366,14 +367,16 @@ export function aoMudarPagina(e: EventoPagina) {
     anonima: e.anonima ?? aba.anonima,
     som: e.som ?? false,
     erro: e.erro ?? null,
-    arquivo: enderecoLocal.test(e.url) ? (aba.arquivo ?? e.titulo ?? '') : null,
+    arquivo: enderecoLocal.test(e.url) ? (nomes.get(e.aba) ?? aba.arquivo ?? e.titulo ?? '') : null,
     // O ícone é do site: outro endereço, outro ícone.
     icone: maquina(e.url) === maquina(aba.url) ? aba.icone : null,
   })
 }
 
-/** O nome do arquivo só vem na resposta do comando que o abriu. */
+/** O nome do arquivo só vem na resposta do comando que o abriu, antes ou depois da aba. */
+const nomes = new Map<number, string>()
 export function nomearArquivo(nativa: number, arquivo: string) {
+  nomes.set(nativa, arquivo)
   const aba = acharNativa(nativa)
   if (aba) mudarAba(aba.id, { arquivo })
 }

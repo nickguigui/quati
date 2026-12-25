@@ -75,7 +75,7 @@ function Janela({ pedido, aba }: { pedido: EventoPedido; aba: number }) {
       botoes={
         <>
           {insiste && (
-            <Botao tipo="leve" className="mr-auto" onClick={() => fechar(aba)}>
+            <Botao tipo="leve" className="order-last w-full" onClick={() => fechar(aba)}>
               {t('abas.fechar_esta')}
             </Botao>
           )}

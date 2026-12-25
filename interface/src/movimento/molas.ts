@@ -1,4 +1,7 @@
 // O único lugar com molas e tempos de movimento. Nenhum componente escolhe os seus.
+//
+// Quem se move anima `transform` inteiro, e não `scale` ou `x` soltos: assim o motor faz a conta fora
+// da linha do JavaScript, e a tela continua lisa mesmo com o app ocupado.
 
 import { spring, type Transition } from 'motion/react'
 import type { Animacoes } from '../ponte/tipos'
@@ -17,6 +20,9 @@ export const MOLAS = {
 
 /** Aparecer e sumir não têm mola: opacidade não passa do ponto. */
 export const ESMAECER = { type: 'tween', duration: 0.14, ease: 'linear' } as const satisfies Transition
+
+/** Quando o que está saindo já não se vê, em milissegundos. O resto da mola termina no invisível. */
+export const SUMIU = ESMAECER.duration * 1000 + 20
 
 const NADA = { duration: 0 } as const satisfies Transition
 
@@ -47,5 +53,6 @@ export function levarAoCss(raiz: HTMLElement, { move }: Movimento) {
   raiz.style.setProperty('--mola', css(MOLAS.fluida))
   raiz.style.setProperty('--mola-rapida', css(MOLAS.rapida))
   raiz.style.setProperty('--aperto', move ? '0.9' : '1')
+  raiz.style.setProperty('--aperto-pouco', move ? '0.97' : '1')
   raiz.style.setProperty('--esmaecer', `${ESMAECER.duration}s linear`)
 }

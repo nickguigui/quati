@@ -14,6 +14,7 @@ export function aoPedir(pedido: EventoPedido) {
   de = pedido.aba
 }
 
+/** Também quando o motor cancela: a página mudou, ou a aba fechou. */
 export function tirarPedido(numero: number) {
   pedidos.mudar({ lista: pedidos.ler().lista.filter((p) => p.pedido !== numero) })
 }
@@ -21,11 +22,4 @@ export function tirarPedido(numero: number) {
 export function responder({ pedido }: EventoPedido, sim: boolean, texto?: string) {
   tirarPedido(pedido)
   void paginas.responder(pedido, sim, texto).catch(() => {})
-}
-
-/** Só valem os da aba que está no motor. */
-export function esquecerPedidos(ativa: number) {
-  const lista = pedidos.ler().lista.filter((p) => p.aba === ativa)
-  if (lista.length !== pedidos.ler().lista.length) pedidos.mudar({ lista })
-  if (de !== ativa) de = 0
 }

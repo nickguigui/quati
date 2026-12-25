@@ -1,8 +1,7 @@
 /* O que não dá para dizer com as classes do Tailwind. As cores e medidas vêm de `estilos/`. */
 
-/* No Android, os sites aparecem através da interface. Quem precisa de fundo tem o seu. */
-html {
-  background: transparent;
+html,
+body {
   height: 100%;
   overflow: hidden;
 }
@@ -43,4 +42,13 @@ html {
 .rola {
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* Peça grande encolhe menos: 10% de um cartão já é um tranco. */
+.aperta-pouco {
+  transition: transform var(--mola-rapida);
+}
+.aperta-pouco:active {
+  transform: scale(var(--aperto-pouco));
+  transition-duration: 0s;
 }

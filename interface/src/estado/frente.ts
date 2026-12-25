@@ -7,6 +7,7 @@
 
 import { useIsPresent } from 'motion/react'
 import { useEffect, useId, useLayoutEffect, type RefObject } from 'react'
+import { SUMIU } from '../movimento/molas'
 import { paginas } from '../ponte/paginas'
 import type { Retangulo } from '../ponte/tipos'
 import { abaAtual, abas, motorEmDia, segurarSite, sincronizar, siteNoMotor } from './abas'
@@ -21,10 +22,12 @@ type Frente = {
   pecas: Readonly<Record<string, Retangulo>>
   /** Só no computador: a página parada, enquanto o site está escondido. */
   foto: string | null
+  /** De que aba é a foto. A pessoa pode trocar de aba com o site escondido. */
+  dona: number
   /** Se o que abrir por cima vai aparecer. */
   pronta: boolean
 }
-export const frente = criarLoja<Frente>({ donos: [], pecas: {}, foto: null, pronta: !SITES_NA_FRENTE })
+export const frente = criarLoja<Frente>({ donos: [], pecas: {}, foto: null, dona: 0, pronta: !SITES_NA_FRENTE })
 
 /** Quanto se espera pela foto. Uma página ocupada pode nunca responder. */
 const ESPERA_DA_FOTO = 250
@@ -40,23 +43,24 @@ const cobrir = soOMaisNovo(async (quer: boolean) => {
   if (quer === coberta) return
   if (quer) {
     if (siteNoMotor()) {
+      const dona = abas.ler().atual
       let relogio = 0
       const resposta = await Promise.race([
         paginas.menuAbrir('foto').catch(() => null),
         new Promise<null>((ok) => (relogio = window.setTimeout(() => ok(null), ESPERA_DA_FOTO))),
       ])
       clearTimeout(relogio)
-      frente.mudar({ foto: resposta?.foto?.startsWith('data:image/jpeg') ? resposta.foto : null })
+      frente.mudar({ foto: resposta?.foto?.startsWith('data:image/jpeg') ? resposta.foto : null, dona })
       // O site só some com a foto já desenhada, para não piscar.
       await desenhou()
-      await paginas.menuAbrir('foto-pronta')
+      await paginas.menuAbrir('foto-pronta').catch(() => {})
     }
     coberta = true
     frente.mudar({ pronta: true })
   } else {
     // Primeiro a aba certa; depois o motor a mostra. Ao contrário, a anterior piscaria.
     await motorEmDia()
-    await paginas.menuFechar()
+    await paginas.menuFechar().catch(() => {})
     coberta = false
     await desenhou()
     if (!frente.ler().donos.length) frente.mudar({ foto: null, pronta: false })
@@ -80,14 +84,16 @@ function soltar(id: string) {
 
 /**
  * Para tudo que cobre a página. Devolve se já dá para aparecer. No Android, o toque volta para o site
- * assim que a peça começa a sair; no computador, o site só volta quando ela terminou de sair.
+ * assim que a peça começa a sair; no computador, o site a cobriria, então só volta quando ela sumiu.
  */
 export function useFrente() {
   const id = useId()
   const presente = useIsPresent()
   useLayoutEffect(() => {
-    if (presente) pedir(id)
-    else if (!SITES_NA_FRENTE) soltar(id)
+    if (presente) return pedir(id)
+    if (!SITES_NA_FRENTE) return soltar(id)
+    const relogio = setTimeout(() => soltar(id), SUMIU)
+    return () => clearTimeout(relogio)
   }, [id, presente])
   useEffect(() => () => soltar(id), [id])
   return usar(frente, (f) => f.pronta)
@@ -132,6 +138,9 @@ function acertar() {
   const soltas = Object.values(pecas)
   // No computador, uma peça embaixo não tem como ficar sobre o site: ele cede o lugar.
   const baixo = barras.baixo + (SITES_NA_FRENTE ? Math.max(0, ...soltas.map(([, y]) => t.altura - y)) : 0)
+
+  // No Android, a tela fica transparente para o site aparecer. É daqui que `base.css` sabe.
+  document.documentElement.toggleAttribute('data-site', !SITES_NA_FRENTE && abas.ler().vista === 'pagina')
 
   const layout = JSON.stringify([barras.cima, baixo])
   if (layout !== ultimoLayout) {

@@ -3,6 +3,7 @@
 import { useIsPresent } from 'motion/react'
 import * as m from 'motion/react-m'
 import { useId, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useMovimento } from '../estado/config'
 import { useFrente } from '../estado/frente'
 import { useCamada, useFoco } from '../estado/pilha'
@@ -28,7 +29,7 @@ export function TelaInteira({ titulo, aoVoltar, acao, children }: PropsDaTela) {
   const t = useT()
   const { alvo, pronta, parada, move, entrar, sair } = useJanela(aoVoltar)
   const [transformOrigin] = useState(() => `${ultimoToque.x}px ${ultimoToque.y}px`)
-  const fora = { opacity: 0, scale: move ? 0.88 : 1 }
+  const fora = { opacity: 0, transform: `scale(${move ? 0.88 : 1})` }
   return (
     <m.div
       ref={alvo}
@@ -39,7 +40,7 @@ export function TelaInteira({ titulo, aoVoltar, acao, children }: PropsDaTela) {
       inert={parada}
       style={{ transformOrigin }}
       initial={fora}
-      animate={pronta ? { opacity: 1, scale: 1 } : fora}
+      animate={pronta ? { opacity: 1, transform: 'scale(1)' } : fora}
       exit={{ ...fora, transition: sair }}
       transition={entrar}
       className="fixed inset-0 z-40 flex flex-col bg-superficie pt-(--m-cima) pr-(--m-dir) pl-(--m-esq) text-texto outline-none"
@@ -63,8 +64,9 @@ type PropsDoDialogo = { titulo: ReactNode; aoFechar: () => void; children?: Reac
 export function Dialogo({ titulo, aoFechar, children, botoes, urgente }: PropsDoDialogo) {
   const id = useId()
   const { alvo, pronta, parada, move, entrar, sair } = useJanela(aoFechar)
-  const fora = { opacity: 0, scale: move ? 0.86 : 1 }
-  return (
+  const fora = { opacity: 0, transform: `scale(${move ? 0.86 : 1})` }
+  // Fora da tela que o abriu: ela fica `inert`, e o diálogo não pode ficar junto.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center pt-[calc(var(--m-cima)+12px)] pr-[calc(var(--m-dir)+16px)] pb-[calc(var(--m-fundo)+12px)] pl-[calc(var(--m-esq)+16px)]">
       <m.div aria-hidden className="absolute inset-0 bg-veu" initial={{ opacity: 0 }} animate={{ opacity: pronta ? 1 : 0 }} exit={{ opacity: 0 }} transition={sair} onClick={aoFechar} />
       <m.div
@@ -75,7 +77,7 @@ export function Dialogo({ titulo, aoFechar, children, botoes, urgente }: PropsDo
         tabIndex={-1}
         inert={parada}
         initial={fora}
-        animate={pronta ? { opacity: 1, scale: 1 } : fora}
+        animate={pronta ? { opacity: 1, transform: 'scale(1)' } : fora}
         exit={{ ...fora, transition: sair }}
         transition={entrar}
         className="relative flex max-h-full w-full max-w-[400px] flex-col rounded-painel bg-superficie p-2 text-texto shadow-barra outline-none"
@@ -88,6 +90,7 @@ export function Dialogo({ titulo, aoFechar, children, botoes, urgente }: PropsDo
         </div>
         <div className="flex flex-wrap justify-end gap-2 p-2">{botoes}</div>
       </m.div>
-    </div>
+    </div>,
+    document.body,
   )
 }

@@ -36,7 +36,7 @@ function Solto() {
   const lugar = deitado ? { top: botao.y + botao.altura + 6 } : { bottom: altura - botao.y + 6 }
   const espaco = deitado ? altura - botao.y - botao.altura - 14 : botao.y - 14
   const transformOrigin = `calc(100% - ${botao.largura / 2}px) ${deitado ? '-28px' : 'calc(100% + 28px)'}`
-  const fora = { opacity: 0, scale: move ? 0.3 : 1 }
+  const fora = { opacity: 0, transform: `scale(${move ? 0.3 : 1})` }
 
   const dePagina = modulos.filter(({ id }) => id === 'abas' || id === 'anonima')
   const guardados = modulos.filter(({ id }) => id !== 'abas' && id !== 'anonima')
@@ -52,7 +52,7 @@ function Solto() {
         onKeyDown={andar}
         style={{ right: direita, ...lugar, maxHeight: espaco, transformOrigin }}
         initial={fora}
-        animate={pronta ? { opacity: 1, scale: 1 } : fora}
+        animate={pronta ? { opacity: 1, transform: 'scale(1)' } : fora}
         exit={{ ...fora, transition: sair }}
         transition={entrar}
         className={`rola fixed z-30 w-max max-w-[calc(100vw-16px)] min-w-60 rounded-painel bg-superficie p-1.5 text-texto shadow-barra outline-none ${presente ? '' : 'pointer-events-none'}`}

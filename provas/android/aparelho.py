@@ -1,0 +1,163 @@
+"""O emulador visto de fora: toques, telas do Android, arquivos e processos."""
+
+import re
+import shlex
+import subprocess
+import time
+
+PASTA = "/sdcard/Download"
+
+
+class SemAparelho(Exception):
+    """O `adb` não respondeu."""
+
+
+def esperar(pergunta, prazo=10, passo=0.15):
+    """O primeiro valor verdadeiro, ou `None`. Espera por um sinal, e não por um tempo fixo."""
+    fim = time.monotonic() + prazo
+    while True:
+        achado = pergunta()
+        if achado:
+            return achado
+        if time.monotonic() >= fim:
+            return None
+        time.sleep(passo)
+
+
+def adb(*partes, prazo=60, texto=True):
+    try:
+        r = subprocess.run(["adb", *partes], capture_output=True, timeout=prazo)
+    except subprocess.TimeoutExpired as e:
+        raise SemAparelho(f"adb {' '.join(partes)[:80]} sem resposta em {prazo} s") from e
+    return r.stdout.decode("utf-8", "replace") if texto else r.stdout
+
+
+def shell(comando, prazo=60):
+    return adb("shell", comando + " 2>&1", prazo=prazo)
+
+
+def raiz(comando, prazo=60):
+    """Como administrador, só no emulador de testes. O resto roda como o usuário do `adb`: o Android
+    recusa que o administrador passe a permissão de ler um arquivo para outro app."""
+    return shell("su 0 sh -c " + shlex.quote(comando), prazo)
+
+
+def versao():
+    return int(shell("getprop ro.build.version.sdk").strip() or 0)
+
+
+def capturar(arquivo):
+    imagem = adb("exec-out", "screencap", "-p", texto=False)
+    # A tela pode avisar algo em texto antes da imagem, em aparelho com mais de uma tela.
+    inicio = imagem.find(b"\x89PNG")
+    if inicio >= 0:
+        arquivo.write_bytes(imagem[inicio:])
+
+
+def tocar(x, y):
+    shell(f"input tap {round(x)} {round(y)}")
+
+
+def tecla(nome):
+    shell(f"input keyevent {nome}")
+
+
+def na_frente():
+    """A tela que o Android diz estar ativa, como `pacote/.Tela`. O foco da janela às vezes mente."""
+    achado = re.search(r"topResumedActivity=.*? u0 (\S+)", shell("dumpsys activity activities"))
+    return achado[1].rstrip("}") if achado else ""
+
+
+# ------------------------------------------------------------------ telas do Android
+
+def arvore():
+    """O que o leitor de tela enxerga. Demora, então só para o que não é do app."""
+    for _ in range(3):
+        # Apaga antes: se o comando falhar, o arquivo velho enganaria a prova.
+        xml = shell("rm -f /sdcard/tela.xml; uiautomator dump /sdcard/tela.xml >/dev/null 2>&1; cat /sdcard/tela.xml")
+        if "<node" in xml:
+            return xml
+        time.sleep(0.5)
+    return ""
+
+
+def no_da_tela(xml, texto=None, codigo=None):
+    """O meio do primeiro item com este texto, ou com este código interno (não muda com o idioma)."""
+    for no in re.findall(r"<node [^>]*>", xml):
+        serve = (
+            re.search(r'(?:text|content-desc)="[^"]*' + re.escape(texto), no) if texto
+            else re.search(r'resource-id="[^"]*' + codigo + '"', no)
+        )
+        medida = re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', no)
+        if serve and medida:
+            x1, y1, x2, y2 = map(int, medida.groups())
+            if x2 > x1 and y2 > y1:
+                return (x1 + x2) / 2, (y1 + y2) / 2
+    return None
+
+
+def tocar_na_tela(texto=None, codigo=None, prazo=15):
+    onde = esperar(lambda: no_da_tela(arvore(), texto, codigo), prazo, 0.3)
+    if onde:
+        tocar(*onde)
+    return onde is not None
+
+
+# --------------------------------------------------------------------------- arquivos
+
+def enviar(arquivo, nome=None):
+    """Põe um arquivo em Downloads e devolve o endereço `content://` dele."""
+    nome = nome or arquivo.name
+    adb("push", str(arquivo), f"{PASTA}/{nome}", prazo=180)
+    return na_colecao(nome)
+
+
+def na_colecao(nome):
+    shell("content call --uri content://media --method scan_volume --arg external_primary")
+
+    def procurar():
+        filtro = shlex.quote("_display_name=" + "'" + nome + "'")
+        r = shell(f"content query --uri content://media/external/downloads --projection _id --where {filtro}")
+        achado = re.search(r"_id=(\d+)", r)
+        return achado and f"content://media/external/downloads/{achado[1]}"
+
+    return esperar(procurar, 15, 0.4)
+
+
+def soma(nome):
+    achado = re.match(r"([0-9a-f]{64})\b", shell(f"sha256sum {shlex.quote(PASTA + '/' + nome)}").strip())
+    return achado[1] if achado else ""
+
+
+def em_downloads():
+    """Pela pasta de verdade: a que os apps veem pode esconder o que ainda está pela metade."""
+    return sorted(l for l in raiz("ls -a /data/media/0/Download").splitlines() if l not in (".", ".."))
+
+
+def limpar_downloads():
+    """O arquivo e a linha dele na lista do sistema, senão o próximo igual ganharia outro nome."""
+    shell("content delete --uri content://media/external/downloads")
+    shell(f"rm -rf {PASTA}/* {PASTA}/.pending-*")
+
+
+def brilho():
+    """De 0 a 255, na média da tela. Usa a imagem crua, que dispensa abrir PNG."""
+    cru = adb("exec-out", "screencap", texto=False)
+    largura, altura = int.from_bytes(cru[:4], "little"), int.from_bytes(cru[4:8], "little")
+    pontos = cru[len(cru) - largura * altura * 4:]
+    # Um ponto a cada 997 já basta.
+    amostra = [pontos[i] + pontos[i + 1] + pontos[i + 2] for i in range(0, len(pontos) - 3, 4 * 997)]
+    return sum(amostra) // (3 * max(1, len(amostra)))
+
+
+def travadas(app):
+    """Vezes em que o Android disse que o app parou de responder."""
+    return [l.strip() for l in adb("logcat", "-d", "-b", "all", "-s", "ActivityManager:E").splitlines() if f"ANR in {app}" in l]
+
+
+def quedas(app):
+    """Quedas do próprio app. As das páginas ficam no nome do processo do sistema, e não contam."""
+    texto = adb("logcat", "-d", "-b", "crash")
+    java = re.findall(rf"FATAL EXCEPTION[^\n]*\n[^\n]*Process: {re.escape(app)},[^\n]*\n[^\n]*?: ([^\n]*)", texto)
+    nativas = re.findall(rf">>> {re.escape(app)} <<<[^\n]*\n[^\n]*?(signal [^\n]*)", texto)
+    return java + nativas

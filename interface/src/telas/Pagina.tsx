@@ -9,7 +9,8 @@ import { useMovimento } from '../estado/config'
 import { maquina } from '../estado/endereco'
 import { frente, useFrente } from '../estado/frente'
 import { usar } from '../estado/loja'
-import { areaDaPagina, tela, type Caixa } from '../estado/tela'
+import { fotos } from '../estado/fotos'
+import { areaDaPagina, SITES_NA_FRENTE, tela, type Caixa } from '../estado/tela'
 import * as I from '../marca/icones'
 import { andamento, voo, type Voo as TipoVoo } from '../movimento/voo'
 import { Botao } from '../pecas/Botao'
@@ -19,13 +20,19 @@ import { useT, type Chave } from '../textos'
 
 const lugar = ({ x, y, largura, altura }: Caixa): CSSProperties => ({ left: x, top: y, width: largura, height: altura })
 
-/** Só no computador: a página parada, enquanto algo da interface passa na frente dela. */
+/** Só no computador: a página parada, enquanto o site está escondido para algo passar na frente. */
 export function FotoParada() {
-  const foto = usar(frente, (f) => f.foto)
+  const { foto, dona, pronta } = usar(frente, (f) => f)
+  const { de } = usar(fotos, (f) => f)
   const area = areaDaPagina(usar(tela, (t) => t))
   const aba = useAbaNaTela()
-  if (!foto || !aba) return null
-  return <img aria-hidden alt="" src={foto} className="fixed z-5 object-cover object-top" style={lugar(area)} />
+  if (!SITES_NA_FRENTE || !pronta || !aba) return null
+  const src = dona === aba.id ? foto : de.get(aba.id)
+  return (
+    <div aria-hidden className="fixed z-2 bg-superficie" style={lugar(area)}>
+      {src && <img alt="" src={src} className="size-full object-cover object-left-top" />}
+    </div>
+  )
 }
 
 /** Cresce do lugar do toque até o tamanho da página. Só `transform` e `opacity`: pesa pouco. */
@@ -60,7 +67,7 @@ function NoAr({ aba, de, foto }: TipoVoo) {
       exit={{ opacity: 0, transition: sair }}
     >
       <m.div className="grid size-full place-items-center overflow-hidden rounded-t-item bg-superficie will-change-transform" style={{ transform: dentro }}>
-        {foto ? <img alt="" src={foto} decoding="sync" className="size-full object-cover object-top" /> : dona?.url && <IconeDoSite url={dona.url} icone={dona.icone} className="size-16 text-cabeca" />}
+        {foto ? <img alt="" src={foto} decoding="sync" className="size-full object-cover object-left-top" /> : dona?.url && <IconeDoSite url={dona.url} icone={dona.icone} className="size-16 text-cabeca" />}
       </m.div>
     </m.div>
   )

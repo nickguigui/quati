@@ -1,0 +1,43 @@
+import './estilos/index.css'
+import './interface.css'
+import { createRoot } from 'react-dom/client'
+import { App } from './App'
+import { ouvirMotor, ouvirTeclado } from './comeco'
+import { aoMudarAbas } from './estado/abas'
+import { avisar } from './estado/avisos'
+import { comecarConfig } from './estado/config'
+import { repartir } from './estado/eventos'
+import { comecarFuncoes } from './estado/funcoes'
+import { sessao } from './estado/sessao'
+import { comecarTela, lembrarToques, mudarMargens } from './estado/tela'
+import { app } from './ponte/app'
+import { paginas } from './ponte/paginas'
+
+/** Se algo não responder, a tela abre assim mesmo, e o resto chega depois. */
+const PACIENCIA = 2000
+const semTravar = (p: Promise<unknown>) => Promise.race([p.catch(() => {}), new Promise((ok) => setTimeout(ok, PACIENCIA))])
+
+async function comecar() {
+  comecarTela()
+  lembrarToques()
+  ouvirTeclado()
+  ouvirMotor()
+  await semTravar(
+    Promise.all([
+      comecarConfig(),
+      paginas.ouvir(repartir).then(({ ativa, lista, ...margens }) => {
+        mudarMargens(margens)
+        if (!lista?.length) return
+        sessao.viva = true
+        aoMudarAbas({ tipo: 'abas', ativa, lista })
+      }),
+      paginas.informacoes().then((i) => (sessao.reabriu = !!i.reabriu)),
+    ]),
+  )
+  await semTravar(comecarFuncoes())
+  createRoot(document.getElementById('raiz')!).render(<App />)
+  const avisos = await app.avisosLer().catch((): string[] => [])
+  if (avisos.includes('banco_refeito')) avisar('aviso.banco_refeito', { fica: true })
+}
+
+void comecar()

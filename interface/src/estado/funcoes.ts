@@ -104,9 +104,23 @@ export function ligarFuncao(id: string, ligada: boolean) {
     () => app.funcaoLigar(id, ligada),
   )
 }
-export const aplicarPacote = (pacote: Pacote) => pedir((f) => f.pacotes.includes(pacote), () => app.pacoteAplicar(pacote))
-export const voltarAoPadrao = () => pedir((f) => f.pacotes.includes('simples'), () => app.funcoesPadrao())
+/**
+ * Os três pacotes ainda ligam as mesmas funções, então a lista não diz qual foi escolhido.
+ * Fica anotado aqui, e só vale enquanto a lista concordar.
+ */
+const ANOTADO = 'pacote'
+export const aplicarPacote = (pacote: Pacote) => {
+  localStorage.setItem(ANOTADO, pacote)
+  return pedir((f) => f.pacotes.includes(pacote), () => app.pacoteAplicar(pacote))
+}
+export const voltarAoPadrao = () => {
+  localStorage.removeItem(ANOTADO)
+  return pedir((f) => f.pacotes.includes('simples'), () => app.funcoesPadrao())
+}
 
-/** O pacote que está valendo, se a pessoa não mexeu em nada depois. */
-export const pacoteDe = (lista: readonly Funcao[]) =>
-  (['simples', 'completo', 'zen'] as const).filter((p) => lista.every((f) => !f.disponivel || f.ligada === f.pacotes.includes(p)))
+export const PACOTES = ['simples', 'completo', 'zen'] as const satisfies Pacote[]
+/** O pacote que está valendo, ou nada se a pessoa mudou alguma função depois. */
+export function pacoteDe(lista: readonly Funcao[]) {
+  const valem = PACOTES.filter((p) => lista.every((f) => !f.disponivel || f.ligada === f.pacotes.includes(p)))
+  return valem.find((p) => p === localStorage.getItem(ANOTADO)) ?? valem[0] ?? null
+}

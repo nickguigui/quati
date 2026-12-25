@@ -39,6 +39,7 @@ export function Barras() {
           </>
         )}
       </div>
+      {!solto && <Beiradas />}
       {!deitado && (
         // Desce até a borda: atrás do teclado e dos gestos também é barra.
         <div className={`fixed inset-x-0 bottom-0 z-20 pr-(--m-dir) pb-(--m-fundo) pl-(--m-esq) ${fundo}`}>
@@ -52,6 +53,17 @@ export function Barras() {
         </div>
       )}
     </>
+  )
+}
+
+/** O site não chega ao recorte da câmera nem à faixa dos gestos. Sem isto, ali apareceria o fundo do sistema. */
+function Beiradas() {
+  return (
+    <div aria-hidden className="pointer-events-none *:fixed *:bottom-0 *:z-10 *:bg-superficie">
+      <div className="top-0 left-0 w-(--m-esq)" />
+      <div className="top-0 right-0 w-(--m-dir)" />
+      <div className="inset-x-0 h-(--m-fundo)" />
+    </div>
   )
 }
 
@@ -118,9 +130,9 @@ function Carga() {
       <m.div
         key={aba.id}
         className="aneis size-full rounded-r-full"
-        initial={{ x: '-100%', opacity: 0 }}
-        animate={aba.carregando ? { x: `${(Math.max(0.08, aba.progresso) - 1) * 100}%`, opacity: 1 } : { x: '0%', opacity: 0 }}
-        transition={move ? entrar : { ...sair, x: { duration: 0 } }}
+        initial={{ transform: 'translateX(-100%)', opacity: 0 }}
+        animate={aba.carregando ? { transform: `translateX(${(Math.max(0.08, aba.progresso) - 1) * 100}%)`, opacity: 1 } : { transform: 'translateX(0%)', opacity: 0 }}
+        transition={move ? entrar : { ...sair, transform: { duration: 0 } }}
       />
     </div>
   )
