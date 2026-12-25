@@ -74,6 +74,7 @@ private class Aviso(context: Context, dominio: String) : LinearLayout(context) {
     private val sumir = Runnable { visibility = GONE }
 
     init {
+        id = R.id.paginas_aviso
         orientation = VERTICAL
         setPadding(context.dp(16), context.dp(12), context.dp(16), context.dp(12))
         // A borda separa o aviso de um vídeo também preto.

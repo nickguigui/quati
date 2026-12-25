@@ -157,7 +157,21 @@ def servir():
     threading.Thread(target=s.serve_forever, daemon=True).start()
 
 
-def depois_das_provas(pid, dividem):
+def aviso_visivel():
+    """`V` visível, `G` escondido, vazio se não existe. Vem da lista de vistas do próprio Android."""
+    vistas = adb("shell", "dumpsys", "activity", "top")
+    achado = re.search(r"\{\w+ ([VIG])\S* [^}]*paginas_aviso", vistas)
+    return achado[1] if achado else ""
+
+
+def fechar_e_abrir_tela_cheia():
+    adb("shell", "input", "keyevent", "BACK")
+    time.sleep(2)
+    tocar("Vídeo em tela cheia")
+    time.sleep(1)
+
+
+def depois_das_provas(pid, dividem, versao):
     """O que só dá para ver de fora do app: leitor de tela, seletor de arquivo e queda."""
     tocar("Fechar")
     time.sleep(1)
@@ -178,22 +192,28 @@ def depois_das_provas(pid, dividem):
     tocar("Vídeo em tela cheia")
     time.sleep(1)
     capturar("08-aviso-tela-cheia")
-    durante = arvore()
-    for _ in range(12):
-        time.sleep(5)
-        depois = arvore()
-        if "<node" in depois and "Para sair" not in depois:
+    no_comeco = aviso_visivel()
+    depois = no_comeco
+    for _ in range(25):
+        if depois != "V":
             break
+        time.sleep(2)
+        depois = aviso_visivel()
+    # O texto vem do leitor de tela, que só lê com a tela parada. No motor antigo, o vídeo não
+    # deixa, e ali vale a visibilidade. No novo, o texto exato é obrigatório: a barra de endereço,
+    # por baixo, também tem o domínio, mas dentro do endereço.
+    texto = "não lido nesta versão"
+    if versao >= 36:
+        fechar_e_abrir_tela_cheia()
+        durante = arvore()
+        texto = 'text="prova.quati.invalid"' in durante and "Para sair" in durante
     antes_de_voltar = trocas()
     adb("shell", "input", "keyevent", "BACK")
     time.sleep(2)
-    volta = arvore()
-    # O texto exato: a barra de endereço, por baixo, também tem o domínio, mas dentro do endereço.
-    avisou = 'text="prova.quati.invalid"' in durante and "Para sair" in durante
-    sumiu = "<node" in depois and "Para sair" not in depois
     # A árvore pode trazer o que está coberto, então quem diz que saiu é o motor.
-    saiu = antes_de_voltar == ["true"] and trocas() == ["true", "false"] and "Recarregar" in volta
-    anotar("Aviso de tela cheia e Voltar", avisou and sumiu and saiu, f"avisou {avisou}, sumiu {sumiu}, Voltar saiu {saiu}")
+    saiu = antes_de_voltar[-1:] == ["true"] and trocas() == [*antes_de_voltar, "false"] and "Recarregar" in arvore()
+    anotar("Aviso de tela cheia e Voltar", no_comeco == "V" and depois == "G" and texto is not False and saiu,
+           f"visível no começo: {no_comeco == 'V'}; sumiu sozinho: {depois == 'G'}; texto certo: {texto}; Voltar saiu: {saiu}")
 
     # Envio de arquivo: o toque é do sistema, e quem abre é o seletor do Android.
     rolar()
@@ -338,7 +358,7 @@ def main():
         # novo, seria um defeito nosso, e o caminho mais brando não vale.
         anotar("Interface e sites em processos separados", separados or (False if versao >= 36 else None),
                f"API {versao}, motor {fim['info'].get('motor')}: " + ("separados" if separados else "dividem o mesmo" if dividem else "não informado"))
-        depois_das_provas(pid, dividem and versao < 36)
+        depois_das_provas(pid, dividem and versao < 36, versao)
     except Parou as e:
         anotar("O roteiro chegou ao fim", False, str(e))
     finally:
