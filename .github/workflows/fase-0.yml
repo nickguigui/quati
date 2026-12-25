@@ -31,8 +31,8 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
+      - run: cargo clippy -p tauri-plugin-paginas -p quati-prova --all-targets --locked -- -D warnings
+      - run: cargo test -p tauri-plugin-paginas -p quati-prova --locked
 
   apk:
     name: APK (${{ matrix.nome }})

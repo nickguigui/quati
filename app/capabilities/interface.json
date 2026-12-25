@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "interface",
+  "description": "Só a janela da interface fala com o app. Nenhum endereço da internet entra aqui.",
+  "windows": ["main"],
+  "local": true,
+  "permissions": ["paginas:default"]
+}

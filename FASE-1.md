@@ -15,14 +15,22 @@ Versão de teste até existir a chave definitiva: identificador `app.prova.fase1
 | Papel | Pastas |
 |---|---|
 | CEO | `*.md`, `Cargo.toml` da raiz, `paginas/src/` menos `windows.rs`, `paginas/permissions/`, `paginas/build.rs` |
-| Back-end núcleo | `nucleo/`, `app/` |
-| Back-end Android | `paginas/android/` |
+| Back-end núcleo | `nucleo/`, `app/` menos o que está abaixo |
+| Back-end Android | `paginas/android/`, `app/gen/android/`, `app/package.json` |
 | Back-end Windows | `paginas/src/windows.rs` |
 | Front-end | `interface/`, menos `interface/src/estilos/` e `interface/src/marca/`; `idiomas/pt-BR.json` |
 | Design | `interface/src/estilos/`, `interface/src/marca/`, `app/icons/`; depois do Front-end, os seis arquivos de `idiomas/` |
 | GitHub | `.github/` |
 
 `prova/` fica como está e precisa continuar compilando: é a rede de segurança do isolamento.
+
+## O que o dono já decidiu sobre a tela
+
+- A base é a amostra em `amostras/liquid-glass/`, que o dono aprovou. Nesta fase vale o visual da versão simples dela, sem vidro.
+- Nada de favoritos, notícias ou receitas de exemplo. Tela inicial vazia é vazia.
+- O Voltar do Android fecha o que estiver aberto, depois volta a página, depois vai ao início, e só então sai.
+- O que se mexe pouco fica no menu, não solto na tela.
+- Claro e escuro seguem o sistema. Escolher o tema chega na Fase 2.
 
 ## Regras que valem para todos
 

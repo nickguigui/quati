@@ -1,0 +1,9 @@
+[package]
+name = "quati-nucleo"
+version = "0.1.0"
+description = "Regras do Quati que rodam sem celular nem janela"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]

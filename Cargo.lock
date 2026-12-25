@@ -2168,6 +2168,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "quati"
+version = "0.1.0"
+dependencies = [
+ "quati-nucleo",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-paginas",
+]
+
+[[package]]
+name = "quati-nucleo"
+version = "0.1.0"
+
+[[package]]
 name = "quati-prova"
 version = "0.0.1"
 dependencies = [
