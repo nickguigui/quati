@@ -292,7 +292,7 @@ const canal = new Channel();
 canal.onmessage = (m) => {
   if (m.tipo === 'margens') aplicarMargens(m);
   if (m.tipo === 'voltar') aoVoltar();
-  if (m.tipo === 'telaCheia') estado.telaCheia = m.ligada;
+  if (m.tipo === 'telaCheia') Object.assign(estado, { telaCheia: m.ligada, dominio: m.dominio });
   if (m.tipo === 'arquivo') estado.arquivo = m.quantos ? 'sim' : 'cancelada';
   if (m.tipo === 'abas') {
     estado.ativa = m.ativa;
@@ -309,6 +309,7 @@ canal.onmessage = (m) => {
   }
   if (m.tipo === 'caiu') {
     estado.caiu = 'só ela fechou, o app continuou';
+    p('registrar', { texto: 'CAIU ' + m.aba });
     irParaInicio();
     faixa('A página quebrou e o app continuou aberto.');
     setTimeout(() => faixa(''), 6000);

@@ -3,7 +3,7 @@ name: Fase 0
 on:
   push:
     branches: ["claude/**", "main"]
-    paths-ignore: ["**.md"]
+    paths-ignore: ["**.md", "amostras/**", "ferramentas/**"]
   workflow_dispatch:
 
 # Só o último envio interessa.
@@ -26,6 +26,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - run: rustup toolchain install $RUST --profile minimal -c rustfmt,clippy && rustup default $RUST
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -44,6 +45,7 @@ jobs:
           - { nome: emulador, alvos: "x86_64", rust: "x86_64-linux-android" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - run: rustup toolchain install $RUST --profile minimal && rustup default $RUST && rustup target add ${{ matrix.rust }}
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: "21", cache: gradle }
@@ -82,6 +84,7 @@ jobs:
           - { android: "16", api: 36 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: apk-emulador, path: saida }
       - name: Liberar a aceleração do emulador
@@ -110,6 +113,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - run: rustup toolchain install $env:RUST --profile minimal; rustup default $env:RUST
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: "22" }

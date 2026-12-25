@@ -22,13 +22,15 @@ function Memoria($abas) {
 
 $paginas = Join-Path $PSScriptRoot '..\paginas-teste\paginas-locais'
 $servidor = Start-Process python -ArgumentList '-m', 'http.server', '8099', '--bind', '127.0.0.1', '--directory', $paginas -PassThru -WindowStyle Hidden
+$obrigatorias = (Get-Content (Join-Path $PSScriptRoot 'obrigatorias.json') -Raw -Encoding utf8 | ConvertFrom-Json).windows
+$vistas = @{}
 $log = Join-Path $Saida 'provas.log'
 New-Item -ItemType File -Force $log | Out-Null
 $env:QUATI_PROVA_LOG = $log
 $env:QUATI_PROVA_AUTO = '1'
 $app = Start-Process $Programa -PassThru
 
-$linhas = @(); $lidas = 0; $falhas = 0; $fim = $false; $limite = (Get-Date).AddMinutes(6)
+$linhas = @(); $lidas = 0; $falhas = 0; $fim = $false; $limite = (Get-Date).AddMinutes(8)
 $resumo = @('## Windows', '', '| | Prova | Detalhe |', '|---|---|---|'); $memorias = @()
 while (-not $fim -and (Get-Date) -lt $limite) {
   Start-Sleep -Milliseconds 300
@@ -42,6 +44,7 @@ while (-not $fim -and (Get-Date) -lt $limite) {
       'HOSTIL*' { $resto | Out-File (Join-Path $Saida "$($tipo.ToLower()).json") -Encoding utf8 }
       'PROVA' {
         $r = $resto | ConvertFrom-Json
+        $vistas[$r.nome] = $r.ok
         $marca = if ($r.ok -eq $true) { '✅' } elseif ($r.ok -eq $false) { $falhas++; '❌' } else { '➖' }
         $resumo += "| $marca | $($r.nome) | $($r.detalhe -replace '\|', '/') |"
         Write-Host "$marca $($r.nome) | $($r.detalhe)"
@@ -55,6 +58,12 @@ if (-not $fim) {
   $falhas++
   $resumo += "| ❌ | As provas chegaram ao fim | o app parou no meio (fechou: $($app.HasExited)) |"
   Capturar 'erro-parou'
+}
+# Prova que "não deu", ou que nem rodou, não pode virar aprovação.
+foreach ($nome in $obrigatorias) {
+  if ($vistas[$nome] -eq $true -or $vistas[$nome] -eq $false) { continue }
+  $falhas++
+  $resumo += "| ❌ | Obrigatória sem resultado: $nome | não rodou ou não deu para testar |"
 }
 $resumo += ''; $resumo += $memorias
 $resumo | Out-File (Join-Path $Saida 'resumo.md') -Encoding utf8

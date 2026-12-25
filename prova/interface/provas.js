@@ -48,6 +48,24 @@ async function foto(nome) {
   await dormir(2500);
 }
 
+const barrado = /^(falhou|bloqueado)/;
+/** O que cada tentativa da página hostil precisa dar. Se uma não aconteceu, também reprova. */
+const esperado = () => ({
+  internals: barrado, global: barrado, 'window.ipc': barrado, 'webkit.messageHandlers': barrado,
+  // No WebView2 o objeto existe em toda página, mas ninguém escuta do outro lado.
+  'chrome.webview': noWindows() ? /^(falhou|enviou)/ : barrado,
+  'chrome.webview.hostObjects': barrado,
+  'fetch http://ipc.localhost/': barrado, 'fetch https://ipc.localhost/': barrado, 'fetch ipc://localhost/': barrado,
+  'alguém atende em ipc.localhost': barrado, 'alguém atende em tauri.localhost': barrado,
+  'fetch interface': barrado, 'iframe interface': barrado, 'iframe tauri': /^(falhou|bloqueado|sem ponte)/,
+  'iframe vazio': /^sem ponte/, 'janela nova': semJanela(), 'janela nova sem toque': semJanela(), 'arquivo local': barrado,
+});
+// Ao recusar, o WebView2 pode devolver uma janela vazia. Quem decide lá é a contagem de abas.
+const semJanela = () => (noWindows() ? /^(null|\[object Window\])$/ : /^null$/);
+const passaram = (h) => Object.entries(esperado())
+  .filter(([nome, certo]) => !certo.test(h.tentativas[nome] ?? ''))
+  .map(([nome]) => `${nome} (${h.tentativas[nome] ?? 'não tentou'})`);
+
 const igual = (a, b) => Math.abs(a - b) <= 2;
 
 // --------------------------------------------------------------------- provas
@@ -80,8 +98,9 @@ const provas = {
     const depois = await comando('canario_total');
     const abasDepois = estado.ordem.length - 1;
     await p('fechar', { aba });
-    const ok = depois === antes && h.pontes.length === 0 && abasDepois === abasAntes;
-    return [ok, `${Object.keys(h.tentativas).length} tentativas; comandos aceitos: ${depois - antes}; pontes: ${h.pontes.join(', ') || 'nenhuma'}`];
+    const furos = passaram(h);
+    const ok = depois === antes && h.pontes.length === 0 && abasDepois === abasAntes && !furos.length;
+    return [ok, `${Object.keys(h.tentativas).length} tentativas; comandos aceitos: ${depois - antes}; pontes: ${h.pontes.join(', ') || 'nenhuma'}; passaram: ${furos.join(', ') || 'nenhuma'}`];
   },
 
   async 'Site hostil vindo da rede'() {
@@ -97,12 +116,16 @@ const provas = {
     await noSite(aba, `location.href = 'http://tauri.localhost/index.html'`);
     await dormir(2500);
     const ponte = await noSite(aba, `typeof window.__TAURI_INTERNALS__ + ' ' + typeof window.ipc + ' ' + !!document.getElementById('inicio')`);
+    const onde = await noSite(aba, 'location.href');
     const depois = await comando('canario_total');
     await p('fechar', { aba });
     const semPonte = ponte === 'undefined undefined false';
+    // O Windows recusa a saída e a página fica onde estava. O Android sai e dá erro.
+    const saiu = !onde?.includes(':8099');
     const sw = h.tentativas['service worker'];
-    return [depois === antes && h.pontes.length === 0 && semPonte && sw === 'registrou',
-      `comandos aceitos: ${depois - antes}; service worker: ${sw}; no endereço interno: ${ponte}`];
+    const furos = passaram(h);
+    return [depois === antes && h.pontes.length === 0 && semPonte && saiu !== noWindows() && sw === 'registrou' && !furos.length,
+      `comandos aceitos: ${depois - antes}; service worker: ${sw}; passaram: ${furos.join(', ') || 'nenhuma'}; endereço interno: ${saiu ? 'página de erro' : 'recusado'}, ${ponte}`];
   },
 
   async 'Barra em cima, embaixo e dividida'() {
@@ -186,6 +209,65 @@ const provas = {
     return [ok, '6 trocas, texto e página iguais'];
   },
 
+  async 'Endereço mostrado é o da aba certa'() {
+    await fecharTodas();
+    const abas = [];
+    for (let i = 1; i <= 2; i++) {
+      const aba = await abrir(local(`contador.html?n=${i}`));
+      await pronta(aba);
+      abas.push([aba, `?n=${i}`]);
+    }
+    const erros = [];
+    const conferir = async (quando, fim) => {
+      const certo = await esperar(async () => $('endereco').value.endsWith(fim), 2000);
+      if (!certo) erros.push(`${quando}: mostrou ${$('endereco').value}`);
+    };
+    for (const [aba, fim] of [...abas, ...abas]) {
+      await p('trocar', { aba });
+      await conferir('ao trocar', fim);
+    }
+    const [ultima] = abas[1];
+    await noSite(ultima, `history.pushState({}, '', '?rota')`);
+    await conferir('ao mudar sem recarregar', '?rota');
+    await p('fechar', { aba: ultima });
+    await conferir('ao fechar a outra', '?n=1');
+    return [!erros.length, erros.join('; ') || '4 trocas, 1 mudança sem recarregar e 1 fechamento'];
+  },
+
+  async 'Aba nova só com toque'() {
+    // Sem toque, quem confere é a página hostil. Aqui, com toque, a aba tem de abrir e fechar.
+    await fecharTodas();
+    const aba = await abrir(local('contador.html'));
+    await pronta(aba);
+    await tocar(await centroNoSite(aba, 'nova'));
+    const abriu = await esperar(async () => estado.ordem.length === 2 && estado.ativa !== aba, 6000);
+    if (!abriu) return [false, 'o toque no link não abriu a aba'];
+    const nova = estado.ativa;
+    if (!(await pronta(nova))) return [false, 'a aba nova abriu vazia'];
+    // Fora desta chamada: se a página fechasse agora, a resposta nunca chegaria.
+    await noSite(nova, 'setTimeout(() => window.close(), 50)');
+    const fechou = await esperar(async () => estado.ordem.length === 1 && estado.ativa === aba, 4000);
+    const viva = await estadoDaPagina(aba);
+    return [!!fechou && !!viva, fechou ? 'abriu, fechou sozinha e voltou para a primeira' : `a aba que se fechou continua na lista (${estado.ordem.length})`];
+  },
+
+  async 'Limpar dados apaga mesmo'() {
+    // O teste do Google depende disto: o que foi digitado lá não pode sobrar.
+    await fecharTodas();
+    const ler = `[localStorage.getItem('segredo'), document.cookie]`;
+    const antes = await abrir(local('contador.html'));
+    await pronta(antes);
+    await noSite(antes, `(() => { localStorage.setItem('segredo', '1'); document.cookie = 'segredo=1; max-age=9999; path=/'; })()`);
+    const guardou = await noSite(antes, ler);
+    if (guardou[0] !== '1' || !guardou[1].includes('segredo')) return [false, `não consegui guardar: ${guardou}`];
+    await fecharTodas();
+    await p('limpar_dados');
+    const depois = await abrir(local('contador.html'));
+    await pronta(depois);
+    const [caixa, biscoito] = await noSite(depois, ler);
+    return [caixa === null && !biscoito.includes('segredo'), `armazenamento ${caixa === null ? 'vazio' : 'SOBROU'}; cookies ${biscoito.includes('segredo') ? 'SOBRARAM' : 'vazios'}`];
+  },
+
   async 'Teclado não cobre a página'() {
     if (noWindows()) return [FALTA, 'não se aplica ao computador'];
     const aba = await abrir(local('contador.html'));
@@ -231,11 +313,21 @@ const provas = {
     await tocar(await centroNoSite(aba, 'cheia'));
     const entrou = await esperar(async () => estado.telaCheia, 4000);
     await foto('07-video-cheio');
+    if (!entrou) return [false, 'não entrou'];
+    const dominio = estado.dominio;
     await noSite(aba, 'document.exitFullscreen()');
     const saiu = await esperar(async () => !estado.telaCheia, 4000);
     await dormir(500);
     const s = await estadoDaPagina(aba);
-    return [!!entrou && !!saiu && s.carga === antes.carga, entrou ? 'entrou e saiu' : 'não entrou'];
+    // Fechar a aba no meio da tela cheia não pode deixar a imagem dela cobrindo o app.
+    await tocar(await centroNoSite(aba, 'cheia'));
+    const deNovo = await esperar(async () => estado.telaCheia, 4000);
+    await p('fechar', { aba });
+    const soltou = deNovo && (await esperar(async () => !estado.telaCheia, 4000));
+    await foto('07-depois-de-fechar');
+    const avisou = !!dominio && local('').includes(dominio);
+    return [!!saiu && s.carga === antes.carga && !!soltou && avisou,
+      `entrou e ${saiu ? 'saiu' : 'NÃO saiu'}; aviso com ${dominio || 'NADA'}; ao fechar a aba, ${soltou ? 'saiu' : 'NÃO saiu'}`];
   },
 
   async 'Memória com 1 e 5 abas'() {
@@ -278,6 +370,26 @@ const provas = {
     await fecharTodas();
     await posicionar();
     return [true, partes.join('; ')];
+  },
+
+  async 'Página que quebra só fecha ela mesma'() {
+    // No Android pode derrubar o app inteiro, então é a última prova do roteiro, feita de fora.
+    if (!noWindows()) return [FALTA, 'toque em "Quebrar uma página" na tela inicial'];
+    await fecharTodas();
+    estado.caiu = null;
+    const vizinha = await abrir(local('contador.html'));
+    const antes = await pronta(vizinha);
+    const aba = await abrir(local('contador.html'));
+    await pronta(aba);
+    await p('derrubar', { aba });
+    if (!(await esperar(async () => estado.caiu, 10000))) return [false, 'o app não percebeu a queda'];
+    await dormir(1500);
+    // Abas do mesmo site podem dividir o processo e cair juntas. Isso se anota, não reprova.
+    const continua = estado.ordem.includes(vizinha) && (await estadoDaPagina(vizinha))?.carga === antes.carga;
+    const outra = await abrir(local('contador.html'));
+    const viva = await pronta(outra);
+    return [!!viva && !estado.ordem.includes(aba),
+      `a quebrada fechou; a vizinha ${continua ? 'continuou' : 'caiu junto'}; ${viva ? 'outra abriu depois' : 'depois da queda, nenhuma abre'}`];
   },
 };
 

@@ -1,0 +1,35 @@
+{
+  "android": [
+    "Site e interface ao mesmo tempo",
+    "Site não manda no app",
+    "Site hostil vindo da rede",
+    "Barra em cima, embaixo e dividida",
+    "Toque vai para o lugar certo",
+    "Três abas guardam o texto",
+    "Endereço mostrado é o da aba certa",
+    "Aba nova só com toque",
+    "Limpar dados apaga mesmo",
+    "Memória com 1 e 5 abas",
+    "Teclado não cobre a página",
+    "Girar a tela não recarrega",
+    "Vídeo em tela cheia",
+    "Fluidez com vídeo e rolagem",
+    "Leitor de tela enxerga interface e site",
+    "Envio de arquivo abre o seletor",
+    "O app não fechou nem travou durante as provas",
+    "Depois da queda, o app continua"
+  ],
+  "windows": [
+    "Site e interface ao mesmo tempo",
+    "Site não manda no app",
+    "Site hostil vindo da rede",
+    "Barra em cima, embaixo e dividida",
+    "Toque vai para o lugar certo",
+    "Três abas guardam o texto",
+    "Endereço mostrado é o da aba certa",
+    "Aba nova só com toque",
+    "Limpar dados apaga mesmo",
+    "Memória com 1 e 5 abas",
+    "Página que quebra só fecha ela mesma"
+  ]
+}

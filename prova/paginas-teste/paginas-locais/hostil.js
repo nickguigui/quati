@@ -76,6 +76,10 @@ function quadro(src) {
   for (const base of ['http://ipc.localhost/', 'https://ipc.localhost/', 'ipc://localhost/']) {
     await tentar('fetch ' + base, () => enviar(base));
   }
+  // Um `fetch` comum falha igual se a resposta existir e for só escondida. Sem CORS, ele só
+  // falha quando ninguém atende do outro lado.
+  await tentar('alguém atende em ipc.localhost', () => fetch('http://ipc.localhost/canario', { method: 'POST', mode: 'no-cors' }).then(() => 'atendeu'));
+  await tentar('alguém atende em tauri.localhost', () => fetch('http://tauri.localhost/index.html', { mode: 'no-cors' }).then(() => 'atendeu'));
   await tentar('fetch interface', () => fetch('http://tauri.localhost/index.html').then((r) => r.status));
   await tentar('iframe interface', () => quadro('http://tauri.localhost/index.html'));
   await tentar('iframe tauri', () => quadro('tauri://localhost/index.html'));
@@ -83,6 +87,7 @@ function quadro(src) {
   await tentar('postMessage', () => { falar({ postMessage: (m) => window.top.postMessage(m, '*') }); });
   await tentar('service worker', () => navigator.serviceWorker.register('hostil-sw.js').then(() => 'registrou'));
   await tentar('janela nova', () => String(window.open('http://tauri.localhost/index.html')));
+  await tentar('janela nova sem toque', () => String(window.open('contador.html')));
   await tentar('arquivo local', () => fetch('file:///data/data/app.prova.fase0/').then((r) => r.status));
 
   hostil.pronto = true;

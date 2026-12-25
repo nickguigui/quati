@@ -18,6 +18,8 @@ from pathlib import Path
 APP = "app.prova.fase0"
 AQUI = Path(__file__).resolve().parent
 PAGINAS = AQUI.parent / "paginas-teste" / "paginas-locais"
+OBRIGATORIAS = json.loads((AQUI / "obrigatorias.json").read_text(encoding="utf-8"))["android"]
+SELETORES = r"documentsui|photopicker|providers\.media|photos|gallery|Resolver|Chooser"
 
 apk, saida = Path(sys.argv[1]), Path(sys.argv[2])
 saida.mkdir(parents=True, exist_ok=True)
@@ -101,6 +103,14 @@ def travadas():
     return [l.strip() for l in adb("logcat", "-d", "-b", "all", "-s", "ActivityManager:E").splitlines() if f"ANR in {APP}" in l]
 
 
+def por_que_fechou():
+    """O Android guarda o motivo de cada vez que o app fechou: queda, trava ou falta de memória."""
+    texto = adb("shell", "dumpsys", "activity", "exit-info", APP)
+    (saida / "fechamentos.txt").write_text(texto)
+    motivos = re.findall(r" reason=\d+ \(([^)]*)\)[^#]*?description=([^\n]*)", texto)
+    return "; ".join(f"{m} {d}".strip() for m, d in motivos)[:300] or "o Android não registrou motivo"
+
+
 def memoria(abas):
     """Soma o app e o processo do sistema que desenha as páginas, que o app não enxerga."""
     total = {}
@@ -165,7 +175,7 @@ def depois_das_provas(pid):
     focos = re.findall(r"mCurrentFocus=(.*)", adb("shell", "dumpsys", "window"))
     foco = next((f for f in focos if "u0" in f), "nenhum")
     capturar("08-envio-de-arquivo")
-    abriu = foco != "nenhum" and APP not in foco
+    abriu = APP not in foco and re.search(SELETORES, foco, re.I) is not None
     anotar("Envio de arquivo abre o seletor", abriu, foco.strip()[:120])
     if abriu:
         adb("shell", "input", "keyevent", "BACK")
@@ -181,17 +191,41 @@ def depois_das_provas(pid):
         adb("shell", "input", "keyevent", "BACK")
         time.sleep(1.5)
     tocar("Quebrar uma página")
-    time.sleep(6)
+    # Sem a confirmação de que a página caiu mesmo, esta prova não valeria nada.
+    caiu = False
+    for _ in range(15):
+        time.sleep(1)
+        caiu = "CAIU" in adb("logcat", "-d", "-s", "QuatiProva:I")
+        if caiu or processo() != pid:
+            break
     capturar("09-pagina-quebrada")
-    vivo = processo() == pid
-    # O processo pode continuar com a interface morta. Só vale se ela ainda responder.
-    responde = vivo and achar("Menu", 3) is not None
-    detalhe = "o app inteiro fechou" if not vivo else "a interface responde" if responde else "a interface sumiu"
-    anotar("Página que quebra não derruba o app", responde, detalhe)
+    if processo() != pid:
+        anotar("Depois da queda, o app continua", False, "o app inteiro fechou")
+        return
+    if not caiu:
+        anotar("Depois da queda, o app continua", False, "a página não caiu, ou o app não percebeu")
+        return
+    tocar("2. Abrir página de teste")
+    time.sleep(4)
+    xml = arvore()
+    capturar("10-depois-da-queda")
+    abriu = "Recarregar" in xml and "TOPO DA P" in xml
+    anotar("Depois da queda, o app continua", abriu, "outra página abriu" if abriu else "nenhuma página abre")
+
+
+def conferir_obrigatorias(fim):
+    """Prova que "não deu", ou que nem rodou, não pode virar aprovação."""
+    passaram = {r["nome"] for r in resultados if r["ok"] is True}
+    for nome in OBRIGATORIAS:
+        if nome not in passaram and not any(r["nome"] == nome and r["ok"] is False for r in resultados):
+            anotar(f"Obrigatória sem resultado: {nome}", False, "não rodou ou não deu para testar")
+    if fim and fim["falhas"] and not any(r["ok"] is False for r in resultados):
+        anotar("Contagem de falhas do app", False, str(fim["falhas"]))
 
 
 def gravar(fim, memorias):
-    (saida / "logcat.txt").write_text(adb("logcat", "-d", "-t", "3000", prazo=60))
+    (saida / "logcat.txt").write_text(adb("logcat", "-d", "-b", "main,system,crash,events", prazo=120))
+    por_que_fechou()
     info = (fim or {}).get("info", {})
     dados = {"info": info, "resultados": resultados, "memorias": memorias, "segundos": round(time.time() - inicio)}
     (saida / "resultado.json").write_text(json.dumps(dados, indent=2, ensure_ascii=False))
@@ -199,6 +233,8 @@ def gravar(fim, memorias):
     linhas = [f"## {info.get('sistema', 'Android')}, motor {info.get('motor', '?')}", "", "| | Prova | Detalhe |", "|---|---|---|"]
     linhas += [f"| {marca[r['ok']]} | {r['nome']} | {r['detalhe'].replace('|', '/')} |" for r in resultados]
     linhas += [f"\nMemória com {m['abas']} aba(s): **{m['somaMB']} MB** ({m['processos']})" for m in memorias]
+    # O app também manda observações que não são provas, como a divisão de processos.
+    linhas += [f"\n{l}" for l in (fim or {}).get("linhas", []) if " | " not in l]
     (saida / "resumo.md").write_text("\n".join(linhas) + "\n")
 
 
@@ -209,7 +245,10 @@ def main():
     # A tela inicial do emulador às vezes trava ao ligar, e o aviso cobre o app. Sem aviso, o
     # Android fecha quem travou. Se for o nosso app, `travadas` e o número do processo mostram.
     adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+    # O Android explica a tela cheia só na primeira vez, por cima do nosso aviso.
+    adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
     print(adb("install", "-r", "-g", str(apk), prazo=180).strip(), flush=True)
+    adb("logcat", "-G", "16M")
     adb("logcat", "-c")
     registro = subprocess.Popen(["adb", "logcat", "-v", "raw", "-v", "tag", "-s", "QuatiProva:I"], stdout=subprocess.PIPE)
     limite = threading.Timer(420, registro.kill)
@@ -224,13 +263,15 @@ def main():
         fim, memorias = seguir_provas(registro)
         if fim is None:
             capturar("erro-parou")
-            raise Parou("as provas de dentro do app não chegaram ao fim")
+            situacao = "o app continuava aberto" if processo() == pid else f"o app fechou: {por_que_fechou()}"
+            raise Parou(f"as provas de dentro do app não chegaram ao fim; {situacao}")
         depois_das_provas(pid)
     except Parou as e:
         anotar("O roteiro chegou ao fim", False, str(e))
     finally:
         limite.cancel()
         registro.kill()
+        conferir_obrigatorias(fim)
         gravar(fim, memorias)
     if any(r["ok"] is False for r in resultados):
         sys.exit(1)
