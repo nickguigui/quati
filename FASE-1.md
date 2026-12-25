@@ -6,7 +6,7 @@ O `PROGRESSO.md` diz o que fazer e por quê. Este arquivo diz como as partes con
 
 Navegador básico em APK e instalador do Windows: abas, favoritos, histórico, downloads, aba anônima, pesquisa, player de HTML, tela Funções com três pacotes, base das animações, seis idiomas, primeira abertura (idioma, pesquisa e funções) e suspensão simples de abas.
 
-Fora desta fase: três estilos, temas, sons, posições da barra e barra que some ao rolar (Fase 2); grupos, importação e barra lateral (Fase 3).
+Fora desta fase: quatro estilos, temas, sons, posições da barra e barra que some ao rolar (Fase 2); grupos, importação e barra lateral (Fase 3).
 
 Versão de teste até existir a chave definitiva: identificador `app.prova.fase1`, nome "Quati Teste", assinada com `prova/chave-descartavel/prova.p12`.
 

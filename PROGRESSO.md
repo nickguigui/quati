@@ -32,7 +32,7 @@ Uma fase só começa depois que as provas da anterior passarem.
 |---|---|---|
 | 0 | Prova do WebView separado no Android e no Windows | entregue em 25/12/2026; falta o teste no celular do dono |
 | 1 | Navegador básico, player de HTML, base das animações, idiomas, liga/desliga, APK | em andamento desde 25/12/2026 |
-| 2 | Organização da tela, três estilos, temas, efeitos sonoros | não começou |
+| 2 | Organização da tela, quatro estilos, temas, efeitos sonoros | não começou |
 | 3 | Grupos de abas, importação, barra lateral | não começou |
 | 4 | Modo zen, som ambiente e controle de desempenho | não começou |
 | 5 | IA para personalizar | não começou |
@@ -61,6 +61,7 @@ Uma fase só começa depois que as provas da anterior passarem.
 | WebView de sites no computador | Criado direto pelo wry/WebView2, fora do gerenciador do Tauri | técnica |
 | Identificador do app | `io.github.nickguigui.quati`. Só entra na primeira versão assinada com a chave do dono. Antes disso, um app assinado com a chave de teste impediria a atualização | dono, 25/12/2026 |
 | Vidro que trava | O app descobre sozinho que o aparelho não aguenta e troca para a versão simples, com animações leves. Se a pessoa religar o vidro, vale a escolha dela | dono, 25/12/2026 |
+| Quarto estilo, Estúdio | Opção extra, inspirada no Photon Studio, o editor de fotos que o dono já usou de referência no OmniAnimate. Entra na Fase 2 com os outros; antes, na amostra. O nome Estúdio é provisório: Photon Studio é o produto de outra empresa | dono, 25/12/2026 |
 | Vidro em aparelho fraco ou sem animação | O estilo inteiro troca para uma versão simples. É uma exceção à skill, que pede para não criar substituto | dono, 25/12/2026 |
 
 ## Arquitetura
@@ -164,6 +165,7 @@ Lembretes, limitadores, IA, efeitos sonoros e som ambiente só ligam quando o do
 - **Liquid Glass:** componentes oficiais da skill, copiados sem alteração (licença MIT). Só nos controles, com um fundo de faixas largas para o vidro ter o que curvar. Sobre sites, barra simples.
 - **Console retrô:** cores e fonte pedidas pelo dono. O verde #bef23c sobre #e6e4da tem contraste de só 1,03:1, então no tema claro ele é usado como preenchimento com texto escuro, nunca como texto. O ZyperOS é GPL-3.0: serve de inspiração, sem copiar código, ícone ou arte.
 - **Pontos:** preto, branco, cinza e um vermelho. Títulos em Doto, linhas finas.
+- **Estúdio:** grafite sem matiz, linhas finas, item escolhido com um fio de luz em cima, pontinhos no fundo e números em largura fixa. Claro e escuro. Só o clima vem do Photon Studio: sem copiar ícone, logo ou código. Não usa vidro, então serve também para aparelho fraco.
 - A cor de destaque escolhida pelo dono substitui a cor padrão de cada estilo e é ajustada para manter contraste.
 - Antes de mostrar qualquer tela: captura, crítica com design-critique, revisão com accessibility-review, correção e nova captura.
 
@@ -301,7 +303,7 @@ Todas as provas obrigatórias passaram na rodada 51729234053 do GitHub, código 
 
 - GitHub Actions gera APK e instalador a cada envio e publica em Releases, com link direto para o celular.
 - Todos os APKs precisam da mesma assinatura, senão o Android recusa atualizar. Na Fase 0, chave descartável em um app separado. Antes da Fase 1, o dono cola a chave definitiva nos segredos do GitHub; ela nunca entra no código, porque quem a tiver pode assinar uma atualização falsa.
-- Emulador Android no GitHub Actions para os testes de fluxo. Capturas automáticas da interface nas combinações: em pé, deitado, com teclado × três estilos × três níveis de animação × alemão e russo.
+- Emulador Android no GitHub Actions para os testes de fluxo. Capturas automáticas da interface nas combinações: em pé, deitado, com teclado × quatro estilos × três níveis de animação × alemão e russo.
 - Quadros por segundo, vibração, toque e login real só valem no aparelho do dono.
 - **Regra do Android no Brasil:** desde 30/09/2026 há exigência de desenvolvedor verificado, mas só nas lojas participantes. Instalar o APK direto continua igual. A regra geral chega em 2027; para isso existe uma conta gratuita de distribuição limitada, para até 50 aparelhos.
 
@@ -348,7 +350,7 @@ Vale a partir da Fase 1. Na Fase 0, a sessão principal fez a maior parte. No fi
 
 **Organização:** parecida com Chrome ou com DuckDuckGo. Barra em cima, embaixo ou dividida (padrão: endereço em cima, botões embaixo). Muda sem recarregar. Some ao rolar para baixo, volta ao rolar para cima, sobe com o teclado. Nada cobre página, câmera ou gestos.
 
-**Estilos:** Liquid Glass (padrão); Console retrô (fundo #e6e4da claro e #111310 escuro, destaque #bef23c, Lexend, ícones em pixel art, sem vidro e sem degradê; início com favoritos, abas e HTMLs em destaque, carrossel Cover Flow ou grade); Pontos (preto, branco, cinza, toque de vermelho, Doto, linhas finas, espaço). Todos funcionam com qualquer organização. Nome, logo, ícones e mascote próprios. Não pode ter cara de feito por IA.
+**Estilos:** Liquid Glass (padrão); Console retrô (fundo #e6e4da claro e #111310 escuro, destaque #bef23c, Lexend, ícones em pixel art, sem vidro e sem degradê; início com favoritos, abas e HTMLs em destaque, carrossel Cover Flow ou grade); Pontos (preto, branco, cinza, toque de vermelho, Doto, linhas finas, espaço); Estúdio (acréscimo de 25/12/2026: grafite, linhas finas, inspirado no Photon Studio). Todos funcionam com qualquer organização. Nome, logo, ícones e mascote próprios. Não pode ter cara de feito por IA.
 
 **Efeitos sonoros (Fase 2):** sons curtos que combinam com as animações: abrir e fechar aba, menus, botões, chaves e troca de tema.
 
