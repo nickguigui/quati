@@ -20,7 +20,9 @@ pkg update -y && pkg install -y openssl-tool curl
 1. No navegador, entre na sua conta e abra <https://github.com/nickguigui/quati/settings/environments/new>.
 2. Em **Name**, escreva `publicar` e toque em **Configure environment**.
 3. Marque **Required reviewers**, escolha o seu usuário e toque em **Save protection rules**. Assim, nada é assinado sem você aprovar com um toque.
-4. Em **Environment secrets**, toque em **Add environment secret**. Em **Name**, escreva `CHAVE_ANDROID`. Deixe **Value** vazio e a página aberta.
+4. Se houver a opção **Allow administrators to bypass configured protection rules**, desmarque. Salve de novo.
+5. Em **Deployment branches and tags**, escolha **Selected branches and tags**, toque em **Add deployment branch or tag rule**, escreva `main` e confirme. Assim, só o código da `main` chega perto da chave.
+6. Em **Environment secrets**, toque em **Add environment secret**. Em **Name**, escreva `CHAVE_ANDROID`. Deixe **Value** vazio e a página aberta.
 
 ## 3. Crie a chave
 
@@ -28,8 +30,10 @@ pkg update -y && pkg install -y openssl-tool curl
 2. Volte ao Termux, cole a linha abaixo e aperte Enter.
 
 ```
-curl -fsSLO https://raw.githubusercontent.com/nickguigui/quati/claude/funny-franklin-4tgd4r/ferramentas/criar-chave.sh && bash criar-chave.sh
+curl -fsSL -o criar-chave.sh https://raw.githubusercontent.com/nickguigui/quati/72252f9ba9dc2ef872dbb62b5a920d13753e587a/ferramentas/criar-chave.sh && echo "0f0bfd3584a5f33b2ca144b3d77c0bdc70b63fea2c46d4c5d6bffc3c9b57d1cf  criar-chave.sh" | sha256sum -c && bash criar-chave.sh
 ```
+
+   Primeiro aparece `criar-chave.sh: OK`. Isso confirma que o roteiro é a versão revisada. Se aparecer `FAILED`, pare e me avise.
 
 3. Digite a senha duas vezes. Ela não aparece na tela; é normal.
 4. Quando aparecer **"A chave está copiada"**, volte ao GitHub, toque em **Value**, cole e toque em **Add secret**.
@@ -58,6 +62,10 @@ rm -rf ~/chave-navegador
 ## 7. Me avise
 
 Cole na conversa **só a impressão digital**, a linha com letras, números e dois-pontos que aparece no fim. Ela é pública. Com ela, eu confiro se o APK foi assinado com a sua chave, sem nunca ver a chave.
+
+## Depois, em cada versão nova
+
+O GitHub vai pedir a sua aprovação antes de assinar. Só aprove se você pediu uma versão nova naquele dia. Se o pedido aparecer sem você esperar, recuse e me avise.
 
 ## Se algo der errado
 

@@ -2,16 +2,29 @@
 
 Navegador próprio para Android e computador, em Rust + Tauri 2, que também abre arquivos HTML.
 
-**Situação em 25/12/2026:** plano aprovado pelo dono. Fase 0 em andamento, e só ela.
-**Próximo passo:** terminar a Fase 0, entregar e esperar o ok do dono.
+**Situação em 25/12/2026:** plano aprovado pelo dono. Fase 0 no fim: correções da revisão em andamento.
+**Próximo passo:** mandar a amostra do Liquid Glass, terminar a Fase 0 e seguir para a Fase 1 sem esperar ok (veja "Autorização para seguir").
 
 ## Como retomar em outra sessão
 
 1. Leia este arquivo inteiro. A seção "Requisitos completos" é a especificação.
 2. Confira a tabela "Fases" e a "Lista de pedidos" para saber onde parou.
 3. Trabalhe no repositório `nickguigui/quati`, branch `claude/funny-franklin-4tgd4r`. Fale em português do Brasil.
-4. No fim de cada fase: pare, entregue algo testável e espere o ok.
+4. No fim de cada fase: entregue algo testável e registre aqui. O dono liberou seguir sem esperar o ok (veja abaixo).
 5. Atualize este arquivo a cada entrega.
+
+### Autorização para seguir
+
+Em 25/12/2026, antes de ficar um tempo sem internet, o dono escreveu: "Pode ir direto, totalmente" e "Só manda a amostra aí quando terminar e depois segue". Isso libera as próximas fases deste plano, em ordem, sem parar entre elas.
+
+Continua esperando por ele, porque só ele pode fazer ou decidir:
+
+- criar a chave definitiva, seguindo o `CHAVE.md`. Até lá, os APKs saem como versão de teste, em um app separado;
+- os testes no celular: fluidez, login do Google, TalkBack, câmera e gestos;
+- o identificador definitivo do app e a licença do código;
+- qualquer gasto, publicação em loja, conta nova ou envio para a branch `main`.
+
+Uma fase só começa depois que as provas da anterior passarem.
 
 ## Fases
 
@@ -37,7 +50,9 @@ Navegador próprio para Android e computador, em Rust + Tauri 2, que também abr
 | Equipe a partir da Fase 1 | Nova divisão, com RH. Só entra quem tiver trabalho na fase | dono, 25/12/2026 |
 | Efeitos sonoros | Fase 2. Desligados em todos os pacotes, inclusive no Completo | dono, 25/12/2026 |
 | Som ambiente | Fase 4. Desligado de início. Link toca no player oficial do site; yt-dlp só no computador, instalado pelo usuário | dono, 25/12/2026 |
-| Agentes na Fase 0 | Sessão principal faz tudo; um Supervisor, só leitura, revisa no fim | dono, 25/12/2026 |
+| Agentes na Fase 0 | Começou com a sessão principal e um Supervisor, só leitura. No fim, o dono pediu mais agentes: entraram Back-end Windows, Back-end Android e Design | dono, 25/12/2026 |
+| Amostra do Liquid Glass | Feita na Fase 0, a pedido do dono, só para ver. Fica em `amostras/` e não faz parte do app | dono, 25/12/2026 |
+| Quem assina a versão oficial | Só a branch `main`, no ambiente `publicar` do GitHub, com aprovação do dono a cada versão | técnica, revisão do Supervisor |
 | WebView no Android | Plugin próprio em Kotlin, porque o Tauri não cria um segundo WebView ali | técnica |
 | WebView de sites no computador | Criado direto pelo wry/WebView2, fora do gerenciador do Tauri | técnica |
 | Identificador do app | Definitivo desde a Fase 1 e sem o nome do app, para trocar de nome sem perder dados | técnica |
@@ -73,7 +88,8 @@ Por isso:
 - Um teste automático abre uma página hostil que tenta chamar os comandos por todos os caminhos conhecidos. Se um passar, ou se `window.__TAURI_INTERNALS__` existir na página, a compilação falha.
 - HTML local não usa `file://`. Cada arquivo ou .zip ganha um endereço interno próprio, para não ler os dados de outro.
 - Aba anônima usa um perfil separado, apagado ao fechar. No Android, isso depende da versão do WebView; sem suporte, o app avisa e não abre a aba.
-- A confirmar na Fase 0: no Android, se interface e sites dividem o mesmo processo de desenho, e o que isso muda na segurança.
+- No Android 16 do emulador, há dois processos de desenho e só um cresce com as abas. Uma página que quebra fecha só ela, e o app continua.
+- Para a Fase 1: cada arquivo HTML do dono é servido só para a aba que o abriu, com origem própria. Na Fase 0, as páginas de teste internas respondem a qualquer site, porque não têm nada de particular.
 
 ### Liga e desliga
 
@@ -212,7 +228,7 @@ Se falhar no Android, paro e explico as opções: interface nativa em Kotlin com
 
 ## Equipe
 
-Vale a partir da Fase 1. Na Fase 0, a sessão principal faz tudo e só o Supervisor é chamado, no fim.
+Vale a partir da Fase 1. Na Fase 0, a sessão principal fez a maior parte. No fim, a pedido do dono, entraram Back-end Windows, Back-end Android e Design.
 
 | Papel | O que faz | Arquivos |
 |---|---|---|
@@ -315,6 +331,7 @@ Vale a partir da Fase 1. Na Fase 0, a sessão principal faz tudo e só o Supervi
 
 - 25/12/2026: plano escrito. O Supervisor reprovou a primeira versão com nove problemas; todos corrigidos aqui.
 - 25/12/2026: plano aprovado pelo dono e trazido para `nickguigui/quati`. Fase 0 começou.
+- 25/12/2026: revisão do Supervisor na Fase 0. Nenhum caminho para um site mandar no app. Apontou provas que podiam passar sem provar nada, tela cheia sem aviso, endereço errado e abas sem clique no Windows, e guia da chave sem versão fixa.
 - 25/12/2026: acréscimo do dono: equipe nova com RH, a partir da Fase 1, efeitos sonoros na Fase 2 e som ambiente na Fase 4.
 
 ## Fontes conferidas
