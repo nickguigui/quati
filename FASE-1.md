@@ -120,8 +120,9 @@ Os dados vão soltos no objeto: `config_mudar({idioma: "en"})`, `abas_guardar({a
 - `favorito_criar` e `favorito_mudar` devolvem o item; `favorito_remover`, `recente_remover` e `abas_guardar`, a lista; registrar, limpar, esquecer e remover do histórico, `{}`.
 - `antesDe` e `desde` são milissegundos. Para a próxima página, passe o `quando` do último item.
 - Função desligada recusa os comandos dela com `funcao_desligada`, menos os que apagam: remover e limpar funcionam sempre, porque a pessoa pode desligar o histórico e ainda querer apagar o que ficou.
+- Comandos rodam em paralelo. A interface espera um `abas_guardar` responder antes de mandar o próximo, senão o mais velho pode chegar por último.
 - Ids das funções: `abas`, `favoritos`, `historico`, `downloads`, `anonima`, `player_html`, `sugestoes`, `grupos_abas`, `barra_lateral`, `importacao`, `zen`, `som_ambiente`, `lembretes`, `painel_desempenho`, `limitadores`, `suspender_abas`, `ia`, `efeitos_sonoros`, `vibracao`, `barra_some`. Dependem de `abas`: `anonima`, `suspender_abas`, `grupos_abas`.
-- Erros a traduzir, além dos do plugin: `funcao_desligada`, `funcao_indisponivel`, `nao_encontrado`, `banco_indisponivel`, `arquivo_recusado`, `arquivo_grande`, `zip_invalido`, `zip_perigoso`, `zip_grande`, `zip_com_senha`, `zip_sem_html`, `falha_interna`.
+- Erros a traduzir, além dos do plugin: `funcao_desligada`, `funcao_indisponivel`, `nao_encontrado`, `favorito_repetido`, `sem_espaco`, `banco_indisponivel`, `arquivo_recusado`, `arquivo_grande`, `zip_invalido`, `zip_perigoso`, `zip_grande`, `zip_com_senha`, `zip_sem_html`, `falha_interna`.
 
 ```ts
 type Config = {
