@@ -1,0 +1,46 @@
+/* O que não dá para dizer com as classes do Tailwind. As cores e medidas vêm de `estilos/`. */
+
+/* No Android, os sites aparecem através da interface. Quem precisa de fundo tem o seu. */
+html {
+  background: transparent;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Responde ao dedo na hora e volta com mola. Os valores vêm de `movimento/molas.ts`. */
+.aperta {
+  transition: transform var(--mola-rapida);
+}
+.aperta:active:not([aria-disabled='true'], :disabled),
+:active:not([aria-disabled='true'], :disabled) > .aperta {
+  transform: scale(var(--aperto));
+  transition-duration: 0s;
+}
+
+.troca-cor {
+  transition: background-color var(--esmaecer), color var(--esmaecer), box-shadow var(--esmaecer), opacity var(--esmaecer);
+}
+
+/* O domínio comprido perde o começo, e não o fim: é o fim que diz de quem é o site. */
+.dominio {
+  display: flex;
+  justify-content: flex-end;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.dominio > bdi {
+  margin-inline-end: auto;
+}
+.dominio[data-cortado] {
+  mask-image: linear-gradient(to right, transparent, #000 28px);
+}
+
+/* A carga: os anéis do rabo, que entram pela esquerda. */
+.aneis {
+  background: repeating-linear-gradient(to right, var(--color-texto) 0 28px, var(--color-destaque) 28px 56px);
+}
+
+.rola {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

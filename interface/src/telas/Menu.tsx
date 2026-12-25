@@ -1,0 +1,81 @@
+import { AnimatePresence, useIsPresent } from 'motion/react'
+import * as m from 'motion/react-m'
+import { useRef, useState, type KeyboardEvent } from 'react'
+import { useMovimento } from '../estado/config'
+import { useFrente } from '../estado/frente'
+import { useModulos } from '../estado/funcoes'
+import { usar } from '../estado/loja'
+import { useCamada, useFoco } from '../estado/pilha'
+import { aberto, abrirTela, tela } from '../estado/tela'
+import { Ajustes, Funcoes } from '../marca/icones'
+import { caixaDe } from '../movimento/voo'
+import { ItemDeMenu } from '../pecas/ItemDeMenu'
+import { useT } from '../textos'
+
+export function Menu() {
+  const sim = usar(aberto, (a) => a.menu)
+  return <AnimatePresence>{sim && <Solto />}</AnimatePresence>
+}
+
+const fechar = () => aberto.mudar({ menu: false })
+
+/** Nasce do botão e volta para ele. Reaberto no meio do caminho, segue de onde está. */
+function Solto() {
+  const t = useT()
+  const presente = useIsPresent()
+  const pronta = useFrente()
+  const { move, entrar, sair } = useMovimento()
+  const { largura, altura, deitado } = usar(tela, (e) => e)
+  const alvo = useRef<HTMLDivElement>(null)
+  const modulos = useModulos()
+  useCamada(presente, fechar)
+  useFoco(presente, alvo)
+
+  const [botao] = useState(() => caixaDe(document.querySelector('[data-abre-menu]')) ?? { x: largura - 56, y: 0, largura: 48, altura: 48 })
+  const direita = Math.max(8, largura - botao.x - botao.largura)
+  const lugar = deitado ? { top: botao.y + botao.altura + 6 } : { bottom: altura - botao.y + 6 }
+  const espaco = deitado ? altura - botao.y - botao.altura - 14 : botao.y - 14
+  const transformOrigin = `calc(100% - ${botao.largura / 2}px) ${deitado ? '-28px' : 'calc(100% + 28px)'}`
+  const fora = { opacity: 0, scale: move ? 0.3 : 1 }
+
+  const dePagina = modulos.filter(({ id }) => id === 'abas' || id === 'anonima')
+  const guardados = modulos.filter(({ id }) => id !== 'abas' && id !== 'anonima')
+
+  return (
+    <>
+      <div aria-hidden className={`fixed inset-0 z-10 ${presente ? '' : 'pointer-events-none'}`} onClick={fechar} />
+      <m.div
+        ref={alvo}
+        role="menu"
+        aria-label={t('barra.menu')}
+        tabIndex={-1}
+        onKeyDown={andar}
+        style={{ right: direita, ...lugar, maxHeight: espaco, transformOrigin }}
+        initial={fora}
+        animate={pronta ? { opacity: 1, scale: 1 } : fora}
+        exit={{ ...fora, transition: sair }}
+        transition={entrar}
+        className={`rola fixed z-30 w-max max-w-[calc(100vw-16px)] min-w-60 rounded-painel bg-superficie p-1.5 text-texto shadow-barra outline-none ${presente ? '' : 'pointer-events-none'}`}
+      >
+        {dePagina.map(({ id, NoMenu }) => NoMenu && <NoMenu key={id} />)}
+        {dePagina.length > 0 && <Risco />}
+        {guardados.map(({ id, NoMenu }) => NoMenu && <NoMenu key={id} />)}
+        {guardados.some((g) => g.NoMenu) && <Risco />}
+        <ItemDeMenu icone={<Funcoes />} nome={t('funcoes.titulo')} aoTocar={() => abrirTela('funcoes')} />
+        <ItemDeMenu icone={<Ajustes />} nome={t('ajustes.titulo')} aoTocar={() => abrirTela('ajustes')} />
+      </m.div>
+    </>
+  )
+}
+
+const Risco = () => <div role="separator" className="mx-3.5 my-1 h-px bg-risco" />
+
+function andar(e: KeyboardEvent<HTMLElement>) {
+  if (e.key === 'Tab') return fechar()
+  const itens = [...e.currentTarget.querySelectorAll<HTMLElement>('[role^=menuitem]')]
+  const i = itens.indexOf(document.activeElement as HTMLElement)
+  const para = { ArrowDown: i + 1, ArrowUp: i < 0 ? -1 : i - 1, Home: 0, End: -1 }[e.key]
+  if (para === undefined) return
+  e.preventDefault()
+  itens.at(para % itens.length)?.focus()
+}

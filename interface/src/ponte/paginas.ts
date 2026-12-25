@@ -10,7 +10,8 @@ export const paginas = {
     return p<Margens>('ouvir', { canal: new Channel<Evento>(aoChegar) })
   },
   informacoes: () => p<Informacoes>('informacoes'),
-  abrir: (url: string, anonima: boolean) => p<{ aba: number }>('abrir', { url, anonima }),
+  /** Sempre em segundo plano: quem decide o que aparece é `trocar`. */
+  abrir: (url: string, anonima: boolean) => p<{ aba: number }>('abrir', { url, anonima, fundo: true }),
   trocar: (aba: number) => p('trocar', { aba }),
   fechar: (aba: number) => p('fechar', { aba }),
   navegar: (aba: number, url: string) => p('navegar', { aba, url }),

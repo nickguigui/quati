@@ -15,7 +15,7 @@ export const app = {
 
   favoritosListar: () => invoke<Favorito[]>('favoritos_listar'),
   favoritoCriar: (url: string, titulo: string) => invoke<Favorito>('favorito_criar', { url, titulo }),
-  favoritoMudar: (f: Pick<Favorito, 'id' | 'url' | 'titulo'>) => invoke<Favorito>('favorito_mudar', { id: f.id, url: f.url, titulo: f.titulo }),
+  favoritoMudar: (id: number, campos: { url?: string; titulo?: string }) => invoke<Favorito>('favorito_mudar', { id, ...campos }),
   favoritoRemover: (id: number) => invoke<Favorito[]>('favorito_remover', { id }),
 
   historicoRegistrar: (url: string, titulo: string) => invoke('historico_registrar', { url, titulo }),
@@ -24,8 +24,8 @@ export const app = {
   /** Sem `desde`, apaga tudo. */
   historicoLimpar: (desde?: number) => invoke('historico_limpar', { desde }),
 
-  baixasRegistrar: ({ id, aba, nome, url, recebido, total, estado, anonima }: EventoBaixa) =>
-    invoke('baixas_registrar', { id, aba, nome, url, recebido, total, estado, anonima }),
+  baixasRegistrar: ({ id, nome, url, recebido, total, estado, anonima }: EventoBaixa) =>
+    invoke('baixas_registrar', { id, nome, url, recebido, total, estado, anonima }),
   baixasListar: () => invoke<Baixa[]>('baixas_listar'),
   baixaEsquecer: (id: number) => invoke('baixa_esquecer', { id }),
 
