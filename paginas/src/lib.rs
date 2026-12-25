@@ -31,8 +31,10 @@ use tauri::{
 /// arquivos do APK e esta função não é usada.
 pub type Locais = fn(&str) -> Option<&'static [u8]>;
 
-pub fn init<R: Runtime>(locais: Locais) -> TauriPlugin<R> {
-    Builder::new("paginas")
+/// A configuração (`plugins.paginas`) é lida pela parte de cada sistema. O tipo `Value`
+/// aceita o app que não configura nada.
+pub fn init<R: Runtime>(locais: Locais) -> TauriPlugin<R, serde_json::Value> {
+    Builder::<R, serde_json::Value>::new("paginas")
         // A interface nunca sai dos endereços do app. Um site só abre pelo comando `abrir`.
         .on_navigation(|_, url| endereco::da_interface(url))
         .invoke_handler(tauri::generate_handler![

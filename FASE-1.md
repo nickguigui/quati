@@ -65,6 +65,8 @@ Só para o Rust do `app/`, sem comando para a interface, porque levam caminho de
 | `arquivo_recebido()` | o arquivo que chegou pelo "Abrir com", uma vez só |
 | `abrir_local(id, pasta, inicio)` | abre uma aba que lê só aquela pasta, em `https://<id>.local.quati.invalid/`. `id` tem 32 letras e números em hexadecimal |
 
+`inicio` é o caminho relativo cru, com `/` (ex.: `meu site/página #1.html`); quem monta o endereço codifica. `Arquivo.caminho` é sempre uma cópia, porque o núcleo apaga depois de usar.
+
 **HTML local:** cada arquivo tem origem própria e só a aba que o abriu recebe os arquivos dele. Nenhum outro site, nem outra aba local, consegue ler esse endereço. Links para a internet saem dessa aba para uma aba comum.
 
 **Motor antigo:** com `plugins.paginas.exigirProcessoSeparado` ligado no `tauri.conf.json`, `abrir` devolve `motor_antigo` se sites e interface dividiriam o processo (sem `MULTI_PROFILE`). A interface explica e oferece `motor_atualizar`. O app de prova não liga isso. É a recomendação do CEO, e o dono ainda pode mudar.
@@ -90,6 +92,7 @@ Só para o Rust do `app/`, sem comando para a interface, porque levam caminho de
 - `som` existe no Windows. No Android, o WebView não informa se a página toca som, e o campo não vem: a aba só não suspende quando está ativa ou baixando algo.
 - Um `pedido` só vale para a aba ativa. De aba em segundo plano, é negado na hora. Trocar, navegar ou fechar cancela.
 - Certificado inválido nunca abre: vira `pagina` com `erro: "certificado"`. Outros: `sem_internet`, `nao_encontrado`, `demorou`, `falhou`.
+- O `id` da `baixa` nunca se repete, nem entre uma abertura do app e outra: o contador começa nos segundos desde 1970.
 - Permissão vale só para aquela visita. Nada fica gravado nesta fase.
 
 ## Comandos do app (`invoke("...")`)
@@ -109,6 +112,16 @@ Só para o Rust do `app/`, sem comando para a interface, porque levam caminho de
 | `abas_guardar`, `abas_ler` | `[{url, titulo, ativa}]` | lista |
 | `html_escolher`, `html_pendente` | | `Recente` ou `null`; já abre a aba |
 | `recentes_listar`, `recente_abrir`, `recente_remover` | `id` | lista ou `{aba}` |
+| `avisos_ler` | | `string[]`, uma vez só. Hoje só `banco_refeito`: o banco estava estragado, foi guardado ao lado, e o app começou outro |
+
+Os dados vão soltos no objeto: `config_mudar({idioma: "en"})`, `abas_guardar({abas: [...]})`, `baixas_registrar(evento)`.
+
+- Favorito `{id, url, titulo, criado}`; histórico `{id, url, titulo, quando}`; baixa `{id, nome, url, recebido, total, estado, quando}`. Datas em milissegundos.
+- `favorito_criar` e `favorito_mudar` devolvem o item; `favorito_remover`, `recente_remover` e `abas_guardar`, a lista; registrar, limpar, esquecer e remover do histórico, `{}`.
+- `antesDe` e `desde` são milissegundos. Para a próxima página, passe o `quando` do último item.
+- Função desligada recusa os comandos dela com `funcao_desligada`, menos os que apagam: remover e limpar funcionam sempre, porque a pessoa pode desligar o histórico e ainda querer apagar o que ficou.
+- Ids das funções: `abas`, `favoritos`, `historico`, `downloads`, `anonima`, `player_html`, `sugestoes`, `grupos_abas`, `barra_lateral`, `importacao`, `zen`, `som_ambiente`, `lembretes`, `painel_desempenho`, `limitadores`, `suspender_abas`, `ia`, `efeitos_sonoros`, `vibracao`, `barra_some`. Dependem de `abas`: `anonima`, `suspender_abas`, `grupos_abas`.
+- Erros a traduzir, além dos do plugin: `funcao_desligada`, `funcao_indisponivel`, `nao_encontrado`, `banco_indisponivel`, `arquivo_recusado`, `arquivo_grande`, `zip_invalido`, `zip_perigoso`, `zip_grande`, `zip_com_senha`, `zip_sem_html`, `falha_interna`.
 
 ```ts
 type Config = {
