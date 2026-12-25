@@ -34,6 +34,8 @@ openssl pkcs12 -export -name navegador -inkey "$PASTA/tmp-chave.pem" -in "$PASTA
 openssl pkcs12 -in "$CHAVE" -passin env:SENHA -noout 2>/dev/null || { rm -f "$CHAVE"; parar "a chave saiu com defeito. Rode de novo."; }
 DIGITAL=$(openssl x509 -in "$PASTA/tmp-cert.pem" -noout -fingerprint -sha256 | cut -d= -f2)
 rm -f "$PASTA/tmp-chave.pem" "$PASTA/tmp-cert.pem"
+# Daqui em diante abrem outros programas, e nenhum deles precisa da senha.
+unset SENHA OUTRA
 echo "Chave criada."
 
 copiar "$(base64 < "$CHAVE" | tr -d '\n')"
