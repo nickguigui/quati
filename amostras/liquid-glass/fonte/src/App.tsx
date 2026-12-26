@@ -3,18 +3,19 @@ import * as I from './icones'
 import { COMECO, abaAtiva, andar, paginaDaAba, type Camada, type Navegacao, type Pagina, type Passo } from './navegacao'
 import type { ItemDoMenu, Pecas } from './pecas'
 import { Chave, Opcoes } from './controles'
+import { Fichas, Mesa } from './estudio'
 import { copiar, momento, relatorio } from './medidas'
-import { escolherVidro, mudar, mudarTema, querVidro, useMidia, usePreferencias, type Animacoes, type Preferencias } from './preferencias'
+import { pecasDeVidro } from './motor'
+import { escolherEstilo, estiloQuerido, mudar, mudarTema, useMidia, usePreferencias, type Animacoes, type Preferencias } from './preferencias'
 import { TONS, aneis, bordasDoRabo, type Tom } from './rabo'
-import { simples } from './simples'
-import { SITES, paginaDe, siteDe } from './sites'
-import { vidro } from './vidro'
+import { estudio as pecasDoEstudio, simples } from './simples'
+import { SITES, nomeDaAba, paginaDe, siteDe } from './sites'
 import { useVoltar } from './voltar'
 
 const DEITADO = '(orientation: landscape), (min-width: 900px)'
 
 export function App() {
-  const { fase, aviso } = usePreferencias()
+  const { fase, aviso, ensaio } = usePreferencias()
   const deitado = useMidia(DEITADO)
   const [nav, ir] = useReducer(andar, COMECO)
   const voltar = useVoltar(nav, ir)
@@ -27,12 +28,15 @@ export function App() {
   // Com o site aberto, a tela inicial para de existir para o toque e o leitor de tela, e não é
   // pintada. Ela não é desmontada: refazer o vidro no meio da volta travaria a animação.
   const casa = { ...comum, naVez: pagina === 'inicio' }
+  const estudio = fase === 'estudio'
+  const vidro = fase === 'vidro' || fase === 'montando' ? pecasDeVidro() : null
   return (
     <>
       <div className="casa" inert={pagina !== 'inicio' || undefined} data-guardada={palco.assentado || undefined}>
-        {fase !== 'vidro' && <Conjunto key="simples" P={simples} {...casa} />}
-        {fase !== 'simples' && <Conjunto key="vidro" P={vidro} {...casa} naVez={casa.naVez && fase === 'vidro'} oculto={fase === 'montando'} />}
-        <Inicio deitado={deitado} />
+        {fase !== 'vidro' && <Conjunto key={estudio ? 'estudio' : 'simples'} P={estudio ? pecasDoEstudio : simples} {...casa} />}
+        {estudio && ensaio && <Conjunto key="ensaio" P={pecasDoEstudio} {...casa} oculto />}
+        {vidro && <Conjunto key="vidro" P={vidro} {...casa} naVez={casa.naVez && fase === 'vidro'} oculto={fase === 'montando'} />}
+        {estudio ? <Mesa /> : <Inicio deitado={deitado} />}
       </div>
       {palco.pagina && <Site palco={palco} pagina={palco.pagina} {...comum} naVez={pagina !== 'inicio'} />}
       {nav.camada === 'medidas' && <Medidas fechar={() => ir({ tipo: 'camada', qual: 'medidas', aberta: false })} />}
@@ -42,8 +46,9 @@ export function App() {
 }
 
 /**
- * As barras da tela inicial em um dos dois estilos. Enquanto o vidro é desenhado pela primeira vez, o
+ * As barras da tela inicial em um dos estilos. Enquanto o vidro é desenhado pela primeira vez, o
  * conjunto dele fica escondido, sem toque, e o vidro não enxerga as barras simples que estão no lugar.
+ * No Estúdio, o escondido é uma cópia que só existe durante o ensaio.
  */
 function Conjunto({ oculto, ...barras }: Omit<PropsDasBarras, 'parte'>) {
   return (
@@ -148,14 +153,18 @@ type PropsDasBarras = {
   recarregar?: () => void
 }
 
-/** Em pé: endereço em cima, botões embaixo. Deitado: tudo em uma linha, para sobrar altura. */
+/**
+ * Em pé: endereço em cima, botões embaixo. Deitado: tudo em uma linha, para sobrar altura. No Estúdio em
+ * pé, as abas são fichas no alto, e o campo fica no meio da tela inicial e abaixo das fichas nos sites.
+ */
 function Barras({ P, nav, ir, voltar, deitado, naVez, oculto, parte, recarregar }: PropsDasBarras) {
   const preferencias = usePreferencias()
   const { abas, ativa } = nav
   const aba = abaAtiva(nav)
   const pagina = paginaDaAba(aba)
+  const estudio = preferencias.fase === 'estudio'
   const lado = deitado ? 'bottom' : 'top'
-  const aberta = oculto ? preferencias.ensaio : naVez ? nav.camada : null
+  const abre = (qual: Camada) => (oculto ? !!preferencias.ensaio?.includes(qual) : naVez && nav.camada === qual)
   const aoAbrir = useMemo(() => {
     // No ensaio, ninguém abriu nada: o que o menu escondido avisa não vale.
     const abrir = (qual: Camada) => (aberta: boolean) => oculto || ir({ tipo: 'camada', qual, aberta })
@@ -165,6 +174,7 @@ function Barras({ P, nav, ir, voltar, deitado, naVez, oculto, parte, recarregar 
   // Cada peça só é refeita quando algo dela muda. Abrir o menu não passa pelo campo nem pelos botões.
   const noFim = aba.posicao === aba.historico.length - 1
   const noComeco = aba.posicao === 0
+  const inicioAceso = estudio && pagina === 'inicio'
   const botoes = useMemo(
     () => (
       <P.Botoes
@@ -172,28 +182,25 @@ function Barras({ P, nav, ir, voltar, deitado, naVez, oculto, parte, recarregar 
         acoes={[
           { nome: 'Voltar', icone: <I.Voltar />, aoTocar: voltar, desligada: noComeco },
           { nome: 'Avançar', icone: <I.Avancar />, aoTocar: () => ir({ tipo: 'avancar' }), desligada: noFim },
-          { nome: 'Início', icone: <I.Inicio />, aoTocar: () => ir({ tipo: 'inicio' }) },
+          { nome: 'Início', icone: <I.Inicio />, aoTocar: () => ir({ tipo: 'inicio' }), atual: inicioAceso },
         ]}
       />
     ),
-    [P, ir, voltar, noComeco, noFim],
+    [P, ir, voltar, noComeco, noFim, inicioAceso],
   )
   const campo = useMemo(
     () => <P.Campo valor={pagina === 'inicio' ? '' : siteDe(pagina).endereco} aoEnviar={(texto) => ir({ tipo: 'abrir', pagina: paginaDe(texto) })} />,
     [P, ir, pagina],
   )
 
-  const abasAbertas = aberta === 'abas'
+  const abasAbertas = abre('abas')
   const menuDeAbas = useMemo(() => {
     const itens: ItemDoMenu[] = [
       {
         tipo: 'escolha',
         titulo: 'Abas abertas',
         valor: String(ativa),
-        opcoes: abas.map((a) => {
-          const p = paginaDaAba(a)
-          return { valor: String(a.id), nome: p === 'inicio' ? 'Início' : siteDe(p).nome }
-        }),
+        opcoes: abas.map((a) => ({ valor: String(a.id), nome: nomeDaAba(a) })),
         aoMudar: (id) => ir({ tipo: 'trocar', id: Number(id) }),
       },
       { tipo: 'linha' },
@@ -201,16 +208,16 @@ function Barras({ P, nav, ir, voltar, deitado, naVez, oculto, parte, recarregar 
       ...(abas.length > 1 ? [{ tipo: 'acao', nome: 'Fechar esta aba', icone: <I.Fechar />, aoEscolher: () => ir({ tipo: 'fechar' }) } as const] : []),
     ]
     return (
-      <P.Menu nome={`Abas: ${abas.length}`} lado={lado} aberto={abasAbertas} aoMudar={aoAbrir.abas} itens={itens}>
+      <P.Menu nome={`Abas: ${abas.length}`} lado={lado} aberto={abasAbertas} aoMudar={aoAbrir.abas} escondido={oculto} itens={itens}>
         <span className="conta">{abas.length}</span>
       </P.Menu>
     )
-  }, [P, ir, lado, abas, ativa, abasAbertas, aoAbrir])
+  }, [P, ir, lado, abas, ativa, abasAbertas, aoAbrir, oculto])
 
-  const menuAberto = aberta === 'menu'
+  const menuAberto = abre('menu')
   const escuro = preferencias.tema === 'escuro'
-  const semVidro = !querVidro(preferencias)
-  const presoNoSimples = soSimples(preferencias)
+  const estilo = estiloQuerido(preferencias)
+  const semVidro = soSimples(preferencias)
   const menu = useMemo(() => {
     const itens: ItemDoMenu[] = [
       { tipo: 'acao', nome: 'Nova aba', icone: <I.Mais />, aoEscolher: () => ir({ tipo: 'nova' }) },
@@ -221,12 +228,23 @@ function Barras({ P, nav, ir, voltar, deitado, naVez, oculto, parte, recarregar 
         tipo: 'marca',
         nome: 'Versão simples',
         icone: <I.Simples />,
-        ligado: semVidro,
-        desligado: presoNoSimples,
+        ligado: estilo === 'simples',
+        desligado: semVidro && estilo === 'simples',
         aoMudar: (simples) => {
           // O estilo só troca com o menu já fechado.
           aoAbrir.menu(false)
-          escolherVidro(!simples)
+          escolherEstilo(simples ? 'simples' : 'vidro')
+        },
+      },
+      {
+        // Ligar uma marca apaga a outra. Ao desligar esta, volta o estilo de antes.
+        tipo: 'marca',
+        nome: 'Estilo Estúdio',
+        icone: <I.Estudio />,
+        ligado: estilo === 'estudio',
+        aoMudar: (ligado) => {
+          aoAbrir.menu(false)
+          mudar({ estudio: ligado })
         },
       },
       // Espera o menu devolver o foco ao botão dele; senão o painel fecharia ao perder o foco.
@@ -242,20 +260,20 @@ function Barras({ P, nav, ir, voltar, deitado, naVez, oculto, parte, recarregar 
       },
     ]
     return (
-      <P.Menu nome="Menu" lado={lado} aberto={menuAberto} aoMudar={aoAbrir.menu} itens={itens}>
+      <P.Menu nome="Menu" lado={lado} aberto={menuAberto} aoMudar={aoAbrir.menu} escondido={oculto} itens={itens}>
         <I.Menu />
       </P.Menu>
     )
-  }, [P, ir, lado, recarregar, escuro, semVidro, presoNoSimples, menuAberto, aoAbrir])
+  }, [P, ir, lado, recarregar, escuro, estilo, semVidro, menuAberto, aoAbrir, oculto])
 
-  const ajustesAbertos = aberta === 'ajustes'
+  const ajustesAbertos = abre('ajustes')
   const ajustes = useMemo(
     () => (
-      <P.Painel nome="Ajustes" aberto={ajustesAbertos} aoMudar={aoAbrir.ajustes} icone={<I.Ajustes />}>
-        <LinhasDeAjustes />
+      <P.Painel nome="Ajustes" aberto={ajustesAbertos} aoMudar={aoAbrir.ajustes} escondido={oculto} icone={<I.Ajustes />}>
+        <LinhasDeAjustes fechar={() => aoAbrir.ajustes(false)} />
       </P.Painel>
     ),
-    [P, ajustesAbertos, aoAbrir],
+    [P, ajustesAbertos, aoAbrir, oculto],
   )
 
   if (deitado)
@@ -266,6 +284,21 @@ function Barras({ P, nav, ir, voltar, deitado, naVez, oculto, parte, recarregar 
         {menuDeAbas}
         {menu}
         {ajustes}
+      </div>
+    )
+  if (estudio)
+    return parte === 'topo' ? (
+      <>
+        <div className="barra barra-topo">
+          <Fichas abas={abas} ativa={ativa} ir={ir} />
+          {ajustes}
+        </div>
+        <div className="e-campo">{campo}</div>
+      </>
+    ) : (
+      <div className="barra barra-baixo">
+        {botoes}
+        {menu}
       </div>
     )
   if (parte === 'topo')
@@ -293,8 +326,9 @@ const ANIMACOES: { valor: Animacoes; nome: string }[] = [
 /** Sem WebGL2 ou com as animações desligadas, só existe a versão simples. */
 const soSimples = (p: Preferencias) => p.semVidro === 'webgl2' || p.animacoes === 'desligadas'
 
-function LinhasDeAjustes() {
+function LinhasDeAjustes({ fechar }: { fechar: () => void }) {
   const p = usePreferencias()
+  const estilo = estiloQuerido(p)
   const nota =
     p.semVidro === 'webgl2'
       ? 'Este navegador não consegue desenhar o vidro.'
@@ -315,7 +349,15 @@ function LinhasDeAjustes() {
           Vidro
           <small>{nota}</small>
         </span>
-        <Chave ligada={querVidro(p)} desligada={soSimples(p)} aoMudar={escolherVidro} />
+        <Chave
+          ligada={estilo === 'vidro'}
+          desligada={soSimples(p)}
+          aoMudar={(ligado) => {
+            // Saindo do Estúdio, a tela toda muda, e só com o painel já fechado.
+            if (estilo === 'estudio') fechar()
+            escolherEstilo(ligado ? 'vidro' : 'simples')
+          }}
+        />
       </label>
       <span aria-hidden className="linha">
         Animações
@@ -371,6 +413,7 @@ function usePalco(pagina: Pagina): Palco {
 
 function Site({ palco, pagina, ...comum }: { palco: Palco; pagina: Pagina } & Omit<PropsDasBarras, 'P' | 'parte' | 'recarregar'>) {
   const { ir, deitado } = comum
+  const P = usePreferencias().fase === 'estudio' ? pecasDoEstudio : simples
   const site = siteDe(pagina)
   const [vez, setVez] = useState(0)
   const [recolhida, setRecolhida] = useState(false)
@@ -400,7 +443,7 @@ function Site({ palco, pagina, ...comum }: { palco: Palco; pagina: Pagina } & Om
     <div className="palco" data-glass-skip="" data-aberto={palco.aberto || undefined} data-recolhida={recolhida || undefined} data-deitado={deitado || undefined} inert={!palco.aberto || undefined}>
       <div ref={palco.capa} className="capa" data-tom={site.tom} />
       <div className="barras-do-site" onFocus={() => setRecolhida(false)}>
-        <Barras P={simples} {...comum} parte="topo" recarregar={recarregar} />
+        <Barras P={P} {...comum} parte="topo" recarregar={recarregar} />
         <div key={`${pagina}${vez}`} className="carga" aria-hidden />
       </div>
       <div ref={rolagem} className="rolagem" onScroll={aoRolar} tabIndex={-1}>
@@ -408,7 +451,7 @@ function Site({ palco, pagina, ...comum }: { palco: Palco; pagina: Pagina } & Om
       </div>
       {!deitado && (
         <div className="barras-do-site embaixo" onFocus={() => setRecolhida(false)}>
-          <Barras P={simples} {...comum} parte="baixo" recarregar={recarregar} />
+          <Barras P={P} {...comum} parte="baixo" recarregar={recarregar} />
         </div>
       )}
     </div>

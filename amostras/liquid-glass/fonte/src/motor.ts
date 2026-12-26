@@ -3,8 +3,16 @@
 // antes, no mesmo contexto e em segundo plano, e o kit recebe os programas já prontos. Nenhum arquivo
 // dele muda: só a tela que ele pede ao navegador é uma que já preparamos.
 
-import { getGlassEngine } from '@/components/liquid-glass/engine'
-import { poupar } from './poupar'
+import type { Pecas } from './pecas'
+
+/** O kit inteiro só é lido quando o vidro vai entrar. No Estúdio e na versão simples, ele nem roda. */
+const trazer = async () => {
+  const [{ getGlassEngine }, { poupar }, { vidro }] = await Promise.all([import('@/components/liquid-glass/engine'), import('./poupar'), import('./vidro')])
+  return { getGlassEngine, poupar, vidro }
+}
+let kit: Awaited<ReturnType<typeof trazer>> | null = null
+/** As peças de vidro. Existem depois de `prepararMotor`. */
+export const pecasDeVidro = (): Pecas | null => kit?.vidro ?? null
 
 export type SemVidro = 'webgl2' | 'software' | 'demorou'
 
@@ -34,7 +42,7 @@ function comTela<T>(tela: unknown, f: () => T): T {
 }
 
 /** Ensaia a criação do motor com um WebGL de mentira, só para ouvir quais programas ele pede. */
-function ouvirProgramas() {
+function ouvirProgramas(getGlassEngine: () => unknown) {
   const textos: string[] = []
   const nada = () => ({})
   const falso = { VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, createShader: nada, createProgram: nada, attachShader: nada, linkProgram: nada, compileShader: nada, shaderSource: (_: unknown, t: string) => textos.push(t), getProgramParameter: () => { throw textos } }
@@ -67,8 +75,10 @@ async function preparar(aceitaSoftware: boolean): Promise<SemVidro | 'pronto'> {
   const nao = abrirContexto(aceitaSoftware)
   if (nao || !gl) return nao ?? 'webgl2'
   const g = gl
+  kit ??= await trazer()
+  if (g.isContextLost()) return 'demorou'
   const passou = () => performance.now() - comeco > LIMITE || g.isContextLost()
-  const { vertice, partes } = ouvirProgramas()
+  const { vertice, partes } = ouvirProgramas(kit.getGlassEngine)
   const paralelo = g.getExtension('KHR_parallel_shader_compile')
   const compilar = (tipo: number, texto: string) => {
     const s = g.createShader(tipo)!
@@ -82,7 +92,7 @@ async function preparar(aceitaSoftware: boolean): Promise<SemVidro | 'pronto'> {
     g.flush()
     while (g.getSyncParameter(marca, g.SYNC_STATUS) !== g.SIGNALED) {
       if (passou()) return false
-      await espera(50)
+      await espera(16)
     }
     g.deleteSync(marca)
     return true
@@ -101,15 +111,15 @@ async function preparar(aceitaSoftware: boolean): Promise<SemVidro | 'pronto'> {
     g.bindAttribLocation(p, 0, 'a')
     g.linkProgram(p)
     while (paralelo && !g.getProgramParameter(p, FEITO)) {
-      if (passou()) return desistir()
-      await espera(50)
+      if (passou()) return desistir(g)
+      await espera(16)
     }
-    if (!(await terminou())) return desistir()
-    if (!g.getProgramParameter(p, g.LINK_STATUS)) return desistir()
+    if (!(await terminou())) return desistir(g)
+    if (!g.getProgramParameter(p, g.LINK_STATUS)) return desistir(g)
     // Muitas placas só terminam de compilar no primeiro desenho: ele acontece aqui, onde ninguém vê.
     g.useProgram(p)
     g.drawArrays(g.TRIANGLES, 0, 3)
-    if (!(await terminou())) return desistir()
+    if (!(await terminou())) return desistir(g)
     mornos.set(texto, p)
   }
   entregarProntos(g, mornos)
@@ -123,8 +133,9 @@ async function preparar(aceitaSoftware: boolean): Promise<SemVidro | 'pronto'> {
   return 'pronto'
 }
 
-function desistir(): SemVidro {
-  soltarMotor()
+/** Se outro preparo já começou, o contexto dele não é tocado. */
+function desistir(g: WebGL2RenderingContext): SemVidro {
+  if (gl === g) soltarMotor()
   return 'demorou'
 }
 
@@ -147,14 +158,21 @@ function entregarProntos(g: WebGL2RenderingContext, mornos: Map<string, WebGLPro
 }
 
 /** Só pode haver um preparo por vez. Depois de solto, o motor é preparado de novo. */
-export const prepararMotor = (aceitaSoftware: boolean) => (pronto ??= preparar(aceitaSoftware).then((r) => (r === 'pronto' || (pronto = null), r)))
+export function prepararMotor(aceitaSoftware: boolean) {
+  if (pronto) return pronto
+  const este = preparar(aceitaSoftware).then((r) => {
+    if (r !== 'pronto' && pronto === este) pronto = null
+    return r
+  })
+  return (pronto = este)
+}
 
 /** Cria o motor do kit. Os componentes usam este mesmo. */
 export function ligarMotor() {
-  const motorDoKit = gl && comTela(gl.canvas, getGlassEngine)
-  if (motorDoKit && !aliviados.has(motorDoKit)) {
+  const motorDoKit = gl && kit && comTela(gl.canvas, kit.getGlassEngine)
+  if (kit && motorDoKit && !aliviados.has(motorDoKit)) {
     aliviados.add(motorDoKit)
-    poupar(motorDoKit, gl!.canvas as HTMLCanvasElement)
+    kit.poupar(motorDoKit, gl!.canvas as HTMLCanvasElement)
   }
   return !!motorDoKit
 }

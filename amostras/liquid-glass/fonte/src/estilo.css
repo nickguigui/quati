@@ -131,7 +131,7 @@ button {
   opacity: 0;
 }
 /* O menu aberto fica acima da página inteira, fora da transparência do conjunto. */
-.conjunto[data-oculto] [data-glass-popup] {
+.conjunto[data-oculto] :is([data-glass-popup], .s-solta) {
   visibility: hidden;
 }
 .inicio {
@@ -648,7 +648,7 @@ button {
 /* A página é outro mundo: letra com serifa e papel. Não usa nada do navegador. */
 .pagina {
   min-height: 100%;
-  padding: calc(var(--barra) + env(safe-area-inset-top)) 0 calc(var(--barra) + env(safe-area-inset-bottom));
+  padding: calc(var(--barra) + env(safe-area-inset-top)) 0 calc(var(--barra-baixo, var(--barra)) + env(safe-area-inset-bottom));
   background: #fffdf9;
   color: #2a211d;
   font-family: ui-serif, 'Noto Serif', Georgia, serif;
@@ -798,6 +798,586 @@ button {
   font-weight: 650;
 }
 
+/* ── Estúdio ─────────────────────────────────────────────────────────────── */
+
+/* Grafite sem matiz em três níveis próximos. Quem separa é a linha, não a sombra; quem escolhe é a luz:
+   o item aceso é mais claro, com um fio na borda de cima. A única cor forte é a do rabo no nome. */
+:root[data-estilo='estudio'] {
+  --mesa: #e5e5e5;
+  --ponto: #bdbdbd;
+  --guia: #cecece;
+  --painel: #f5f5f5;
+  --linha: #d2d2d2;
+  --poco: #e8e8e8;
+  --campo: #ffffff;
+  --solta: #fbfbfb;
+  --aceso: linear-gradient(#f4f4f4, #e6e6e6);
+  --aceso-borda: inset 0 0 0 1px #8c8c8c, inset 0 2px 0 #ffffff;
+  --solta-borda: inset 0 0 0 1px #c8c8c8, inset 0 2px 0 #ffffff;
+  --ferramentas: linear-gradient(#ededed, #e0e0e0);
+  --apoio: #5b5b5b;
+  --chave-fora: #7d7d7d;
+  --foco: #191919;
+  font-variant-numeric: tabular-nums;
+  --mono: ui-monospace, 'Roboto Mono', 'Cascadia Mono', Menlo, monospace;
+  /* Sem ricochete: sai rápido e encosta. */
+  --firme: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --superficie: var(--solta);
+  --sobre-superficie: #191919;
+  --quieto: var(--apoio);
+  --risco: var(--linha);
+  --tocado: var(--poco);
+  --desligado: #a3a3a3;
+  --sombra: 0 2px 6px #00000014, 0 24px 56px -8px #00000038;
+}
+:root[data-estilo='estudio'][data-theme='dark'] {
+  --mesa: #191919;
+  --ponto: #3c3c3c;
+  --guia: #303030;
+  --painel: #111111;
+  --linha: #2b2b2b;
+  --poco: #161616;
+  --campo: #2b2b2b;
+  --solta: #212121;
+  --aceso: linear-gradient(#434343, #343434);
+  --aceso-borda: inset 0 1px 0 #8c8c8c, inset 0 0 0 1px #4a4a4a;
+  --solta-borda: inset 0 1px 0 #5e5e5e, inset 0 0 0 1px #383838;
+  --ferramentas: linear-gradient(#1f1f1f, #151515);
+  --apoio: #9b9b9b;
+  --chave-fora: #797979;
+  --foco: #ededed;
+
+  --sobre-superficie: #ededed;
+  --desligado: #636363;
+  --sombra: 0 2px 6px #0006, 0 24px 56px -8px #000c;
+}
+html[data-estilo='estudio'] {
+  background: var(--mesa);
+}
+
+:where([data-estilo='estudio']) {
+  & :focus-visible {
+    outline: 2px solid var(--foco);
+    outline-offset: 2px;
+  }
+  & .barra svg,
+  & .s-solta svg,
+  & .s-campo svg {
+    stroke-width: 1.7;
+  }
+
+  /* A mesa */
+  & .casa {
+    --coluna: min(100vw - 48px, 480px);
+    --marca: min(var(--coluna), 47dvh);
+    --margem: calc((100vw - var(--coluna)) / 2);
+    --topo-da-arte: calc(47dvh - 28px - var(--marca) * 0.448);
+  }
+  @media (orientation: landscape), (min-width: 900px) {
+    & .casa {
+      --marca: min(90dvh, 62vw, 540px);
+      --coluna: var(--marca);
+      --topo-da-arte: calc(50dvh + 28px - var(--marca) * 0.22);
+    }
+  }
+  & .mesa {
+    contain: strict;
+    position: relative;
+    height: 100dvh;
+    overflow: hidden;
+    background: radial-gradient(circle, var(--ponto) 1px, transparent 1.4px) calc(var(--margem) - 11.5px) calc(var(--topo-da-arte) - 11.5px) / 24px 24px var(--mesa);
+  }
+  & .arte {
+    position: absolute;
+    left: var(--margem);
+    top: var(--topo-da-arte);
+    width: var(--coluna);
+  }
+  & .arte h1 {
+    position: relative;
+    z-index: 1;
+  }
+  & .marca {
+    width: var(--marca);
+  }
+  & .guia {
+    position: absolute;
+    background: var(--guia);
+  }
+  & .guia:is([data-lado='alto'], [data-lado='base']) {
+    left: calc(var(--margem) * -1);
+    width: 100vw;
+    height: 1px;
+  }
+  & .guia:is([data-lado='esquerda'], [data-lado='direita']) {
+    top: calc(var(--topo-da-arte) * -1);
+    width: 1px;
+    height: 100dvh;
+  }
+  & .guia[data-lado='alto'] {
+    top: 0;
+  }
+  & .guia[data-lado='base'] {
+    top: calc(var(--marca) * 0.302);
+  }
+  & .guia[data-lado='esquerda'] {
+    left: 0;
+  }
+  & .guia[data-lado='direita'] {
+    right: 0;
+  }
+
+  /* As barras: presas à borda, separadas por linhas */
+  & .casa .barra {
+    left: 0;
+    right: 0;
+    max-width: none;
+  }
+  & .barra-topo,
+  & .barras-do-site .barra-topo {
+    max-width: none;
+    padding: calc(2px + env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) 2px max(8px, env(safe-area-inset-left));
+    gap: 6px;
+  }
+  & .casa .barra-topo {
+    top: 0;
+    background: var(--painel);
+    box-shadow: 0 1px 0 var(--linha);
+  }
+  & .barra-baixo,
+  & .barras-do-site .barra-baixo {
+    max-width: none;
+    padding: 4px max(8px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    gap: 8px;
+    background: var(--ferramentas);
+    box-shadow: 0 -1px 0 var(--linha);
+  }
+  & .casa .barra-baixo {
+    bottom: 0;
+  }
+
+  & .s-grupo,
+  & .s-redondo,
+  & .barras-do-site :is(.s-grupo, .s-redondo) {
+    background: none;
+    box-shadow: none;
+    border-radius: 11px;
+  }
+  & .s-grupo {
+    gap: 8px;
+  }
+  /* No alto, tudo tem 38 px à vista e 48 de toque: a borda transparente é só área de toque. */
+  & .barra-topo .s-grupo {
+    position: relative;
+    isolation: isolate;
+    flex: none;
+    gap: 0;
+  }
+  & .barra-topo .s-grupo::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 5px 0;
+    border-radius: 11px;
+    background: var(--ferramentas);
+  }
+  & .s-grupo button {
+    border-radius: 11px;
+  }
+  & .barra-baixo .s-redondo {
+    position: relative;
+    width: calc((100% - 24px) / 4);
+  }
+  /* O que está em uso, ou aberto, fica aceso. */
+  & :is(.s-grupo button[aria-current], .s-redondo[aria-expanded='true']) {
+    background: var(--aceso);
+    box-shadow: var(--aceso-borda);
+  }
+  & .barra-topo :is(.s-grupo button, .s-redondo, .s-campo) {
+    border: 0 solid transparent;
+    border-block-width: 5px;
+    border-radius: 11px / 16px;
+    background-clip: padding-box;
+  }
+  & .barra-topo :is(.s-redondo) {
+    border-width: 5px;
+    border-radius: 16px;
+  }
+  & .conta {
+    border-width: 1.5px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-weight: 600;
+  }
+
+  & .e-fichas {
+    position: relative;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  & .e-ficha {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 48px;
+    color: var(--apoio);
+    font-size: 14px;
+    font-weight: 550;
+  }
+  /* A ficha tem 36 px à vista e 48 de toque. */
+  & .e-ficha::before {
+    content: '';
+    position: absolute;
+    inset: 6px 0;
+    border-radius: 10px;
+  }
+  & .e-ficha[data-atual] {
+    color: var(--sobre-superficie);
+  }
+  & .e-ficha[data-atual]::before {
+    background: var(--aceso);
+    box-shadow: var(--aceso-borda);
+  }
+  & .e-ficha button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 72px;
+    max-width: 180px;
+    height: 48px;
+    padding-inline: 14px;
+    border-radius: 10px;
+  }
+  & .e-ficha span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & .e-ficha button:focus-visible {
+    outline-offset: -4px;
+  }
+  & .e-ficha button + button {
+    justify-content: center;
+    min-width: 48px;
+    margin-left: -14px;
+    padding: 0;
+    color: var(--apoio);
+  }
+  & .e-ficha[data-atual] button + button {
+    color: inherit;
+  }
+  & .e-ficha button + button svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  /* O campo: solto sobre a mesa, encaixado nos sites */
+  & .casa .e-campo {
+    position: fixed;
+    z-index: 5;
+    top: calc(47dvh + 20px);
+    left: var(--margem);
+    width: var(--coluna);
+  }
+  & .barras-do-site .e-campo {
+    padding: 0 8px 6px;
+  }
+  & .s-campo,
+  & .barras-do-site .s-campo {
+    height: 48px;
+    padding-left: 14px;
+    border-radius: 11px;
+    background: var(--campo);
+    box-shadow: inset 0 0 0 1px var(--linha);
+  }
+  & .casa .e-campo .s-campo {
+    height: 56px;
+    padding-left: 18px;
+    border-radius: 15px;
+    background: var(--solta);
+    box-shadow: var(--solta-borda), var(--sombra);
+  }
+  & .casa .e-campo .s-campo button {
+    height: 56px;
+    width: 52px;
+  }
+  & .s-campo:has(input:focus-visible) {
+    outline: 2px solid var(--foco);
+    outline-offset: 0;
+  }
+
+  /* O que flutua */
+  /* O foco vai para a caixa ao abrir. Quem precisa do contorno são os itens. */
+  & .s-solta:focus-visible {
+    outline: none;
+  }
+  & .s-solta {
+    border-radius: 15px;
+    background: var(--solta);
+    box-shadow: var(--solta-borda), var(--sombra);
+  }
+  & .s-menu {
+    min-width: 252px;
+    padding: 5px;
+  }
+  & .s-item {
+    padding-inline: 12px;
+    border-radius: 11px;
+    font-weight: 500;
+  }
+  & .s-item > svg {
+    color: var(--apoio);
+  }
+  & .s-item[aria-checked='false'] .s-marca {
+    visibility: hidden;
+  }
+  & .s-item[data-highlighted] {
+    background: var(--aceso);
+    box-shadow: var(--aceso-borda);
+  }
+  & .s-item[data-highlighted] > svg {
+    color: inherit;
+  }
+  & .s-risco {
+    margin: 4px 0;
+  }
+  & .s-painel {
+    padding: 0 12px 12px;
+  }
+  /* Faixa de título, como a de uma janela. */
+  & .s-titulo {
+    margin: 0 -12px 4px;
+    padding: 13px 16px 12px;
+    border-bottom: 1px solid var(--linha);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  & .ajustes {
+    gap: 0;
+    font-size: 14.5px;
+    font-weight: 500;
+  }
+  & .ajustes small {
+    color: var(--apoio);
+    opacity: 1;
+  }
+  & .ajustes .linha + .linha {
+    border-top: 1px solid var(--linha);
+  }
+  & .ajustes .linha:has(small) {
+    padding-block: 9px;
+  }
+
+  & .s-chave {
+    width: 52px;
+    height: 30px;
+    border-radius: 10px;
+    background: var(--poco);
+    box-shadow: inset 0 0 0 1.5px var(--chave-fora);
+  }
+  & .s-chave::before {
+    border-radius: 10px;
+    background: var(--sobre-superficie);
+    transition-duration: 0.12s;
+  }
+  & .s-chave::after {
+    top: 5px;
+    left: 5px;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: var(--chave-fora);
+  }
+  & .s-chave:checked::after {
+    background: var(--solta);
+  }
+  & .s-opcoes {
+    border-radius: 12px;
+    background: var(--poco);
+    box-shadow: inset 0 0 0 1px var(--linha);
+  }
+  & .s-opcoes button {
+    border-radius: 9px;
+    color: var(--apoio);
+    font-weight: 550;
+  }
+  & .s-opcoes button[aria-checked='true'] {
+    color: var(--sobre-superficie);
+  }
+  & .s-opcoes button:disabled {
+    color: var(--desligado);
+    cursor: default;
+  }
+  & .s-opcoes-marca {
+    border-radius: 9px;
+    background: var(--aceso);
+    box-shadow: var(--aceso-borda);
+  }
+
+  /* Sobre os sites */
+  & .palco {
+    --barra: 106px;
+    --barra-baixo: 56px;
+  }
+  & .palco[data-deitado] {
+    --barra: 52px;
+  }
+  & .capa {
+    background: var(--mesa);
+  }
+  & .barras-do-site {
+    background: var(--painel);
+    box-shadow: 0 1px 0 var(--linha);
+  }
+  & .barras-do-site.embaixo {
+    box-shadow: none;
+  }
+  & .carga {
+    bottom: -2px;
+    height: 2px;
+  }
+  & .carga::before {
+    border-radius: 0;
+    background: var(--apoio);
+  }
+
+  /* Recados */
+  & .aviso p {
+    border-radius: 12px;
+    background: var(--solta);
+    color: var(--sobre-superficie);
+    box-shadow: var(--solta-borda), var(--sombra);
+    font-size: 14px;
+  }
+  & .medidas :is(textarea, button) {
+    border-radius: 11px;
+  }
+  & .medidas textarea {
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+
+  /* O movimento: curto e seco. As barras encostam, as guias se traçam e o rabo se monta anel por anel. */
+  &[data-animacoes='completas'] {
+    & .s-solta {
+      transition:
+        transform 0.26s var(--firme),
+        opacity 0.12s ease-out;
+    }
+    & .s-solta:is([data-starting-style], [data-ending-style]) {
+      transform: translateY(var(--de, 10px)) scale(0.97);
+    }
+    & .s-solta[data-side='bottom'] {
+      --de: -10px;
+    }
+    & .s-solta[data-ending-style] {
+      transition:
+        transform 0.14s ease-in,
+        opacity 0.12s ease-in;
+    }
+    & :is(.s-chave::after, .s-opcoes-marca) {
+      transition-duration: 0.24s;
+      transition-timing-function: var(--firme);
+    }
+    & :is(.s-grupo button:not([aria-disabled='true']) svg, .s-redondo > *) {
+      transition: transform 0.2s var(--firme);
+    }
+    & :is(.s-grupo button:not([aria-disabled='true']):active svg, .s-redondo:active > *) {
+      transform: scale(0.88);
+      transition-duration: 0.06s;
+    }
+
+    /* O site abre como um documento sobre a mesa. As barras já estão no lugar. */
+    & .capa {
+      transform: scale(0.94);
+      transition:
+        transform 0.3s var(--firme),
+        opacity 0.12s ease-out;
+    }
+    & .rolagem {
+      transform: scale(0.95);
+      transition:
+        transform 0.16s ease-in,
+        opacity 0.12s ease-in;
+    }
+    & .palco[data-aberto] .rolagem {
+      transform: none;
+      transition:
+        transform 0.32s var(--firme),
+        opacity 0.14s ease-out 0.03s;
+    }
+    & .barras-do-site {
+      transition:
+        transform 0.24s var(--firme),
+        opacity 0.12s linear;
+    }
+    & .palco:not([data-aberto]) .barras-do-site {
+      transform: none;
+      opacity: 0;
+    }
+
+    & .casa .barra-topo {
+      animation: e-encosta 0.34s var(--firme) backwards;
+      --de: -100%;
+    }
+    & .casa .barra-baixo {
+      animation: e-encosta 0.34s var(--firme) backwards;
+      --de: 100%;
+    }
+    & .casa .e-campo {
+      animation: e-pousa 0.34s var(--firme) 0.12s backwards;
+    }
+    & .guia:is([data-lado='alto'], [data-lado='base']) {
+      animation: e-traca-x 0.5s var(--firme) backwards;
+      transform-origin: left;
+    }
+    & .guia:is([data-lado='esquerda'], [data-lado='direita']) {
+      animation: e-traca-y 0.5s var(--firme) backwards;
+      transform-origin: top;
+    }
+    & .arte .solto {
+      animation: e-aparece 0.09s linear calc(0.14s + var(--i) * 0.026s) backwards;
+    }
+  }
+}
+:where([data-estilo='estudio']) .s-chave:checked::after {
+  transform: translateX(22px);
+}
+@keyframes e-encosta {
+  from {
+    transform: translateY(var(--de));
+  }
+}
+@keyframes e-pousa {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes e-traca-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes e-traca-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes e-aparece {
+  from {
+    opacity: 0;
+  }
+}
+
 /* ── Animações reduzidas e desligadas ───────────────────────────────────── */
 
 [data-animacoes='reduzidas'] {
@@ -860,7 +1440,8 @@ button {
   .s-campo,
   .s-grupo,
   .s-redondo,
-  .s-solta {
+  .s-solta,
+  .e-ficha[data-atual] {
     border: 1px solid;
   }
 }

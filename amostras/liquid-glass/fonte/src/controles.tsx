@@ -1,4 +1,4 @@
-// Os controles do painel de ajustes. O painel é o vidro; o que fica sobre ele é liso, nos dois estilos.
+// Os controles do painel de ajustes. O painel é o vidro; o que fica sobre ele é liso, em todos os estilos.
 
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from '@ui-sdk/react/segmented-control'
 

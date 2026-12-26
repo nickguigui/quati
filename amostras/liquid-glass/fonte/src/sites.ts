@@ -1,3 +1,4 @@
+import { paginaDaAba, type Navegacao } from './navegacao'
 import type { Tom } from './rabo'
 
 export type Site = {
@@ -109,3 +110,5 @@ export function siteDe(pagina: string): Site {
     texto: ['No navegador de verdade, um endereço abre o site, e um texto vai para a pesquisa.', 'Aqui, qualquer texto abre esta página. Toque em uma das páginas abaixo para ver como a barra fica sobre um site comprido.'],
   }
 }
+
+export const nomeDaAba = (a: Navegacao['abas'][number]) => (paginaDaAba(a) === 'inicio' ? 'Início' : siteDe(paginaDaAba(a)).nome)

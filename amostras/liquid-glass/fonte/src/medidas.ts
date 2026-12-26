@@ -1,11 +1,12 @@
 // Mede os quadros das animações de verdade, no aparelho da pessoa. Fica tudo na página: nada é enviado.
 
 import { motor } from './motor'
-import { nitidez } from './poupar'
+import { nitidez } from './ritmo'
 import { agora, mudar } from './preferencias'
 
 /** Uma animação é medida por este tempo, a partir do toque. */
 const JANELA = 700
+const NOMES = { vidro: 'vidro', simples: 'simples', montando: 'simples', estudio: 'estúdio' }
 type Medida = { vezes: number; fps: number; pior: number }
 const medidas = new Map<string, Medida>()
 export const marcos = { tela: 0, vidro: 0, toque: 0 }
@@ -49,10 +50,10 @@ export async function momento(nome: string, janela: number | Promise<unknown> = 
   const total = passos.reduce((a, b) => a + b, 0)
   const fps = (passos.length * 1000) / total
   const pior = Math.max(...passos)
-  const chave = fase === 'montando' ? nome : `${nome} (${fase})`
+  const chave = fase === 'montando' ? nome : `${nome} (${NOMES[fase]})`
   const m = medidas.get(chave) ?? { vezes: 0, fps: 0, pior: 0 }
   medidas.set(chave, { vezes: m.vezes + 1, fps: (m.fps * m.vezes + fps) / (m.vezes + 1), pior: Math.max(m.pior, pior) })
-  if (fase !== 'vidro' || agora().fase !== 'vidro') return
+  if (fase !== 'vidro' || agora().fase !== 'vidro' || agora().estudio) return
 
   // Ruim é a animação inteira aos trancos (menos de 60% de 60 quadros, ou 40% em tela mais rápida) ou
   // uma parada longa. Um quadro atrasado sozinho não conta. Duas vezes ruim, sem uma boa que compense, o
@@ -76,12 +77,12 @@ const segundos = (ms: number) => (ms ? `${(ms / 1000).toFixed(1).replace('.', ',
 
 export function relatorio() {
   const p = agora()
-  const escolha = { auto: 'automático', sim: 'escolha da pessoa', nao: p.troca ? 'troca automática' : 'escolha da pessoa' }[p.vidro]
+  const escolha = p.estudio ? 'escolha da pessoa' : { auto: 'automático', sim: 'escolha da pessoa', nao: p.troca ? 'troca automática' : 'escolha da pessoa' }[p.vidro]
   return [
-    'Qoto, amostra do vidro 3',
+    'Qoto, amostra 4',
     `Placa: ${motor.placa}`,
     `Tela: ${taxa} Hz, densidade ${devicePixelRatio.toFixed(2).replace('.', ',')}`,
-    `Estilo: ${p.fase === 'vidro' ? 'vidro' : 'simples'} (${escolha}${p.semVidro ? `, sem vidro: ${p.semVidro}` : ''})`,
+    `Estilo: ${NOMES[p.fase]} (${escolha}${p.semVidro ? `, sem vidro: ${p.semVidro}` : ''})`,
     `Troca: ${p.troca || 'não houve'}`,
     `Pontos do vidro ao mexer: ${nitidez.pontos().toFixed(1).replace('.', ',')}`,
     `Tela pronta: ${segundos(marcos.tela)}. Vidro na tela: ${segundos(marcos.vidro)}. Preparo: ${segundos(motor.preparo)}`,

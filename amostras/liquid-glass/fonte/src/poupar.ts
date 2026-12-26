@@ -7,10 +7,7 @@
 //    é desenhado.
 
 import type { GlassEngine, GlassLens, GlassView } from '@/components/liquid-glass/engine'
-
-/** Pontos por pixel em movimento. O segundo é para celular que não acompanha com o primeiro. */
-const PONTOS = [1.5, 1]
-export const nitidez = { degrau: 0, ultimo: PONTOS.length - 1, pontos: () => PONTOS[nitidez.degrau] }
+import { nitidez, ritmo } from './ritmo'
 
 let dentro = false
 let quadro = 0
@@ -104,6 +101,13 @@ const baixos = new Set<GlassView>()
 const IMOVEL = 200
 const NADA = 0.12
 
+/** Os passos são os mesmos do kit. Dizer a ele que não há movimento pularia etapas, e a primeira abertura sairia diferente. */
+function andar(step: GlassView['step'], dt: number, parado: boolean) {
+  let mexe = step(dt, parado)
+  for (let i = 0; ritmo.adiantar && mexe && i < 60; i++) mexe = step(1 / 60, parado)
+  return mexe
+}
+
 const forma = (m: GlassLens) => [m.left + m.cx, m.top + m.cy, m.hx, m.hy, m.blob?.x ?? 0, m.blob?.y ?? 0, m.blob?.hx ?? 0, m.blob?.hy ?? 0]
 
 // ── O motor ─────────────────────────────────────────────────────────────────
@@ -161,7 +165,7 @@ export function poupar(motor: GlassEngine, tela: HTMLCanvasElement) {
       const { step, lens } = v
       v.step = (dt, parado) => {
         comecar()
-        const mexe = step(dt, parado)
+        const mexe = andar(step, dt, parado)
         const dorme = mexe && !painel && !v.held && !v.dirty && eu.parado > 0 && performance.now() - eu.parado > IMOVEL && el.getAttribute('aria-expanded') !== 'true'
         return (eu.mexe = mexe && !dorme)
       }
@@ -198,7 +202,7 @@ export function poupar(motor: GlassEngine, tela: HTMLCanvasElement) {
       }
     } else {
       const { step } = v
-      v.step = (dt, parado) => (comecar(), step(dt, parado))
+      v.step = (dt, parado) => (comecar(), andar(step, dt, parado))
     }
     add(v)
   }

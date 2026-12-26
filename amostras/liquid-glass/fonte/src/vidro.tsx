@@ -71,12 +71,12 @@ export const vidro: Pecas = {
     </GlassButtonGroup>
   ),
 
-  Menu: ({ nome, lado, aberto, aoMudar, itens, children }) => (
-    <GlassMenu tempo="quick" open={aberto} onOpenChange={aoMudar}>
+  Menu: ({ nome, lado, aberto, aoMudar, escondido, itens, children }) => (
+    <GlassMenu tempo="quick" modal={escondido ? false : undefined} open={aberto} onOpenChange={aoMudar}>
       <GlassMenuTrigger aria-label={nome} className="w-12 px-0">
         {children}
       </GlassMenuTrigger>
-      <GlassMenuContent keepMounted side={lado} align="end" className="min-w-60">
+      <GlassMenuContent keepMounted finalFocus={escondido ? 'none' : undefined} side={lado} align="end" className="min-w-60">
         {itens.map((item, i) => {
           if (item.tipo === 'linha') return <GlassMenuSeparator key={i} />
           if (item.tipo === 'escolha')
@@ -110,12 +110,12 @@ export const vidro: Pecas = {
     </GlassMenu>
   ),
 
-  Painel: ({ nome, aberto, aoMudar, icone, children }) => (
+  Painel: ({ nome, aberto, aoMudar, escondido, icone, children }) => (
     <GlassPopover open={aberto} onOpenChange={aoMudar} from="top">
       <GlassPopoverTrigger aria-label={nome} className="w-12 px-0">
         {icone}
       </GlassPopoverTrigger>
-      <GlassPopoverContent keepMounted over="edge" align="end" className="w-[21.5rem]">
+      <GlassPopoverContent keepMounted finalFocus={escondido ? 'none' : undefined} over="edge" align="end" className="w-[21.5rem]">
         <GlassPopoverTitle>{nome}</GlassPopoverTitle>
         {children}
       </GlassPopoverContent>
