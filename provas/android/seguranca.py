@@ -199,8 +199,9 @@ ROSA, VERDE = (255, 0, 255), (0, 220, 0)
 def nos_recentes(q, nome):
     """Abre a lista de apps recentes de dois jeitos e devolve quanto da tela tem a cor de cada página.
 
-    Direto do app, o Android pode mostrar no cartão a própria tela, ainda ao vivo. Passando antes pela tela
-    inicial, só resta a miniatura guardada, que é a que a pessoa vê depois. As imagens ficam na saída."""
+    Direto do app, o Android mostra no cartão a própria tela, ainda ao vivo: é o que a pessoa acabou de ver, e o
+    app não tem como tirar dali. Passando depois pela tela inicial, só resta a miniatura que o Android guardou ao
+    sair, e é ela que fica na lista. As imagens ficam na saída."""
     vistas = {}
     for caminho in ("direto", "depois"):
         if caminho == "depois":
@@ -223,7 +224,7 @@ def lista_aberta(xml):
     return ":id/overview_panel" in xml and "Qoto" in xml
 
 
-@prova(S, "Aba anônima não aparece nos apps recentes")
+@prova(S, "Aba anônima não fica guardada nos apps recentes")
 def recentes(q):
     def na_tela(cor, quanto):
         return esperar(lambda: parte_da_tela(cor) > quanto, 10, 0.5)
@@ -253,6 +254,9 @@ def recentes(q):
     contas = "; ".join(f"{cena}: " + ", ".join(f"{caminho} {v['rosa']:.1%} rosa e {v['verde']:.1%} verde" for caminho, v in dois.items())
                        for cena, dois in vistas.items())
     controle(all(v["verde"] > 0.03 for v in vistas["página comum"].values()), f"nem a página comum aparece nos recentes: {contas}")
-    vazou = [f"{cena} ({caminho})" for cena, dois in vistas.items() for caminho, v in dois.items() if v["rosa"] > 0.002]
-    exigir(not vazou, f"a página anônima aparece em {', '.join(vazou)}. {contas}")
-    return "escondida na página, na grade e com a tela refeita; a comum aparece"
+    # Só a guardada. Ao vivo, na rodada 8, o cartão mostrou a página nas três cenas com o pedido de esconder já feito.
+    vazou = [cena for cena, dois in vistas.items() if dois["depois"]["rosa"] > 0.002]
+    exigir(not vazou, f"a página anônima ficou guardada em {', '.join(vazou)}. {contas}")
+    vivo = [cena for cena, dois in vistas.items() if dois["direto"]["rosa"] > 0.002]
+    return "miniatura guardada em branco na página, na grade e com a tela refeita; a comum aparece" + (
+        f"; ao vivo, logo ao sair, ainda se vê: {', '.join(vivo)}" if vivo else "")

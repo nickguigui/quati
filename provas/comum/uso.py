@@ -161,7 +161,8 @@ def download_desligado(q):
         site = q.abrir(A + "/nada.html")
         fim = baixar(q, site, "/lento?nome=desligado.bin")
         exigir(fim and fim["estado"] == "cancelada", f"o download seguiu: {fim}")
-        exigir(q.em_downloads() == antes, f"sobrou arquivo: {sorted(set(q.em_downloads()) - set(antes))}")
+        # O aviso de cancelada pode sair um instante antes de o arquivo ser apagado.
+        exigir(esperar(lambda: q.em_downloads() == antes, 6), f"sobrou arquivo: {sorted(set(q.em_downloads()) - set(antes))}")
         exigir(q.achar("button", "geral.ligar"), "o app não avisou")
     finally:
         q.cmd("funcao_ligar", id="downloads", ligada=True)

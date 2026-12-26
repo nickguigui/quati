@@ -255,6 +255,7 @@ O que já se sabe que não funciona, ou funciona pela metade. Nada aqui é surpr
 - Limpar a memória de uma aba que dormiu podia dar um engasgo na aba da frente. No emulador não deu: a maior pausa foi de 72 ms, igual à de sempre ali. Falta sentir no celular.
 - Fechar uma aba pesada pode deixar memória presa até o motor resolver limpar.
 - O WebView manda o nome do app a todo site (`X-Requested-With`), e não há jeito oficial de desligar.
+- A aba anônima sai em branco na lista de apps recentes. Mas, ao abrir a lista direto da página, o Android mostra a própria tela ainda ao vivo, até a pessoa sair do app.
 - Se o sistema matar o app com uma aba anônima aberta, os dados dela só somem na próxima abertura.
 
 **Arquivos HTML**
