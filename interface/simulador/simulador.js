@@ -101,7 +101,14 @@
     for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) ouvir.call(window, t, doSite, { capture: true, passive: false })
   }
 
+  // Desenhar a foto pesa na linha da interface, e no aparelho quem faz isso é o plugin: guardada, não atrapalha as medidas.
+  const fotosProntas = new Map()
   const foto = (aba, largura) => {
+    const chave = `${aba.urls[aba.onde]} ${largura} ${innerWidth}x${innerHeight}`
+    if (!fotosProntas.has(chave)) fotosProntas.set(chave, desenharFoto(aba, largura))
+    return fotosProntas.get(chave)
+  }
+  const desenharFoto = (aba, largura) => {
     const tela = document.createElement('canvas')
     const r = palco.getBoundingClientRect()
     const forma = r.width ? r.height / r.width : 1.4
@@ -327,6 +334,7 @@
     },
     'plugin:paginas|foto': ({ aba: n, largura }) => ({ foto: n === ativa ? foto(aba(n), largura) : '' }),
     'plugin:paginas|responder': (r) => void (pedidos.delete(r.pedido), sim.respostas.push(r)),
+    'plugin:paginas|barra_do_sistema': () => ({}),
     'plugin:paginas|layout': (b) => ((barras = b), arrumar()),
     'plugin:paginas|areas': ({ retangulos }) => void (areas = retangulos),
     'plugin:paginas|menu_abrir': ({ tecnica }) => {

@@ -10,10 +10,10 @@ import { useEffect, useId, useLayoutEffect, type RefObject } from 'react'
 import { SUMIU } from '../movimento/molas'
 import { paginas } from '../ponte/paginas'
 import type { Retangulo } from '../ponte/tipos'
-import { abaAtual, abas, motorEmDia, segurarSite, sincronizar, siteNoMotor } from './abas'
+import { abaAtual, abas, estaAnonimo, motorEmDia, segurarSite, sincronizar, siteNoMotor } from './abas'
 import { soOMaisNovo } from './fila'
 import { criarLoja, usar } from './loja'
-import { alturaDasBarras, SITES_NA_FRENTE, tela } from './tela'
+import { aberto, alturaDasBarras, SITES_NA_FRENTE, tela } from './tela'
 
 type Frente = {
   /** O que está aberto por cima da página. */
@@ -129,6 +129,20 @@ export function siteAVista() {
   return abas.ler().vista === 'pagina' && !!aba && !aba.erro && !aba.caida
 }
 
+const ESCURO = matchMedia('(prefers-color-scheme: dark)')
+const mandarBarra = soOMaisNovo((escura: boolean) => paginas.barraDoSistema(escura))
+let ultimaBarra: boolean | null = null
+
+/** O relógio do Android fica por cima da interface, e só ela sabe a cor que está atrás dele. */
+function acertarBarra() {
+  // A aba anônima é escura nos dois temas. As telas inteiras a cobrem, e seguem o tema do aparelho.
+  const escura = ESCURO.matches || (estaAnonimo(abas.ler()) && !aberto.ler().tela)
+  if (escura === ultimaBarra) return
+  ultimaBarra = escura
+  void mandarBarra(escura)
+}
+if (!SITES_NA_FRENTE) ESCURO.addEventListener('change', acertarBarra)
+
 const TELA_TODA: Retangulo[] = [[0, 0, 10000, 10000]]
 
 function acertar() {
@@ -148,6 +162,7 @@ function acertar() {
     void mandarLayout({ cima: barras.cima, baixo })
   }
   if (SITES_NA_FRENTE) return
+  acertarBarra()
 
   const { margens: m, largura, altura } = t
   const fundo = Math.max(m.baixo, m.teclado) + barras.baixo
@@ -171,6 +186,7 @@ export function Frente() {
   usar(tela, (t) => t)
   usar(abas, (e) => e)
   usar(frente, (f) => f)
+  usar(aberto, (a) => a.tela)
   useLayoutEffect(acertar)
   return null
 }

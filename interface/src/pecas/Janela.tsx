@@ -2,10 +2,12 @@
 
 import { useIsPresent } from 'motion/react'
 import * as m from 'motion/react-m'
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { useDeferredValue, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { avisos } from '../estado/avisos'
 import { useMovimento } from '../estado/config'
 import { useFrente } from '../estado/frente'
+import { usar } from '../estado/loja'
 import { useCamada, useFoco } from '../estado/pilha'
 import { ultimoToque } from '../estado/tela'
 import { Voltar } from '../marca/icones'
@@ -19,7 +21,8 @@ function useJanela(aoFechar: () => void) {
   const atras = useCamada(presente, aoFechar, true)
   useFoco(presente, alvo)
   const movimento = useMovimento()
-  return { alvo, pronta, parada: atras || !presente, ...movimento }
+  const aviso = usar(avisos, (a) => a.altura)
+  return { alvo, aviso, pronta, parada: atras || !presente, ...movimento }
 }
 
 type PropsDaTela = { titulo: string; aoVoltar: () => void; acao?: ReactNode; children: ReactNode }
@@ -27,7 +30,9 @@ type PropsDaTela = { titulo: string; aoVoltar: () => void; acao?: ReactNode; chi
 /** Ocupa tudo e nasce de onde foi o toque. */
 export function TelaInteira({ titulo, aoVoltar, acao, children }: PropsDaTela) {
   const t = useT()
-  const { alvo, pronta, parada, move, entrar, sair } = useJanela(aoVoltar)
+  const { alvo, aviso, pronta, parada, move, entrar, sair } = useJanela(aoVoltar)
+  // A moldura responde ao toque no primeiro quadro. O conteúdo entra em pedaços, enquanto ela ainda aparece.
+  const cheia = useDeferredValue(true, false)
   const [transformOrigin] = useState(() => `${ultimoToque.x}px ${ultimoToque.y}px`)
   const fora = { opacity: 0, transform: `scale(${move ? 0.88 : 1})` }
   return (
@@ -38,7 +43,7 @@ export function TelaInteira({ titulo, aoVoltar, acao, children }: PropsDaTela) {
       aria-label={titulo}
       tabIndex={-1}
       inert={parada}
-      style={{ transformOrigin }}
+      style={{ transformOrigin, paddingBottom: aviso && `calc(var(--m-fundo) + ${aviso}px)` }}
       initial={fora}
       animate={pronta ? { opacity: 1, transform: 'scale(1)' } : fora}
       exit={{ ...fora, transition: sair }}
@@ -53,7 +58,7 @@ export function TelaInteira({ titulo, aoVoltar, acao, children }: PropsDaTela) {
         {acao}
       </header>
       <div className="rola min-h-0 flex-1">
-        <div className="mx-auto w-full max-w-leitura pt-1 pb-[calc(var(--m-fundo)+24px)]">{children}</div>
+        <div className="mx-auto w-full max-w-leitura pt-1 pb-[calc(var(--m-fundo)+24px)]">{cheia && children}</div>
       </div>
     </m.div>
   )
@@ -63,7 +68,7 @@ type PropsDoDialogo = { titulo: ReactNode; aoFechar: () => void; children?: Reac
 
 export function Dialogo({ titulo, aoFechar, children, botoes, urgente }: PropsDoDialogo) {
   const id = useId()
-  const { alvo, pronta, parada, move, entrar, sair } = useJanela(aoFechar)
+  const { alvo, aviso, pronta, parada, move, entrar, sair } = useJanela(aoFechar)
   const fora = { opacity: 0, transform: `scale(${move ? 0.86 : 1})` }
   // Fora da tela que o abriu: ela fica `inert`, e o diálogo não pode ficar junto.
   return createPortal(
@@ -76,11 +81,13 @@ export function Dialogo({ titulo, aoFechar, children, botoes, urgente }: PropsDo
         aria-labelledby={id}
         tabIndex={-1}
         inert={parada}
+        // Fica no meio: o que perde embaixo para o aviso, perde em cima também.
+        style={{ maxHeight: `calc(100% - ${2 * aviso}px)` }}
         initial={fora}
         animate={pronta ? { opacity: 1, transform: 'scale(1)' } : fora}
         exit={{ ...fora, transition: sair }}
         transition={entrar}
-        className="relative flex max-h-full w-full max-w-[400px] flex-col rounded-painel bg-superficie p-2 text-texto shadow-barra outline-none"
+        className="relative flex w-full max-w-[400px] flex-col rounded-painel bg-superficie p-2 text-texto shadow-barra outline-none"
       >
         <div className="rola min-h-0 px-3.5 pt-3 pb-2">
           <h2 id={id} className="text-titulo font-semibold">

@@ -1,16 +1,18 @@
-import { AnimatePresence, useIsPresent } from 'motion/react'
+import { useIsPresent } from 'motion/react'
 import * as m from 'motion/react-m'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef } from 'react'
 import { abaNova, abrirAba, chegarNaGrade, fecharGrade } from '../../acoes'
 import { abas, fechar, type Aba } from '../../estado/abas'
 import { useMovimento } from '../../estado/config'
 import { aparar, maquina } from '../../estado/endereco'
 import { fotos } from '../../estado/fotos'
 import { useFrente } from '../../estado/frente'
+import { avisos } from '../../estado/avisos'
 import { usar } from '../../estado/loja'
 import { useCamada, useFoco } from '../../estado/pilha'
 import { aberto, alturaDasBarras, areaDaPagina, tela } from '../../estado/tela'
 import { AbaAnonima, Fechar, Mais } from '../../marca/icones'
+import { guardarLugares } from '../../movimento/lugares'
 import { Botao, BotaoIcone } from '../../pecas/Botao'
 import { IconeDoSite } from '../../pecas/Lista'
 import { useT } from '../../textos'
@@ -26,16 +28,33 @@ export function Grade() {
   useCamada(presente, fecharGrade)
   useFoco(presente, alvo)
 
+  // No primeiro quadro vão só os contornos. O que há dentro dos cartões entra em pedaços, enquanto a grade ainda aparece.
+  const cheia = useDeferredValue(true, false)
+
   useLayoutEffect(() => {
     if (!pronta) return
-    alvo.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
-    chegarNaGrade()
+    alvo.current?.querySelector('[data-atual]')?.scrollIntoView({ block: 'nearest' })
+    // A página encolhe a partir do quadro seguinte: montar as duas coisas no mesmo dava um tranco.
+    const quadro = requestAnimationFrame(chegarNaGrade)
+    return () => cancelAnimationFrame(quadro)
   }, [pronta])
+
+  const cartoes = useRef<HTMLUListElement>(null)
+  const arrumar = useRef<(() => void) | null>(null)
+  const tirar = useCallback((id: number, cartao: HTMLElement) => {
+    arrumar.current = guardarLugares(cartoes.current!, cartao)
+    fechar(id)
+  }, [])
+  useLayoutEffect(() => {
+    arrumar.current?.()
+    arrumar.current = null
+  }, [lista])
 
   useEffect(() => {
     if (!lista.length) aberto.mudar({ grade: false })
   }, [lista.length])
 
+  const aviso = usar(avisos, (a) => a.altura)
   const barras = alturaDasBarras(medidas)
   const { largura, altura } = areaDaPagina(medidas)
   // A página já chegou no lugar dela: a grade some de uma vez, para não aparecer através da foto.
@@ -54,7 +73,7 @@ export function Grade() {
       style={{
         visibility: coberta ? 'hidden' : 'visible',
         paddingTop: `calc(var(--m-cima) + ${barras.cima}px)`,
-        paddingBottom: `calc(var(--m-fundo) + ${barras.baixo}px)`,
+        paddingBottom: `calc(var(--m-fundo) + ${barras.baixo + aviso}px)`,
         // Rola até a aba da vez sem deixá-la atrás das barras.
         scrollPadding: `calc(var(--m-cima) + ${barras.cima + 64}px) 0 calc(var(--m-fundo) + ${barras.baixo + 16}px)`,
       }}
@@ -68,34 +87,49 @@ export function Grade() {
             {t('abas.nova')}
           </Botao>
         </div>
-        <m.ul layoutScroll className="grid grid-cols-[repeat(auto-fill,minmax(min(152px,100%),1fr))] gap-3 pb-4 deitado:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
-          <AnimatePresence mode="popLayout" initial={false}>
-            {lista.map((aba) => (
-              <Cartao key={aba.id} aba={aba} atual={aba.id === atual} formato={Math.min(1.35, Math.max(0.6, altura / largura))} />
-            ))}
-          </AnimatePresence>
-        </m.ul>
+        <ul ref={cartoes} className="relative grid grid-cols-[repeat(auto-fill,minmax(min(152px,100%),1fr))] gap-3 pb-4 deitado:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
+          {lista.map((aba) => (
+            <Cartao key={aba.id} aba={aba} atual={aba.id === atual} formato={Math.min(1.35, Math.max(0.6, altura / largura))} cheio={cheia} aoFechar={tirar} />
+          ))}
+        </ul>
       </div>
     </m.div>
   )
 }
 
-function Cartao({ aba, atual, formato, ref }: { aba: Aba; atual: boolean; formato: number; ref?: React.Ref<HTMLLIElement> }) {
+/** Só se redesenha se a aba dele mudar: com trinta abas, redesenhar todas a cada toque engasga o celular. */
+const Cartao = memo(function Cartao({ cheio, ...resto }: PropsDoCartao & { cheio: boolean }) {
+  const { aba, atual, formato } = resto
+  return (
+    <li
+      data-anonima={aba.anonima || undefined}
+      data-atual={atual || undefined}
+      // Fora da tela, o cartão só guarda o lugar dele. O tamanho é o de um cartão no celular.
+      style={{ contentVisibility: 'auto', containIntrinsicSize: `auto 160px auto ${Math.round(160 * formato + 48)}px` }}
+      className={`relative overflow-hidden rounded-item bg-superficie text-texto ${atual ? 'outline-3 outline-destaque' : ''}`}
+    >
+      {cheio ? (
+        <Dentro {...resto} />
+      ) : (
+        <>
+          <div data-cartao={aba.id} className="bg-campo" style={{ aspectRatio: 1 / formato }} />
+          <div className="min-h-toque" />
+        </>
+      )}
+    </li>
+  )
+})
+
+type PropsDoCartao = { aba: Aba; atual: boolean; formato: number; aoFechar: (id: number, cartao: HTMLElement) => void }
+
+function Dentro({ aba, atual, formato, aoFechar }: PropsDoCartao) {
   const t = useT()
-  const { move, entrar, sair } = useMovimento()
   const foto = usar(fotos, (f) => f.de.get(aba.id))
   const titulo = aparar(aba.arquivo || aba.titulo || maquina(aba.url) || t('abas.sem_titulo'), 120)
   const dorme = !aba.nativa && aba.arquivo === null && !aba.carregando && !aba.caida
   const nome = [titulo, aba.anonima && t('anonima.marca'), dorme && t('abas.dormindo'), atual && t('abas.atual')].filter(Boolean).join('. ')
   return (
-    <m.li
-      ref={ref}
-      layout={move ? 'position' : false}
-      exit={{ opacity: 0, scale: move ? 0.8 : 1, transition: sair }}
-      transition={entrar}
-      data-anonima={aba.anonima || undefined}
-      className={`relative overflow-hidden rounded-item bg-superficie text-texto ${atual ? 'outline-3 outline-destaque' : ''}`}
-    >
+    <>
       <button type="button" aria-label={nome} aria-current={atual || undefined} onClick={() => abrirAba(aba.id)} className="aperta-pouco foco-dentro block w-full rounded-item text-left">
         <span data-cartao={aba.id} className="block overflow-hidden rounded-t-item bg-campo" style={{ aspectRatio: 1 / formato }}>
           {foto ? (
@@ -113,11 +147,11 @@ function Cartao({ aba, atual, formato, ref }: { aba: Aba; atual: boolean; format
         </span>
       </button>
       {/* Fica sobre a foto: o fundo próprio garante que dá para ver. */}
-      <BotaoIcone nome={t('abas.fechar', { titulo })} className="absolute! top-0 right-0" onClick={() => fechar(aba.id)}>
+      <BotaoIcone nome={t('abas.fechar', { titulo })} className="absolute! top-0 right-0" onClick={(e) => aoFechar(aba.id, e.currentTarget.closest('li')!)}>
         <span className="grid size-8 place-items-center rounded-full bg-superficie shadow-marca">
           <Fechar />
         </span>
       </BotaoIcone>
-    </m.li>
+    </>
   )
 }

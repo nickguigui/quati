@@ -3,7 +3,7 @@
 // Cada aba tem um número daqui (`id`), que não muda, e o do motor (`nativa`), que só existe
 // enquanto a página está aberta lá.
 
-import { app, codigoDoErro } from '../ponte/app'
+import { app } from '../ponte/app'
 import { paginas } from '../ponte/paginas'
 import type { EventoPagina, Evento } from '../ponte/tipos'
 import { avisar, avisarErro } from './avisos'
@@ -144,9 +144,7 @@ async function carregar(id: number, url: string) {
     // Fecharam a aba enquanto ela abria.
     if (resposta && !achar(id)) void emOrdem(() => paginas.fechar(resposta.aba)).catch(() => {})
   } catch (e) {
-    const codigo = codigoDoErro(e)
-    if (codigo === 'motor_antigo') aberto.mudar({ motorAntigo: true })
-    else avisarErro(e)
+    avisarErro(e)
     if (aba.nativa || aba.url) mudarAba(id, { carregando: false, url: aba.url })
     else descartar(id)
   }

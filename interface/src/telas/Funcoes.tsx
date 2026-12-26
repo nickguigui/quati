@@ -44,7 +44,7 @@ export function Funcoes() {
           <div className="px-1 pt-1" aria-live="polite">
             {pacote ? (
               <>
-                <p className="mt-2 mb-2 flex flex-wrap items-center justify-between gap-x-3">
+                <p className="mt-2 mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
                   {t(`pacote.${pacote}_nota`)}
                   <Rabo pacote={pacote} />
                 </p>

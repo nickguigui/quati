@@ -28,6 +28,8 @@ async function abrir(comando: () => Promise<{ aba?: number; nome?: string } | nu
     await reler()
   } catch (e) {
     avisarErro(e)
+    // O arquivo pode ter sido guardado antes de a aba falhar.
+    void reler().catch(() => {})
   }
 }
 
@@ -88,7 +90,7 @@ function Conteudo() {
 }
 
 function NoMenu() {
-  return <ItemDeMenu icone={<Pasta />} nome={useT()('player.menu')} aoTocar={() => abrirTela('player_html')} />
+  return <ItemDeMenu icone={<Arquivo />} nome={useT()('player.menu')} aoTocar={() => abrirTela('player_html')} />
 }
 
 function Tela() {

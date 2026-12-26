@@ -20,6 +20,25 @@ body {
   transition: background-color var(--esmaecer), color var(--esmaecer), box-shadow var(--esmaecer), opacity var(--esmaecer);
 }
 
+/* Uma peça vira a outra: a primeira sai girando e a segunda chega no mesmo giro. */
+.vira > * {
+  transition: transform var(--mola), opacity var(--esmaecer);
+}
+.vira > :last-child,
+.vira[data-aberto] > :first-child {
+  opacity: 0;
+}
+.vira > :last-child {
+  transform: rotate(calc(-1 * var(--giro))) scale(var(--miudo));
+}
+.vira[data-aberto] > :first-child {
+  transform: rotate(var(--giro)) scale(var(--miudo));
+}
+.vira[data-aberto] > :last-child {
+  opacity: 1;
+  transform: none;
+}
+
 /* O domínio comprido perde o começo, e não o fim: é o fim que diz de quem é o site. */
 .dominio {
   display: flex;

@@ -8,6 +8,7 @@ import { usar } from '../estado/loja'
 import { aberto, alturaDasBarras, tela } from '../estado/tela'
 import * as I from '../marca/icones'
 import { BotaoIcone } from '../pecas/Botao'
+import { SimboloDoMenu } from '../pecas/SimboloDoMenu'
 import { useT } from '../textos'
 import { Campo } from './Campo'
 
@@ -88,8 +89,6 @@ function Navegar() {
 }
 
 function Lado({ capsula }: { capsula: string }) {
-  const t = useT()
-  const menu = usar(aberto, (a) => a.menu)
   const BotaoDeAbas = useModulo('abas')?.NaBarra
   return (
     <>
@@ -99,12 +98,20 @@ function Lado({ capsula }: { capsula: string }) {
         </div>
       )}
       <div className={`${capsula} relative`}>
-        <BotaoIcone nome={t('barra.menu')} data-abre-menu aria-haspopup="menu" aria-expanded={menu} onClick={() => aberto.mudar({ menu: !menu })}>
-          <I.Menu />
-        </BotaoIcone>
+        <BotaoDoMenu />
         <Anel />
       </div>
     </>
+  )
+}
+
+function BotaoDoMenu() {
+  const t = useT()
+  const menu = usar(aberto, (a) => a.menu)
+  return (
+    <BotaoIcone nome={t('barra.menu')} data-abre-menu aria-haspopup="menu" aria-expanded={menu} onClick={() => aberto.mudar({ menu: !menu })}>
+      <SimboloDoMenu aberto={menu} />
+    </BotaoIcone>
   )
 }
 

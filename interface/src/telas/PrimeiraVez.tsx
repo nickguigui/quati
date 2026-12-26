@@ -1,6 +1,7 @@
 import { AnimatePresence, useIsPresent } from 'motion/react'
 import * as m from 'motion/react-m'
 import { useRef, useState } from 'react'
+import { avisos } from '../estado/avisos'
 import { config, mudarConfig, useMovimento } from '../estado/config'
 import { useFrente } from '../estado/frente'
 import { aplicarPacote, PACOTES, pacoteDe } from '../estado/funcoes'
@@ -27,6 +28,7 @@ function Passos() {
   const presente = useIsPresent()
   const { move, entrar, sair } = useMovimento()
   const [n, setN] = useState(0)
+  const aviso = usar(avisos, (a) => a.altura)
   const alvo = useRef<HTMLDivElement>(null)
   const passo = PASSOS[n]!
   const acabar = () => void mudarConfig({ primeiraVez: false })
@@ -56,7 +58,7 @@ function Passos() {
               </div>
             </m.div>
           </div>
-          <footer className="flex flex-wrap justify-between gap-2 border-t border-risco px-borda pt-3 pb-[calc(var(--m-fundo)+12px)]">
+          <footer className="flex flex-wrap justify-between gap-2 border-t border-risco px-borda pt-3" style={{ paddingBottom: `calc(var(--m-fundo) + ${12 + aviso}px)` }}>
             <Botao tipo="leve" className="-ml-2" onClick={seguir}>
               {t('primeira.pular')}
             </Botao>

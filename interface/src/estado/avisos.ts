@@ -1,11 +1,13 @@
 import { codigoDoErro } from '../ponte/app'
 import type { Chave, Dados } from '../textos'
 import { criarLoja } from './loja'
+import { aberto } from './tela'
 
 /** Guarda a chave, e não a frase: se o idioma mudar, o aviso muda junto. */
 export type Aviso = { id: number; chave: Chave; dados?: Dados; acao?: { chave: Chave; aoTocar: () => void }; fica?: boolean }
 
-export const avisos = criarLoja<{ atual: Aviso | null }>({ atual: null })
+/** `altura` é o que o aviso ocupa embaixo: as janelas abrem espaço, para ele não cobrir o que se toca. */
+export const avisos = criarLoja<{ atual: Aviso | null; altura: number }>({ atual: null, altura: 0 })
 
 let proximo = 1
 /** Um por vez. O novo toma o lugar do anterior. */
@@ -36,4 +38,8 @@ const ERROS = {
 } as const satisfies Record<string, Chave>
 
 export const chaveDoErro = (e: unknown): Chave => ERROS[codigoDoErro(e) as keyof typeof ERROS] ?? 'erro.falha_interna'
-export const avisarErro = (e: unknown) => avisar(chaveDoErro(e))
+export function avisarErro(e: unknown) {
+  // Este não se resolve tentando de novo: tem uma janela só dele, que explica e leva à atualização.
+  if (codigoDoErro(e) === 'motor_antigo') aberto.mudar({ motorAntigo: true })
+  else avisar(chaveDoErro(e))
+}

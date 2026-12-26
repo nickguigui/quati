@@ -1,6 +1,6 @@
 import { AnimatePresence, useIsPresent } from 'motion/react'
 import * as m from 'motion/react-m'
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { Fragment, useRef, useState, type KeyboardEvent } from 'react'
 import { useMovimento } from '../estado/config'
 import { useFrente } from '../estado/frente'
 import { useModulos } from '../estado/funcoes'
@@ -18,6 +18,12 @@ export function Menu() {
 }
 
 const fechar = () => aberto.mudar({ menu: false })
+
+/** Entre riscos: o que abre aba, os favoritos sozinhos e o resto do que foi guardado. */
+const GRUPO: Partial<Record<string, number>> = { abas: 0, anonima: 0, favoritos: 1 }
+
+/** Abaixo desta altura, o menu inteiro não cabe em uma coluna. */
+const BAIXO = 480
 
 /** Nasce do botão e volta para ele. Reaberto no meio do caminho, segue de onde está. */
 function Solto() {
@@ -38,8 +44,16 @@ function Solto() {
   const transformOrigin = `calc(100% - ${botao.largura / 2}px) ${deitado ? '-28px' : 'calc(100% + 28px)'}`
   const fora = { opacity: 0, transform: `scale(${move ? 0.3 : 1})` }
 
-  const dePagina = modulos.filter(({ id }) => id === 'abas' || id === 'anonima')
-  const guardados = modulos.filter(({ id }) => id !== 'abas' && id !== 'anonima')
+  const grupos = [
+    ...[0, 1, 2].map((n) => modulos.filter(({ id }) => (GRUPO[id] ?? 2) === n).flatMap(({ id, NoMenu }) => (NoMenu ? [<NoMenu key={id} />] : []))),
+    [
+      <ItemDeMenu key="funcoes" icone={<Funcoes />} nome={t('funcoes.titulo')} aoTocar={() => abrirTela('funcoes')} />,
+      <ItemDeMenu key="ajustes" icone={<Ajustes />} nome={t('ajustes.titulo')} aoTocar={() => abrirTela('ajustes')} />,
+    ],
+  ].filter((g) => g.length)
+  // Com o celular deitado não cabe em pé, e o corte escondia Funções e Ajustes sem avisar.
+  const meio = espaco < BAIXO ? Math.ceil(grupos.length / 2) : grupos.length
+  const colunas = [grupos.slice(0, meio), grupos.slice(meio)].filter((c) => c.length)
 
   return (
     <>
@@ -57,12 +71,18 @@ function Solto() {
         transition={entrar}
         className={`rola fixed z-30 w-max max-w-[calc(100vw-16px)] min-w-60 rounded-painel bg-superficie p-1.5 text-texto shadow-barra outline-none ${presente ? '' : 'pointer-events-none'}`}
       >
-        {dePagina.map(({ id, NoMenu }) => NoMenu && <NoMenu key={id} />)}
-        {dePagina.length > 0 && <Risco />}
-        {guardados.map(({ id, NoMenu }) => NoMenu && <NoMenu key={id} />)}
-        {guardados.some((g) => g.NoMenu) && <Risco />}
-        <ItemDeMenu icone={<Funcoes />} nome={t('funcoes.titulo')} aoTocar={() => abrirTela('funcoes')} />
-        <ItemDeMenu icone={<Ajustes />} nome={t('ajustes.titulo')} aoTocar={() => abrirTela('ajustes')} />
+        <div className="flex">
+          {colunas.map((coluna, c) => (
+            <div key={c} className="min-w-0 flex-auto">
+              {coluna.map((grupo, i) => (
+                <Fragment key={grupo[0]!.key}>
+                  {i > 0 && <Risco />}
+                  {grupo}
+                </Fragment>
+              ))}
+            </div>
+          ))}
+        </div>
       </m.div>
     </>
   )

@@ -42,17 +42,27 @@ export const MOVIMENTOS: Record<Animacoes, Movimento> = {
   desligadas: { nivel: 'desligadas', move: false, entrar: NADA, sair: NADA },
 }
 
+const temLinear = () => CSS.supports('transition-timing-function', 'linear(0, 1)')
+/** `linear()` só existe do motor 113 em diante; antes disso vai uma curva parecida. */
+const emCss = ({ visualDuration, bounce }: { visualDuration: number; bounce: number }) =>
+  temLinear() ? String(spring(visualDuration, bounce)) : `${visualDuration * 1000}ms cubic-bezier(.3, 1.3, .6, 1)`
+
+/** Uma mola para `Element.animate`, que move muitas peças sem criar nada no JavaScript para cada uma. */
+export function emQuadros(mola: { visualDuration: number; bounce: number }): KeyframeAnimationOptions {
+  const [duracao, ...curva] = emCss(mola).split(' ')
+  return { duration: parseFloat(duracao!), easing: curva.join(' ') }
+}
+
 /**
- * As mesmas molas para o que o CSS move sozinho, como o botão sob o dedo. `linear()` só existe do
- * motor 113 em diante; antes disso vai uma curva parecida.
+ * As mesmas molas para o que o CSS move sozinho, como o botão sob o dedo.
  */
 export function levarAoCss(raiz: HTMLElement, { move }: Movimento) {
-  const temLinear = CSS.supports('transition-timing-function', 'linear(0, 1)')
-  const css = ({ visualDuration, bounce }: { visualDuration: number; bounce: number }) =>
-    !move ? '0s' : temLinear ? String(spring(visualDuration, bounce)) : `${visualDuration}s cubic-bezier(.3, 1.3, .6, 1)`
+  const css = (mola: Parameters<typeof emCss>[0]) => (move ? emCss(mola) : '0s')
   raiz.style.setProperty('--mola', css(MOLAS.fluida))
   raiz.style.setProperty('--mola-rapida', css(MOLAS.rapida))
   raiz.style.setProperty('--aperto', move ? '0.9' : '1')
   raiz.style.setProperty('--aperto-pouco', move ? '0.97' : '1')
+  raiz.style.setProperty('--giro', move ? '90deg' : '0deg')
+  raiz.style.setProperty('--miudo', move ? '0.3' : '1')
   raiz.style.setProperty('--esmaecer', `${ESMAECER.duration}s linear`)
 }

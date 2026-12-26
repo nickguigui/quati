@@ -1,6 +1,6 @@
-import { AnimatePresence } from 'motion/react'
+import { AnimatePresence, useIsPresent } from 'motion/react'
 import * as m from 'motion/react-m'
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { avisos, tirarAviso, type Aviso as TipoAviso } from '../estado/avisos'
 import { useMovimento } from '../estado/config'
 import { aparar } from '../estado/endereco'
@@ -30,10 +30,16 @@ function Tira({ aviso }: { aviso: TipoAviso }) {
   const t = useT()
   const { move, entrar, sair } = useMovimento()
   const medidas = usar(tela, (e) => e)
-  // Acima das telas e dos diálogos, mas não do menu, que nasce no mesmo canto.
-  const altura = useTemJanela() ? 'z-60' : 'z-25'
+  const presente = useIsPresent()
+  // Uma janela cobre as barras, e o aviso desce para o lugar delas. O menu nasce no mesmo canto e passa na frente.
+  const janela = useTemJanela()
   const caixa = useRef<HTMLDivElement>(null)
-  usePeca(caixa, aviso.id)
+  usePeca(caixa, `${aviso.id} ${janela}`)
+  useLayoutEffect(() => {
+    if (!presente) return
+    avisos.mudar({ altura: caixa.current!.offsetHeight })
+    return () => avisos.mudar({ altura: 0 })
+  }, [aviso, medidas, presente])
   useEffect(() => {
     if (aviso.fica) return
     const relogio = setTimeout(() => tirarAviso(aviso.id), aviso.acao ? TEMPO_COM_BOTAO : TEMPO)
@@ -46,8 +52,8 @@ function Tira({ aviso }: { aviso: TipoAviso }) {
     // Quem é medido é a caixa parada, e não a peça que se move dentro dela.
     <div
       ref={caixa}
-      className={`pointer-events-none fixed right-[calc(var(--m-dir)+8px)] left-[calc(var(--m-esq)+8px)] mx-auto max-w-[520px] py-2 ${altura}`}
-      style={{ bottom: `calc(var(--m-fundo) + ${alturaDasBarras(medidas).baixo}px)` }}
+      className={`pointer-events-none fixed right-[calc(var(--m-dir)+8px)] left-[calc(var(--m-esq)+8px)] mx-auto max-w-[520px] py-2 ${janela ? 'z-60' : 'z-25'}`}
+      style={{ bottom: `calc(var(--m-fundo) + ${janela ? 0 : alturaDasBarras(medidas).baixo}px)` }}
     >
       <m.div
         initial={fora}

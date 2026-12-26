@@ -24,6 +24,7 @@ export const paginas = {
   responder: (pedido: number, sim: boolean, texto?: string) => p('responder', { pedido, sim, texto }),
   layout: (cima: number, baixo: number) => p('layout', { cima, baixo }),
   areas: (retangulos: Retangulo[]) => p('areas', { modo: 'cheia', retangulos }),
+  barraDoSistema: (escura: boolean) => p('barra_do_sistema', { escura }),
   menuAbrir: (tecnica: 'foto' | 'foto-pronta') => p<{ foto?: string }>('menu_abrir', { tecnica, retangulo: [0, 0, 0, 0] }),
   menuFechar: () => p('menu_fechar'),
   baixaCancelar: (id: number) => p('baixa_cancelar', { id }),

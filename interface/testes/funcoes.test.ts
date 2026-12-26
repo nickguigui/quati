@@ -28,10 +28,12 @@ function navegador() {
 function rust() {
   const desligadas = new Set(REGRAS.map(([id]) => id))
   const chamadas: [string, any][] = []
+  const falhas: Record<string, string> = {}
   let proxima = 1
   const listar = () => REGRAS.map(([id, depende]) => ({ id, depende, disponivel: true, ligada: !desligadas.has(id) && depende.every((d) => !desligadas.has(d)), pacotes: ['simples', 'completo', 'zen'] }))
   const responder = (comando: string, d: any): unknown => {
     chamadas.push([comando, d])
+    if (falhas[comando]) throw falhas[comando]
     switch (comando) {
       case 'funcoes_listar': return listar()
       case 'funcao_ligar':
@@ -50,7 +52,7 @@ function rust() {
     }
   }
   vi.doMock('@tauri-apps/api/core', () => ({ invoke: async (c: string, d: unknown) => responder(c, d), Channel: class {} }))
-  return { chamadas, de: (nome: string) => chamadas.filter(([c]) => c === nome).map(([, d]) => d) }
+  return { chamadas, falhas, de: (nome: string) => chamadas.filter(([c]) => c === nome).map(([, d]) => d) }
 }
 
 let fora: ReturnType<typeof navegador>
@@ -122,6 +124,20 @@ describe('ligar e desligar', () => {
   })
 })
 
+describe('histórico', () => {
+  it('anota a aba da última sessão quando ela abre, e não a que já estava aberta', async () => {
+    await abrir('https://antes.exemplo/')
+    const [dormindo] = app.abas.devolverAbas([{ url: 'https://ontem.exemplo/', titulo: 'Ontem' }])
+    await app.funcoes.ligarFuncao('historico', true)
+    await assentar()
+    app.abas.mostrar(dormindo!.id)
+    await assentar()
+    app.eventos.repartir({ tipo: 'pagina', aba: app.abas.achar(dormindo!.id)!.nativa, url: 'https://ontem.exemplo/', titulo: 'Ontem', carregando: false })
+    await assentar()
+    expect(motor.de('historico_registrar')).toEqual([{ url: 'https://ontem.exemplo/', titulo: 'Ontem' }])
+  })
+})
+
 describe('suspender', () => {
   const MINUTO = 60_000
   it('solta as paradas, menos a ativa, a que baixa e a que toca som', async () => {
@@ -139,6 +155,20 @@ describe('suspender', () => {
     expect(motor.de('plugin:paginas|suspender').map((d) => d.aba).sort()).toEqual([parada, baixa, som])
     expect(ativa).toBe(4)
     expect(vi.getTimerCount()).toBeLessThanOrEqual(1)
+  })
+})
+
+describe('motor antigo', () => {
+  it.each(['html_pendente', 'plugin:paginas|abrir'])('%s cai na janela que explica, e não no erro genérico', async (comando) => {
+    const [{ aberto }, { avisos }] = await Promise.all([import('../src/estado/tela'), import('../src/estado/avisos')])
+    motor.falhas[comando] = 'motor_antigo'
+    await app.funcoes.ligarFuncao('player_html', true)
+    await assentar()
+    app.eventos.repartir({ tipo: 'arquivoRecebido' })
+    if (comando !== 'html_pendente') app.abas.abrirUrl('https://um.exemplo/')
+    await assentar()
+    expect(aberto.ler().motorAntigo).toBe(true)
+    expect(avisos.ler().atual).toBeNull()
   })
 })
 

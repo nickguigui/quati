@@ -7,7 +7,7 @@ import { maquina, semProtocolo } from '../estado/endereco'
 import type { Modulo } from '../estado/funcoes'
 import { criarLoja, usar } from '../estado/loja'
 import { aberto, abrirTela } from '../estado/tela'
-import { Favorito as Estrela, FavoritoCheio, MaisOpcoes } from '../marca/icones'
+import { Favorito as Estrela, FavoritoCheio, MaisOpcoes, Pasta } from '../marca/icones'
 import { Botao, BotaoIcone } from '../pecas/Botao'
 import { CampoDeTexto } from '../pecas/CampoDeTexto'
 import { ItemDeMenu } from '../pecas/ItemDeMenu'
@@ -45,6 +45,7 @@ async function trocar(url: string, titulo: string) {
   if (await pedir([provisorio, ...lista()], () => app.favoritoCriar(url, titulo))) avisar('favoritos.adicionou')
 }
 
+/** Os favoritos moram no menu. Nunca em uma barra embaixo do endereço. A estrela é desta página; a pasta, de todos. */
 function NoMenu() {
   const t = useT()
   const aba = useAbaNaTela()
@@ -59,7 +60,7 @@ function NoMenu() {
           aoTocar={() => void trocar(aba.url, aba.titulo || semProtocolo(aba.url))}
         />
       )}
-      <ItemDeMenu icone={<Estrela />} nome={t('favoritos.titulo')} aoTocar={() => abrirTela('favoritos')} />
+      <ItemDeMenu icone={<Pasta />} nome={t('favoritos.titulo')} aoTocar={() => abrirTela('favoritos')} />
     </>
   )
 }

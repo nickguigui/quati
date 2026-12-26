@@ -19,7 +19,8 @@ import { dia, hora, useT } from '../textos'
 
 /** Anota cada página que terminou de abrir. A anônima e a do aparelho ficam de fora. */
 function ligar() {
-  let vistas = new Map(abas.ler().lista.map((a) => [a.id, a.url]))
+  // As que já estavam abertas foram vistas antes de a função ligar. As que ainda vão abrir contam.
+  let vistas = new Map(abas.ler().lista.filter((a) => a.nativa && !a.carregando).map((a) => [a.id, a.url]))
   return abas.ouvir(() => {
     const { lista } = abas.ler()
     vistas = new Map([...vistas].filter(([id]) => lista.some((a) => a.id === id)))

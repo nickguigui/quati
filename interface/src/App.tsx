@@ -1,4 +1,5 @@
-import { AnimatePresence, domMax, LazyMotion } from 'motion/react'
+import { AnimatePresence, domAnimation, LazyMotion } from 'motion/react'
+import type { ReactNode } from 'react'
 import { useAnonimo } from './estado/abas'
 import { Frente } from './estado/frente'
 import { useModulos } from './estado/funcoes'
@@ -17,13 +18,10 @@ import { Pedido } from './telas/Pedido'
 import { PrimeiraVez } from './telas/PrimeiraVez'
 
 export function App() {
-  const janela = useTemJanela()
-  const anonimo = useAnonimo()
   const modulos = useModulos()
   return (
-    <LazyMotion features={domMax} strict>
-      {/* Com uma janela aberta, o que está atrás dela não recebe toque, foco nem leitor de tela. */}
-      <div inert={janela} data-anonima={anonimo || undefined}>
+    <LazyMotion features={domAnimation} strict>
+      <Atras>
         <Inicio />
         <PaginaComDefeito />
         <FotoParada />
@@ -31,7 +29,7 @@ export function App() {
         <Voo />
         <Barras />
         <Menu />
-      </div>
+      </Atras>
       <Telas />
       <PrimeiraVez />
       <MotorAntigo />
@@ -39,6 +37,15 @@ export function App() {
       <Aviso />
       <Frente />
     </LazyMotion>
+  )
+}
+
+/** Com uma janela aberta, o que está atrás dela não recebe toque, foco nem leitor de tela. */
+function Atras({ children }: { children: ReactNode }) {
+  return (
+    <div inert={useTemJanela()} data-anonima={useAnonimo() || undefined}>
+      {children}
+    </div>
   )
 }
 
