@@ -1,9 +1,10 @@
+# Só compila e prova. Quem troca o link é o `liberar.yml`, depois do sim do Supervisor.
 name: Fase 1
 
 on:
   push:
     branches: ["claude/**", "main"]
-    paths-ignore: ["**.md", "amostras/**", "ferramentas/**"]
+    paths-ignore: ["**.md", "amostras/**", "ferramentas/**", "liberado.json"]
   workflow_dispatch:
 
 # Só o último envio interessa.
@@ -188,38 +189,3 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: provas-windows, path: relato }
-
-  publicar:
-    name: Publicar links
-    needs: [rust, apk, emulador, windows]
-    # O link é um só: outra branch não pode trocar o arquivo dele.
-    if: contains(fromJSON('["claude/funny-franklin-4tgd4r", "main"]'), github.ref_name)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: apk-celular, path: saida }
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: windows, path: saida }
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          cat > notas.md <<FIM
-          **Qoto Teste**: a primeira versão do navegador. É assinada com uma chave descartável e pública, então qualquer pessoa pode fazer um arquivo igual a este. **Não digite senhas nele** e baixe só por esta página. A versão definitiva terá outro nome, outra chave e entra como um app separado.
-
-          Compilação ${{ github.run_number }}, código ${GITHUB_SHA::7}. As provas automáticas passaram no Android 16 e no Windows.
-
-          No Android, o app precisa do Android System WebView atualizado. Com um antigo, ele abre, explica o motivo e não abre sites. No Android 14, as provas só cobriram esse caso, porque o emulador traz um WebView antigo.
-
-          As provas do Android usam uma versão para emulador. O arquivo do celular sai do mesmo código, mas aqui só foram conferidos a assinatura, o nome e a versão dele.
-
-          \`\`\`
-          $(cd saida && sha256sum qoto-teste.apk qoto-teste-windows.exe)
-          \`\`\`
-          FIM
-          gh release view fase-1 >/dev/null 2>&1 || gh release create fase-1 --prerelease --target "$GITHUB_SHA" --title "Fase 1: Qoto Teste" --notes-file notas.md
-          gh release upload fase-1 saida/qoto-teste.apk saida/qoto-teste-windows.exe --clobber
-          gh release edit fase-1 --prerelease --notes-file notas.md

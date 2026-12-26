@@ -3,7 +3,7 @@ name: Fase 0
 on:
   push:
     branches: ["claude/**", "main"]
-    paths-ignore: ["**.md", "amostras/**", "ferramentas/**"]
+    paths-ignore: ["**.md", "amostras/**", "ferramentas/**", "liberado.json"]
   workflow_dispatch:
 
 # Só o último envio interessa.

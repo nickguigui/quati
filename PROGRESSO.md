@@ -348,7 +348,7 @@ Todas as provas obrigatórias passaram na rodada 51729234053 do GitHub, código 
 
 ## Entrega e testes
 
-- GitHub Actions gera APK e instalador a cada envio e publica em Releases, com link direto para o celular.
+- GitHub Actions gera APK e instalador a cada envio, e o `liberar.yml` publica em Releases, com link direto para o celular. O link só muda quando o `liberado.json` recebe a rodada que passou inteira e o código que o Supervisor aprovou.
 - Todos os APKs precisam da mesma assinatura, senão o Android recusa atualizar. Na Fase 0, chave descartável em um app separado. Antes da Fase 1, o dono cola a chave definitiva nos segredos do GitHub; ela nunca entra no código, porque quem a tiver pode assinar uma atualização falsa.
 - Emulador Android no GitHub Actions para os testes de fluxo. Capturas automáticas da interface nas combinações: em pé, deitado, com teclado × quatro estilos × três níveis de animação × alemão e russo.
 - Quadros por segundo, vibração, toque e login real só valem no aparelho do dono.
@@ -377,7 +377,22 @@ Vale a partir da Fase 1. Na Fase 0, a sessão principal fez a maior parte. No fi
 
 | Fase | Agente | Avaliação do RH | Decisão e motivo |
 |---|---|---|---|
-| | | | |
+| 1 | Front-end | Entregou as telas da fase. Defeito grave: abas guardadas e não abertas sumiam quando o Android refazia a tela. O contrato do CEO induziu ao erro; faltou testar. | Fica com instrução nova: testar a tela refeita com abas nunca abertas antes de entregar. O defeito foi sério, mas já tem conserto e prova. |
+| 1 | Back-end núcleo | Fez a parte que guarda abas e histórico, abre os .zip e separa endereço de pesquisa, com 66 testes. Nenhum defeito das provas ligado a ele. | Fica. Entregou a parte dele, e nada pede mudança. |
+| 1 | Back-end Android | Na primeira rodada, uma página de fora lia o arquivo local; depois, aba adormecida não devolvia memória. Corrigidos. Na rodada 9, as 61 provas do Android 16 passaram. | Fica. As provas acharam esses defeitos antes da primeira publicação, e eles não voltaram. |
+| 1 | Back-end Windows | Entregou sem ter rodado em Windows, só compilado. As provas acharam nove defeitos. Depois provou a causa do download preso: 49 falhas em 49 antes, nenhuma em 96 depois. | Fica com instrução nova: rodar no Wine, que imita o Windows, antes de entregar. Começou fraco e terminou bem: 65 de 65 no Windows de verdade. |
+| 1 | Design | Fez a marca, três logos e as amostras 3 a 5. A 4 foi ao dono com dois defeitos. O vidro está fora da meta de fluidez. | Fica com instrução nova: abrir a amostra do zero e tocar logo no começo antes de mandar. Achou e corrigiu os próprios erros. |
+| 1 | Testador | Achou defeitos sérios nos dois sistemas. Mas a prova da tela refeita passou sem testar abas nunca abertas, e a do download preso passou na rodada 8 por sorte. | Fica com instrução nova: repetir o que depende de tempo e testar o que o nome da prova promete. Suas provas barraram as rodadas 8 e 9. |
+| 1 | Supervisor | Achou as abas que sumiam, defeito que 126 provas não viram, e deixou um teste que mostra o erro. A versão saiu porque a publicação não esperava por ele. | Fica. Achou o pior defeito da fase. O que mudou foi a publicação, que agora espera o sim dele. |
+| 1 | GitHub | Compila, prova e publica, e segurou as rodadas 8 e 9. Falha: publicava assim que as provas passavam, sem esperar o Supervisor. Foi assim que o defeito saiu. | Fica com instrução nova: só publicar depois do sim do Supervisor. O trabalho foi feito pelo CEO, e a trava já entrou. |
+| 1 | Som | Não trabalhou nesta fase. Não há o que avaliar. | Fica. Entra na Fase 2, com os efeitos sonoros. |
+| 1 | CEO | Consertou as abas e avisou o dono. Mas o contrato dele induziu ao erro, a versão saiu antes da revisão, e o Registro não contava nada disso. | Fica com instrução nova: não publicar enquanto o Supervisor revisa, e anotar no Registro toda falha que chegou ao dono. |
+
+**Instruções novas do RH, a partir da Fase 2:**
+
+1. Nenhuma versão vai para o link antes do sim do Supervisor, com trava no próprio GitHub. Defeito que chegar ao dono entra no Registro no mesmo dia.
+2. Prova que depende de tempo roda várias vezes, e toda prova testa de fato o que o nome dela promete.
+3. Quem faz usa o próprio trabalho antes de entregar: Windows no Wine, amostra com toque logo ao abrir, e tela refeita com abas nunca abertas.
 
 ## Requisitos completos
 
@@ -465,6 +480,8 @@ Vale a partir da Fase 1. Na Fase 0, a sessão principal fez a maior parte. No fi
 - 25/12/2026: acréscimo do dono: equipe nova com RH, a partir da Fase 1, efeitos sonoros na Fase 2 e som ambiente na Fase 4.
 - 26/12/2026: o dono trocou o nome de Quati para Qoto. Mudaram os textos nos seis idiomas, o letreiro, os arquivos do instalador e os nomes no código. Os links da Fase 0 continuam com o nome antigo, porque os arquivos já estavam publicados.
 - 26/12/2026: as provas da Fase 1 acharam defeitos de verdade, todos corrigidos: no Android, a barra apagava o endereço se o teclado sumisse, a aba que dormia não devolvia memória nem voltava ao mesmo ponto, e o relógio sumia na aba anônima clara; no Windows, a janela nascia maior que a tela, o download de programa ficava parado, a localização era pedida duas vezes e o motor visitava um site que o app tinha barrado.
+- 26/12/2026: a rodada 7 passou em todas as provas e publicou sozinha uma versão com um defeito grave, que o Supervisor achou logo depois: quando o Android refazia a tela, as abas guardadas que ainda não tinham sido abertas sumiam. A causa começava em uma linha errada do `FASE-1.md`. O dono foi avisado de que aquela não era a versão para testar. Consertado e provado na rodada 9.
+- 26/12/2026: a amostra 4 do vidro foi ao dono com dois defeitos: um contorno sozinho no botão Menu e, às vezes, um toque perdido logo ao abrir. Corrigidos na amostra 5, que também traz o estilo Estúdio como opção extra.
 
 ## Fontes conferidas
 
