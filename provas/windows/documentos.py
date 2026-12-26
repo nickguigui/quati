@@ -16,6 +16,8 @@ from comum.servidor import A, B, PEQUENO, resumo
 from comum.uso import acabou
 
 ROSA, AZUL = (255, 0, 255), (0, 60, 255)
+#: Quantas vezes repetir, de cada maneira, o que só falha de vez em quando.
+VEZES = 6
 
 
 def pdf():
@@ -218,10 +220,15 @@ def titulo_e_barra(q):
 @prova(W, "Arquivo feito na página baixa em aba nova, e a aba some")
 def nao_se_mostra(q):
     """O motor não mostra um zip: a aba nasce, vira download e tem de sumir. O mesmo arquivo vindo do servidor
-    vai junto, para dizer se uma falha é do `blob:` ou de toda baixa pequena em aba nova."""
+    vai junto, para dizer se uma falha é do `blob:` ou de toda baixa pequena em aba nova.
+
+    Vai várias vezes: na rodada 9 a aba morreu antes do fim da baixa, e na 8 não. Uma vez só não diria nada."""
+    maneiras = {"da memória": "window.open(novo())", "da internet": "window.open('/pequeno?nome=aba-nova.zip')"}
     vistos, ruins = {}, {}
-    for nome, js in {"da memória": "window.open(novo())", "da internet": "window.open('/pequeno?nome=aba-nova.zip')"}.items():
-        site = q.abrir(A + "/nada.html")
+    for vez in range(2 * VEZES):
+        de_onde, js = list(maneiras.items())[vez % 2]
+        nome = f"{de_onde}, vez {vez // 2 + 1}"
+        site = q.abrir(A + "/nada.html", **({"anonima": True} if vez % 4 > 1 else {}))
         ensinar(site, PEQUENO, "application/zip")
         ao_clicar(site, js)
         desde = q.marca()
@@ -233,5 +240,5 @@ def nao_se_mostra(q):
         if not (inteiro and so_ela and fim["aba"] == site.aba):
             ruins[nome] = vistos[nome] + ("" if so_ela else f"; e as abas são {q.abas()}")
         q.fechar_tudo()
-    exigir(not ruins, "; ".join(f"{n}: {v}" for n, v in ruins.items()) + f". Tudo: {vistos}")
-    return "; ".join(f"{n}: {v}" for n, v in vistos.items())
+    exigir(not ruins, f"{len(ruins)} de {len(vistos)}: " + "; ".join(f"{n}: {v}" for n, v in ruins.items()) + f". Tudo: {vistos}")
+    return f"{len(vistos)} vezes, da memória e da internet, em aba comum e anônima"

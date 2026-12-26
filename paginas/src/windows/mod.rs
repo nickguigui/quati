@@ -673,7 +673,7 @@ impl<R: Runtime> Tarefa<R> {
         }
         let web = web?;
         eventos::trancar(&web)?;
-        eventos::ouvir_cliques(visita.id, &web).map_err(interno)?;
+        eventos::ouvir_janela(visita.id, &web).map_err(interno)?;
         let nucleo = web.webview();
         // Sem isto não dá para recusar um certificado inválido.
         nucleo

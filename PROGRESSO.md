@@ -268,6 +268,8 @@ O que já se sabe que não funciona, ou funciona pela metade. Nada aqui é surpr
 
 - O mesmo vale para as baixas sem toque, com o limite de 10 por minuto em cada aba. Um programa baixado assim fica marcado como vindo da internet.
 - O filtro de sites perigosos da Microsoft (SmartScreen) fica desligado, porque ligado manda à Microsoft os endereços visitados. O dono ainda decide.
+- Fechar o app no meio de um download deixa o arquivo pela metade em Downloads, com o nome certo, como se estivesse bom. Apagar essa sobra ao abrir de novo fica para a Fase 2.
+- Uma página que manda baixar e se fecha no mesmo instante não baixa nada.
 - O motor não pergunta mais "Manter ou excluir" ao baixar um programa: essa pergunta não aparecia no app, e o download ficava parado para sempre. O arquivo continua marcado como vindo da internet, e o app não o abre direto.
 - Um site não consegue conversar com a janela que ele mesmo abriu (`window.opener`). Alguns logins em janela separada dependem disso.
 - Limpar dados não limpa uma aba anônima que esteja aberta. Senha pedida pelo servidor usa a janela do próprio motor.

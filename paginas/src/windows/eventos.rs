@@ -27,7 +27,7 @@ use webview2_com::{
         COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_CANCEL, ICoreWebView2, ICoreWebView2_2,
         ICoreWebView2_4, ICoreWebView2_8, ICoreWebView2_14, ICoreWebView2_15, ICoreWebView2_18,
         ICoreWebView2_26, ICoreWebView2_27, ICoreWebView2ContentLoadingEventArgs,
-        ICoreWebView2Deferral, ICoreWebView2NavigationCompletedEventArgs,
+        ICoreWebView2Controller, ICoreWebView2Deferral, ICoreWebView2NavigationCompletedEventArgs,
         ICoreWebView2NavigationCompletedEventArgs2, ICoreWebView2NavigationStartingEventArgs,
         ICoreWebView2NewWindowRequestedEventArgs, ICoreWebView2NewWindowRequestedEventArgs3,
     },
@@ -43,7 +43,7 @@ use windows::{
         UI::{
             Input::KeyboardAndMouse::{GetAsyncKeyState, VK_RETURN, VK_SPACE},
             Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
-            WindowsAndMessaging::{WM_NCDESTROY, WM_PARENTNOTIFY},
+            WindowsAndMessaging::{GetParent, WM_DESTROY, WM_NCDESTROY, WM_PARENTNOTIFY},
         },
     },
     core::{HSTRING, Interface},
@@ -308,13 +308,21 @@ fn tecla_apertada() -> bool {
         .any(|tecla| unsafe { GetAsyncKeyState(tecla.0.into()) } < 0)
 }
 
-/// O Windows avisa a janela de fora quando a pessoa aperta o mouse ou o dedo na de dentro, que é a do
-/// motor. Um clique que a página inventa não passa pela janela.
-pub fn ouvir_cliques(id: u32, web: &WebView) -> windows::core::Result<()> {
+/// Ouve a janela que o wry põe em volta da do motor.
+pub fn ouvir_janela(id: u32, web: &WebView) -> windows::core::Result<()> {
+    let controle = web.controller();
+    let mut janela = HWND::default();
     unsafe {
-        let mut janela = HWND::default();
-        web.controller().ParentWindow(&mut janela)?;
-        SetWindowSubclass(janela, Some(janela_da_pagina), id as usize, 0).ok()
+        controle.ParentWindow(&mut janela)?;
+        let controle = Box::into_raw(Box::new(controle));
+        SetWindowSubclass(
+            janela,
+            Some(janela_da_pagina),
+            id as usize,
+            controle as usize,
+        )
+        .ok()
+        .inspect_err(|_| drop(Box::from_raw(controle)))
     }
 }
 
@@ -324,18 +332,28 @@ unsafe extern "system" fn janela_da_pagina(
     w: WPARAM,
     l: LPARAM,
     aba: usize,
-    _: usize,
+    controle: usize,
 ) -> LRESULT {
+    let controle = controle as *mut ICoreWebView2Controller;
     match aviso {
+        // O Windows avisa a janela de fora quando a pessoa aperta o mouse ou o dedo na de dentro. Um
+        // clique que a página inventa não passa por aqui.
         WM_PARENTNOTIFY if regras::e_clique(w.0) => {
             CLIQUES.with_borrow_mut(|c| {
                 let conta = c.entry(aba as u32).or_default();
                 *conta = conta.wrapping_add(1);
             });
         }
-        WM_NCDESTROY => {
-            let _ = unsafe { RemoveWindowSubclass(janela, Some(janela_da_pagina), aba) };
-        }
+        // O motor pede para fechar a aba que só serviu para baixar, e o wry destrói esta janela na hora.
+        // O WebView iria junto, e o fim da baixa nunca chegaria. Escondido na janela do app, ele chega.
+        WM_DESTROY if baixas::andando(aba as u32) => unsafe {
+            let _ = (*controle).SetIsVisible(false);
+            let _ = GetParent(janela).and_then(|app| (*controle).SetParentWindow(app));
+        },
+        WM_NCDESTROY => unsafe {
+            let _ = RemoveWindowSubclass(janela, Some(janela_da_pagina), aba);
+            drop(Box::from_raw(controle));
+        },
         _ => {}
     }
     unsafe { DefSubclassProc(janela, aviso, w, l) }
@@ -399,9 +417,13 @@ impl<R: Runtime> Tarefa<R> {
             }));
         let (t, v) = par();
         // O wry também ouve este evento e destrói a janela filha. Falta tirar a aba da lista.
-        let fechou = WindowCloseRequestedEventHandler::create(Box::new(move |_, _| {
+        let fechou = WindowCloseRequestedEventHandler::create(Box::new(move |web, _| {
+            let id = v.id;
+            // Se `janela_da_pagina` não salvou o WebView, ninguém mais diria como a baixa acabou.
+            if web.is_none_or(|web| unsafe { web.BrowserProcessId(&mut 0) }.is_err()) {
+                t.depois(move |t| t.perder_baixas(&[id]));
+            }
             if !v.morta.get() {
-                let id = v.id;
                 t.depois(move |t| {
                     t.fechar(&[id]);
                 });

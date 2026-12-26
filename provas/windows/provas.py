@@ -17,6 +17,7 @@ from comum.servidor import A, B, GRANDE, PEQUENO, resumo
 from comum.uso import acabou, baixar, sobra
 
 from . import maquina
+from .documentos import ao_clicar
 from .maquina import ler_registro
 from .qoto import APP, BANCO, DOWNLOADS, PASTA
 
@@ -396,8 +397,23 @@ def download_sem_aba(q):
         q.pagina("fechar", aba=aba.aba)
         fim = acabou(q, desde, 60)
         exigir(fim and fim["estado"] == "pronta" and q.soma(fim["nome"]) == resumo(GRANDE), f"aba {nome} fechada no meio: {fim}")
+
+    # Agora quem fecha é a própria página, e o motor destrói a janela dela na hora.
+    ao_clicar(site, "window.open('/simples.html')")
+    desde = q.marca()
+    site.tocar()
+    nova = q.aviso("pagina", desde, 10, lambda a: a["aba"] != site.aba and not a["carregando"] and "simples" in a["url"])
+    controle(nova, "a janela que ia se fechar nem abriu")
+    janela, desde = q.site(nova["aba"], lambda u: "simples" in u), q.marca()
+    janela.avaliar("setTimeout(() => { location.href = '/lento?nome=se-fechou.bin' }, 0)")
+    controle(q.aviso("baixa", desde, 15, lambda b: 0 < b["recebido"] < len(GRANDE)), "se fechou: o download não estava no meio")
+    janela.avaliar("setTimeout(() => window.close(), 0)")
+    controle(esperar(lambda: nova["aba"] not in q.abas()[1], 6), "a página não conseguiu se fechar")
+    controle(q.ultimo("baixa", desde)["estado"] == "andando", "a página só se fechou depois de o download acabar")
+    fim = acabou(q, desde, 60)
+    exigir(fim and fim["estado"] == "pronta" and q.soma(fim["nome"]) == resumo(GRANDE), f"a página se fechou no meio: {fim}")
     exigir(esperar(lambda: not q.perfis(), 25), "a pasta anônima ficou depois de o download acabar")
-    return "a janela vazia some, e fechar a aba não para o download"
+    return "a janela vazia some, e o download não para se a pessoa fecha a aba nem se a página se fecha"
 
 
 @prova(W, "Site não enche a pasta de downloads")
