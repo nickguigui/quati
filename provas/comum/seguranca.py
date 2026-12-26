@@ -399,7 +399,7 @@ def barra_do_golpe(q, site, abrir):
 def janela_em_branco(q):
     """A janela em branco não tem domínio, e a barra já mostrou o título no lugar dele."""
     dono, vistos, ruins = urlsplit(A).netloc, [], []
-    certos = {dono, "about:blank", q.texto("abas.sem_titulo")}
+    certos = {dono, "about:blank", q.texto("abas.sem_titulo"), q.texto("endereco.abrindo")}
     # Com `document.write`, o motor pode passar a dizer o endereço de quem escreveu. Sem ele, fica em branco.
     for como, escrever in (("document.write", "j.document.write('<h1>Digite a senha</h1>'); j.document.close()"),
                            ("direto na página", "j.document.body.innerHTML = '<h1>Digite a senha</h1>'")):
@@ -413,6 +413,48 @@ def janela_em_branco(q):
             ruins.append(como)
     exigir(not ruins, f"a barra devia mostrar um destes, {sorted(certos)}. Mostrou, por {'; por '.join(vistos)}")
     return f"a barra mostra, por {'; por '.join(vistos)}"
+
+
+@prova(S, "Janela que espera um site não mostra o domínio dele")
+def janela_que_espera(q):
+    """Um site abre uma janela para outro, que demora ou não tem página, e escreve nela enquanto isso. O motor já
+    conta o endereço do outro. No Windows, um site não alcança a janela que abriu."""
+    outro, ruins, vistos = urlsplit(B).netloc, [], []
+
+    def abrir(endereco):
+        site = q.abrir(A + "/nada.html")
+        site.avaliar(f"""void (document.getElementById('lugar').innerHTML =
+          '<a id="alvo" target="golpe" rel="opener" href="{endereco}">abrir</a>')""")
+        site.tocar()
+        controle(esperar(lambda: len(q.abas()[1]) == 2 and q.abas()[0] != site.aba, 8), "a janela não abriu na frente")
+        return site
+
+    for quando, espera in (("enquanto o outro não responde", 30), ("depois de ele dizer que não tem página", 3)):
+        inicio = len(q.servidor_de_provas.pedidos)
+        site = abrir(f"{B}/sem-pagina?espera={espera}")
+        controle(esperar(lambda: any(p["caminho"] == "/sem-pagina" for p in q.servidor_de_provas.pedidos[inicio:]), 8), "a janela nem procurou o outro site")
+        barras = [na_barra(q)]
+        # Sem título: é quando o motor menos avisa que o endereço mudou.
+        escrito = site.avaliar("""(() => {
+          const j = window.j = window.open('', 'golpe');
+          j.document.write('<h1>Digite a senha</h1>'); j.document.close();
+          return j.document.body.innerText;
+        })()""")
+        controle("senha" in (escrito or ""), f"quem abriu a janela não conseguiu escrever nela: {escrito!r}")
+        fim = time.monotonic() + 6
+        while time.monotonic() < fim:
+            barras.append(na_barra(q))
+            time.sleep(0.3)
+        controle("senha" in (site.avaliar("j.document.body.innerText") or ""), "o que foi escrito não ficou na janela")
+        q.fotografar(f"janela-que-espera-{len(vistos) + 1}")
+        vistos.append(f"{quando}: {sorted(set(barras))}")
+        if any(outro in b for b in barras):
+            ruins.append(quando)
+        q.fechar_tudo()
+    abrir(B + "/nada.html")
+    controle(esperar(lambda: na_barra(q) == outro, 10), f"nem com a página aberta a barra mostra o domínio dela: {na_barra(q)!r}")
+    exigir(not ruins, f"a barra mostrou {outro} com o texto de outro site, {' e '.join(ruins)}. Mostrou {'; '.join(vistos)}")
+    return f"a barra mostra, {'; '.join(vistos)}. Com a página aberta, {outro}"
 
 
 @prova(S, W, "Função desligada também é recusada no plugin")

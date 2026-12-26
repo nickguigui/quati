@@ -15,11 +15,15 @@ export function maquina(url: string) {
 /** Um arquivo do aparelho, ou um documento que ele montou na memória. */
 export const ehLocal = (url: string) => /^(blob:)?https:\/\/[0-9a-f]{32}\.local\.qoto\.invalid\//.test(url)
 
-/** O nome do arquivo pelo endereço. O documento da memória não tem nome. */
+/**
+ * O nome do arquivo pelo endereço. O documento da memória não tem nome. A página pode trocar o próprio caminho,
+ * então só vale o que termina como um HTML: "banco.com.br" não passa.
+ */
 export function nomeLocal(url: string) {
   if (url.startsWith('blob:')) return ''
   try {
-    return aparar(decodeURIComponent(new URL(url).pathname.split('/').pop()!))
+    const nome = decodeURIComponent(new URL(url).pathname.split('/').pop()!)
+    return /^[^/\\]+\.html?$/i.test(nome) ? aparar(nome) : ''
   } catch {
     return ''
   }

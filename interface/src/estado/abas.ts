@@ -21,6 +21,8 @@ export type Aba = {
   /** O motor já falou dela. Uma janela em branco fala, mas não tem endereço para contar. */
   contou: boolean
   url: string
+  /** O endereço que a interface pediu, até o motor contar um. É o único que vale enquanto ele não diz nenhum. */
+  pedido: string
   titulo: string
   podeVoltar: boolean
   podeAvancar: boolean
@@ -53,7 +55,7 @@ export const abas = criarLoja<Abas>({ lista: [], atual: 0, vista: 'inicio', inic
 
 let proximo = 1
 const nova = (parte: Partial<Aba>): Aba => ({
-  id: proximo++, nativa: 0, contou: false, url: '', titulo: '', podeVoltar: false, podeAvancar: false, carregando: false, progresso: 0, segura: true,
+  id: proximo++, nativa: 0, contou: false, url: '', pedido: '', titulo: '', podeVoltar: false, podeAvancar: false, carregando: false, progresso: 0, segura: true,
   anonima: false, som: false, erro: null, caida: false, suspensa: false, arquivo: null, icone: null, usadaEm: Date.now(), ...parte,
 })
 
@@ -137,7 +139,7 @@ export function novaAba(anonima = false) {
 async function carregar(id: number, url: string) {
   const aba = achar(id)
   if (!aba) return
-  mudarAba(id, { url, carregando: true, progresso: 0.05, erro: null, caida: false })
+  mudarAba(id, { url, pedido: url, carregando: true, progresso: 0.05, erro: null, caida: false })
   try {
     if (aba.nativa) {
       await emOrdem(() => paginas.navegar(aba.nativa, url))
@@ -148,7 +150,7 @@ async function carregar(id: number, url: string) {
     if (resposta && !achar(id)) void emOrdem(() => paginas.fechar(resposta.aba)).catch(() => {})
   } catch (e) {
     avisarErro(e)
-    if (aba.nativa || aba.url) mudarAba(id, { carregando: false, url: aba.url })
+    if (aba.nativa || aba.url) mudarAba(id, { carregando: false, url: aba.url, pedido: '' })
     else descartar(id)
   }
 }
@@ -357,7 +359,10 @@ export function aoMudarPagina(e: EventoPagina) {
   soltas.delete(e.aba)
   mudarAba(aba.id, {
     contou: true,
-    url: e.url || aba.url,
+    // Sem endereço, nunca o último que o motor contou: um site abre uma janela para "banco.com.br", espera o
+    // motor dizer isso, e escreve nela antes de o banco responder.
+    url: e.url || aba.pedido,
+    pedido: e.url ? '' : aba.pedido,
     titulo: e.titulo ?? (e.url === aba.url ? aba.titulo : ''),
     podeVoltar: e.podeVoltar ?? aba.podeVoltar,
     podeAvancar: e.podeAvancar ?? aba.podeAvancar,

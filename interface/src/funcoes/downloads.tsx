@@ -41,9 +41,9 @@ function ligar() {
     if (antes?.estado === e.estado) return
     // A anônima não deixa rastro: some da lista quando o app fecha.
     if (!e.anonima) void emOrdem(() => app.baixasRegistrar(e)).catch(() => {})
-    if (e.estado === 'andando') avisar('downloads.comecou', { dados: { nome: e.nome }, acao: { chave: 'geral.ver', aoTocar: () => abrirTela('downloads') } })
-    if (e.estado === 'pronta') avisar('downloads.pronto', { dados: { nome: e.nome }, acao: { chave: 'geral.abrir', aoTocar: () => abrir(e.id) } })
-    if (e.estado === 'falhou') avisar('downloads.falhou', { dados: { nome: e.nome } })
+    if (e.estado === 'andando') avisar('downloads.comecou', { anonimo: e.anonima, dados: { nome: e.nome }, acao: { chave: 'geral.ver', aoTocar: () => abrirTela('downloads') } })
+    if (e.estado === 'pronta') avisar('downloads.pronto', { anonimo: e.anonima, dados: { nome: e.nome }, acao: { chave: 'geral.abrir', aoTocar: () => abrir(e.id) } })
+    if (e.estado === 'falhou') avisar('downloads.falhou', { anonimo: e.anonima, dados: { nome: e.nome } })
   })
 
   return () => {

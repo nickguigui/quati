@@ -245,6 +245,11 @@ O contrato entre as partes, com pastas, comandos, eventos e o que falta para est
 
 O que já se sabe que não funciona, ou funciona pela metade. Nada aqui é surpresa para as provas.
 
+**Os dois**
+
+- Tema escuro e versão simples ainda não estão no menu, como o dono pediu na amostra. O app segue o tema do aparelho. Os dois entram na Fase 2, com os estilos.
+- Se o banco recusar gravar as abas, o app tenta de novo na próxima mudança, mas não avisa. Se fechar antes, a última mudança se perde.
+
 **Android**
 
 - Um site pode baixar arquivos sem toque e sem pergunta, até 10 por minuto. O app avisa, mas o arquivo já fica em Downloads. Perguntar antes fica para depois.
@@ -274,6 +279,8 @@ O que já se sabe que não funciona, ou funciona pela metade. Nada aqui é surpr
 - Um site não consegue conversar com a janela que ele mesmo abriu (`window.opener`). Alguns logins em janela separada dependem disso.
 - Limpar dados não limpa uma aba anônima que esteja aberta. Senha pedida pelo servidor usa a janela do próprio motor.
 - Os atalhos de teclado só valem com o foco na interface. Em tela cheia, ninguém mostra o nome do site.
+
+**Provas acertadas no fim da fase, para não reprovar o que está certo:** com downloads desligados, o arquivo cancelado tem até 6 s para sumir; no Android, a barra tem até 10 s para aceitar o cursor no emulador, que não tem placa de vídeo (a pior medida foi 8,2 s até ficar pronta); nos apps recentes, só conta a miniatura guardada.
 
 **Fora das provas automáticas:** o próprio arquivo do celular, porque as provas usam uma versão para emulador feita do mesmo código, Android 9, vídeo grande, uso sem rede no Windows, e tudo o que só o celular do dono mostra: fluidez, TalkBack, câmera, gestos e login do Google.
 
@@ -482,6 +489,7 @@ Vale a partir da Fase 1. Na Fase 0, a sessão principal fez a maior parte. No fi
 - 26/12/2026: as provas da Fase 1 acharam defeitos de verdade, todos corrigidos: no Android, a barra apagava o endereço se o teclado sumisse, a aba que dormia não devolvia memória nem voltava ao mesmo ponto, e o relógio sumia na aba anônima clara; no Windows, a janela nascia maior que a tela, o download de programa ficava parado, a localização era pedida duas vezes e o motor visitava um site que o app tinha barrado.
 - 26/12/2026: a rodada 7 passou em todas as provas e publicou sozinha uma versão com um defeito grave, que o Supervisor achou logo depois: quando o Android refazia a tela, as abas guardadas que ainda não tinham sido abertas sumiam. A causa começava em uma linha errada do `FASE-1.md`. O dono foi avisado de que aquela não era a versão para testar. Consertado e provado na rodada 9.
 - 26/12/2026: a amostra 4 do vidro foi ao dono com dois defeitos: um contorno sozinho no botão Menu e, às vezes, um toque perdido logo ao abrir. Corrigidos na amostra 5, que também traz o estilo Estúdio como opção extra.
+- 26/12/2026: na segunda revisão, o Supervisor devolveu de novo. No Android, um site podia abrir uma janela para o endereço de outro e escrever nela antes de ele responder, e a barra ficava com o domínio do outro. O defeito vinha desde 25/12, e nem as provas nem a primeira revisão o viram. Corrigido no app e na interface, com prova nova. A rodada 10 foi parada antes de publicar.
 
 ## Fontes conferidas
 

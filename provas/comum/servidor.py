@@ -220,6 +220,12 @@ class Servidor:
                     self.wfile.write(GRANDE[i:i + 256 * 1024])
                     time.sleep(0.1)
 
+            def rota_sem_pagina(self, _):
+                """Demora, e responde que não há nada para mostrar: a página de antes fica onde está."""
+                time.sleep(float(self.dados.get("espera", 0)))
+                self.send_response(204)
+                self.end_headers()
+
             def rota_entrar(self, _):
                 self.responder(200, "text/html; charset=utf-8", "<title>Entrou</title>dentro".encode(),
                                Set_Cookie="sessao=certa; HttpOnly; Path=/; Max-Age=9999")

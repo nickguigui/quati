@@ -32,5 +32,7 @@ it('o arquivo do aparelho é reconhecido, e o nome vem do endereço', () => {
   for (const outro of ['https://local.qoto.invalid/', 'https://0f.local.qoto.invalid/', `https://a.exemplo/?${casa}/`, `blob:https://a.exemplo/${casa}/`]) expect(ehLocal(outro)).toBe(false)
   expect(nomeLocal(`${casa}/meu%20site/p%C3%A1gina%20%231.html?x#y`)).toBe('página #1.html')
   expect(nomeLocal(`blob:${casa}/3f2a`)).toBe('')
+  // A página pode trocar o próprio caminho.
+  for (const falso of ['banco.com.br', 'banco.com.br%2Fentrar.html', 'banco.com.br%5Centrar.html', '.html', '']) expect(nomeLocal(`${casa}/${falso}`)).toBe('')
   expect(nomeLocal(`${casa}/%E0%A4%A`)).toBe('')
 })

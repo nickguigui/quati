@@ -668,6 +668,24 @@ def telas(q):
     return "14 capturas"
 
 
+@prova(W, "Fechar no X com um download andando")
+def fechar_baixando(q):
+    """Na saída, o Windows destrói a janela da página enquanto ela ainda baixa."""
+    tempos = []
+    for opcoes in ({}, {"anonima": True}):
+        site, desde = q.abrir(A + "/nada.html", **opcoes), q.marca()
+        site.avaliar("setTimeout(() => { location.href = '/lento?nome=na-saida.bin' }, 0)")
+        controle(q.aviso("baixa", desde, 15, lambda b: 0 < b["recebido"] < len(GRANDE)), "o download não estava no meio")
+        comeco = time.monotonic()
+        q.fechar_pela_janela()
+        tempos.append(time.monotonic() - comeco)
+        exigir(q.aberto.poll() == 0, f"o app saiu com {q.aberto.poll()}")
+        exigir(not q.motores(), f"continuam rodando: {len(q.motores())} processos do motor")
+        q.abrir_app()
+    q.reabrir()
+    return f"saiu limpo em {max(tempos):.1f} s, em aba comum e anônima"
+
+
 @prova(W, "Fechar no X guarda as abas e não deixa nada rodando")
 def fechar_no_x(q):
     for pagina in ("/nada.html", "/longa.html"):

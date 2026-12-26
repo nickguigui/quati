@@ -33,7 +33,7 @@ export function Campo({ solto }: { solto: boolean }) {
   }, [teclado])
 
   const endereco = aba?.arquivo != null ? '' : (aba?.url ?? '')
-  const parado = aba ? naBarra(aba, t('abas.sem_titulo')) : ''
+  const parado = aba ? naBarra(aba, t(aba.carregando ? 'endereco.abrindo' : 'abas.sem_titulo')) : ''
   const Sinal = !aba || editando ? (anonimo ? I.AbaAnonima : I.Buscar) : aba.arquivo != null ? I.Arquivo : anonimo ? I.AbaAnonima : !aba.url ? I.Buscar : aba.segura && !aba.erro ? I.Cadeado : I.SemCadeado
 
   return (

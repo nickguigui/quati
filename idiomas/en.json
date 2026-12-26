@@ -17,6 +17,7 @@
   "endereco.limpar": "Clear",
   "endereco.recarregar": "Reload",
   "endereco.parar": "Stop",
+  "endereco.abrindo": "Opening…",
   "endereco.segura": "Secure connection",
   "endereco.insegura": "Not secure",
   "endereco.arquivo": "File on this device",

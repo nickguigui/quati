@@ -216,25 +216,10 @@ impl<R: Runtime> Tarefa<R> {
         } else {
             // Apaga também o pedaço que já tinha chegado.
             let _ = unsafe { baixa.operacao.Cancel() };
-            self.depois_de(Duration::from_secs(1), move |t| {
-                t.apagar_sobra(&baixa.caminho)
-            });
         }
         self.avisar(evento);
         // O motor ainda pode estar arrumando o arquivo.
         self.depois_de(Duration::from_secs(1), |t| t.soltar());
-    }
-
-    /// O motor apaga o arquivo da baixa que não terminou, mas sem garantir. O nome pode já ser de outra.
-    fn apagar_sobra(&self, caminho: &Path) {
-        let de_outra = ANDANDO.with_borrow(|b| b.values().any(|b| b.caminho == caminho))
-            || ANONIMAS.with_borrow(|a| a.values().any(|a| a == caminho))
-            || ler_lugares(&self.lista_de_lugares())
-                .values()
-                .any(|lugar| lugar == caminho);
-        if !de_outra {
-            let _ = fs::remove_file(caminho);
-        }
     }
 
     pub(super) fn cancelar_baixa(&self, id: u32) {

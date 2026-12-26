@@ -46,6 +46,12 @@ async function abrir(url: string, anonima = false) {
   app.abas.abrirUrl(url)
   await assentar()
 }
+/** O aviso sai sozinho depois de uns segundos. Aqui, na hora. */
+async function semAviso() {
+  const { avisos, tirarAviso } = await import('../src/estado/avisos')
+  tirarAviso(avisos.ler().atual!.id)
+  await assentar()
+}
 const grade = async (aberta: boolean) => {
   app.tela.aberto.mudar({ grade: aberta })
   await assentar()
@@ -126,6 +132,7 @@ it('a tela de downloads esconde enquanto mostra algo anônimo', async () => {
   baixar(2, true)
   await assentar()
   expect(mandados).toEqual([false, true])
+  await semAviso()
   app.tela.fecharTudo()
   await assentar()
   expect(mandados).toEqual([false, true, false])
@@ -133,6 +140,21 @@ it('a tela de downloads esconde enquanto mostra algo anônimo', async () => {
   desligar()
   await assentar()
   expect(mandados).toEqual([false, true, false, true, false])
+})
+
+it('o aviso com o nome de um arquivo anônimo esconde, mesmo sobre uma página comum', async () => {
+  const { default: downloads } = await import('../src/funcoes/downloads')
+  downloads.ligar()
+  await abrir('https://a.exemplo/')
+  const baixar = (id: number, anonima: boolean) => app.eventos.repartir({ tipo: 'baixa', id, aba: 9, nome: 'x.pdf', url: 'https://a.exemplo/x.pdf', recebido: 1, total: 1, estado: 'pronta', anonima })
+  baixar(1, false)
+  await assentar()
+  expect(mandados).toEqual([false])
+  baixar(2, true)
+  await assentar()
+  expect(mandados).toEqual([false, true])
+  await semAviso()
+  expect(mandados).toEqual([false, true, false])
 })
 
 it('no computador não manda nada', async () => {

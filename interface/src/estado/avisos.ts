@@ -3,8 +3,8 @@ import type { Chave, Dados } from '../textos'
 import { criarLoja } from './loja'
 import { aberto } from './tela'
 
-/** Guarda a chave, e não a frase: se o idioma mudar, o aviso muda junto. */
-export type Aviso = { id: number; chave: Chave; dados?: Dados; acao?: { chave: Chave; aoTocar: () => void }; fica?: boolean }
+/** Guarda a chave, e não a frase: se o idioma mudar, o aviso muda junto. `anonimo` fala de algo que não pode deixar rastro. */
+export type Aviso = { id: number; chave: Chave; dados?: Dados; acao?: { chave: Chave; aoTocar: () => void }; fica?: boolean; anonimo?: boolean }
 
 /** `altura` é o que o aviso ocupa embaixo: as janelas abrem espaço, para ele não cobrir o que se toca. */
 export const avisos = criarLoja<{ atual: Aviso | null; altura: number }>({ atual: null, altura: 0 })

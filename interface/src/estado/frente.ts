@@ -11,6 +11,7 @@ import { SUMIU } from '../movimento/molas'
 import { paginas } from '../ponte/paginas'
 import type { Retangulo } from '../ponte/tipos'
 import { abaAtual, abas, estaAnonimo, motorEmDia, segurarSite, sincronizar, siteNoMotor } from './abas'
+import { avisos } from './avisos'
 import { soOMaisNovo } from './fila'
 import { indicador } from './indicador'
 import { criarLoja, usar } from './loja'
@@ -151,7 +152,7 @@ let ultimaMiniatura: boolean | null = null
 function acertarMiniatura() {
   const { grade, tela } = aberto.ler()
   const e = abas.ler()
-  const sim = estaAnonimo(e) || (grade && e.lista.some((a) => a.anonima)) || (tela === 'downloads' && indicador.ler().anonima)
+  const sim = estaAnonimo(e) || (grade && e.lista.some((a) => a.anonima)) || (tela === 'downloads' && indicador.ler().anonima) || !!avisos.ler().atual?.anonimo
   if (sim === ultimaMiniatura) return
   ultimaMiniatura = sim
   void mandarMiniatura(sim)
@@ -204,6 +205,7 @@ export function Frente() {
   usar(aberto, (a) => a.tela)
   usar(aberto, (a) => a.grade)
   usar(indicador, (i) => i.anonima)
+  usar(avisos, (a) => !!a.atual?.anonimo)
   useLayoutEffect(acertar)
   return null
 }

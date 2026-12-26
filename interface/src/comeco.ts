@@ -27,7 +27,7 @@ export function ouvirMotor() {
     if (e.estado !== 'andando' || funcaoLigada('downloads') || recusadas.has(e.id)) return
     recusadas.add(e.id)
     void paginas.baixaCancelar(e.id).catch(() => {})
-    avisar('downloads.desligado', { dados: { nome: e.nome }, acao: { chave: 'geral.ligar', aoTocar: () => void ligarFuncao('downloads', true) } })
+    avisar('downloads.desligado', { anonimo: e.anonima, dados: { nome: e.nome }, acao: { chave: 'geral.ligar', aoTocar: () => void ligarFuncao('downloads', true) } })
   })
   // O arquivo espera: ao ligar, o player pergunta se chegou algum.
   aoChegar('arquivoRecebido', () => {

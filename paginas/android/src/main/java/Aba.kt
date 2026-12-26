@@ -246,7 +246,16 @@ class Aba(
         falha?.let { put("erro", it.codigo) }
     }
 
-    fun url(): String = falha?.url ?: web?.url?.ifEmpty { null } ?: endereco
+    /**
+     * Enquanto a janela que um site abriu não tem página, quem a abriu pode escrever nela. O motor já conta o
+     * endereço de destino, e a barra mostraria o domínio de um site com o texto de outro.
+     */
+    fun url(): String {
+        falha?.let { return it.url }
+        val w = web ?: return endereco
+        if (abridora != 0 && !temPagina(w)) return ""
+        return w.url.orEmpty().ifEmpty { endereco }
+    }
 
     private fun temPagina(w: WebView) = w.copyBackForwardList().currentItem != null
 
