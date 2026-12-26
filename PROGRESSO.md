@@ -241,6 +241,37 @@ O contrato entre as partes, com pastas, comandos, eventos e o que falta para est
 - Uma busca simples não achou navegador nem app chamado Qoto. Existe a qoto.org, um servidor do Mastodon, que é rede social, e pedidos de marca "QOTO" nos Estados Unidos para válvulas de água. Não foi feita pesquisa de marca registrada no Brasil.
 - Em português, o som lembra "coto". Contado ao dono.
 
+### Limites conhecidos da Fase 1
+
+O que já se sabe que não funciona, ou funciona pela metade. Nada aqui é surpresa para as provas.
+
+**Android**
+
+- Um download para se o sistema fechar o app. APK baixado não instala direto: a pessoa abre pelo gerenciador de arquivos.
+- Baixar de novo usa um segundo pedido ao site. Se o arquivo só existia como resposta de um formulário, vem outra coisa ou um erro.
+- Um arquivo que o próprio site monta (`blob:`) não baixa quando a regra de segurança do site proíbe. O app avisa.
+- Aba que dorme volta com o endereço, o histórico e a rolagem, mas o texto digitado pode se perder.
+- Limpar a memória de uma aba que dormiu pode dar um engasgo curto na aba da frente. Há uma medida no emulador, só para informar.
+- Fechar uma aba pesada pode deixar memória presa até o motor resolver limpar.
+- O WebView manda o nome do app a todo site (`X-Requested-With`), e não há jeito oficial de desligar.
+- Se o sistema matar o app com uma aba anônima aberta, os dados dela só somem na próxima abertura.
+
+**Arquivos HTML**
+
+- Podem carregar imagens, fontes e códigos da internet, como em qualquer navegador. Não abrem site sozinhos: isso pede um toque.
+- Uma página que se declara `no-referrer` por script, ou que roda dentro de um quadro `sandbox`, não carrega os outros arquivos da pasta. *Service worker* não funciona.
+- O mesmo arquivo aberto duas vezes vira duas cópias, e a lista de recentes não tem limite.
+
+**Windows**
+
+- O filtro de sites perigosos da Microsoft (SmartScreen) fica desligado, porque ligado manda à Microsoft os endereços visitados. O dono ainda decide.
+- O motor não pergunta mais "Manter ou excluir" ao baixar um programa: essa pergunta não aparecia no app, e o download ficava parado para sempre. O arquivo continua marcado como vindo da internet, e o app não o abre direto.
+- Um site não consegue conversar com a janela que ele mesmo abriu (`window.opener`). Alguns logins em janela separada dependem disso.
+- Limpar dados não limpa uma aba anônima que esteja aberta. Senha pedida pelo servidor usa a janela do próprio motor.
+- Os atalhos de teclado só valem com o foco na interface. Em tela cheia, ninguém mostra o nome do site.
+
+**Fora das provas automáticas:** Android 9, vídeo grande, uso sem rede no Windows, e tudo o que só o celular do dono mostra: fluidez, TalkBack, câmera, gestos e login do Google.
+
 ## Fase 0 em detalhe
 
 Entrega: um app mínimo e feio, em APK e instalador do Windows, e um relatório.
@@ -428,6 +459,7 @@ Vale a partir da Fase 1. Na Fase 0, a sessão principal fez a maior parte. No fi
 - 25/12/2026: Fase 0 entregue. Android 14, Android 16 e Windows passaram, e os links foram conferidos. Fase 1 começou, com a equipe nova.
 - 25/12/2026: acréscimo do dono: equipe nova com RH, a partir da Fase 1, efeitos sonoros na Fase 2 e som ambiente na Fase 4.
 - 26/12/2026: o dono trocou o nome de Quati para Qoto. Mudaram os textos nos seis idiomas, o letreiro, os arquivos do instalador e os nomes no código. Os links da Fase 0 continuam com o nome antigo, porque os arquivos já estavam publicados.
+- 26/12/2026: as provas da Fase 1 acharam defeitos de verdade, todos corrigidos: no Android, a barra apagava o endereço se o teclado sumisse, a aba que dormia não devolvia memória nem voltava ao mesmo ponto, e o relógio sumia na aba anônima clara; no Windows, a janela nascia maior que a tela, o download de programa ficava parado, a localização era pedida duas vezes e o motor visitava um site que o app tinha barrado.
 
 ## Fontes conferidas
 
