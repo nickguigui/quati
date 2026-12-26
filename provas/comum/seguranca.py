@@ -300,21 +300,30 @@ def uma_janela(q):
 @prova(S, W, "Função desligada também é recusada no plugin")
 def desligada_no_plugin(q):
     """A interface esconde o botão, mas quem garante é o app: aqui ninguém passa por ela."""
-    fundo = q.abrir(A + "/nada.html", fundo=True).aba
+    fundo = q.abrir(A + "/nada.html", fundo=True)
     q.abrir(B + "/nada.html")
-    s = q.servidor_de_provas
-    casos = {"anonima": ("abrir", {"url": A + "/nada.html?de=desligada", "anonima": True}), "suspender_abas": ("suspender", {"aba": fundo})}
-    for id, (comando, dados) in casos.items():
-        abas, inicio = q.abas()[0:2], len(s.pedidos)
+    abertas = q.abas()[0:2]
+
+    def abriu():
+        return q.abas()[0:2] != abertas or any(p["dados"].get("de") == "desligada" for p in q.servidor_de_provas.pedidos)
+
+    def suspendeu():
+        return q.fechou(lambda a: a["id"] == fundo.alvo)
+
+    for id, comando, dados, fez in (
+        ("anonima", "abrir", {"url": A + "/nada.html?de=desligada", "anonima": True}, abriu),
+        ("suspender_abas", "suspender", {"aba": fundo.aba}, suspendeu),
+    ):
         q.cmd("funcao_ligar", id=id, ligada=False)
         try:
             recusa = q.recusa("plugin:paginas|" + comando, **dados)
+            exigir(recusa == "funcao_desligada", f"{comando} com {id} desligada: {recusa}")
+            exigir(not esperar(fez, 2), f"{comando} recusou, mas fez assim mesmo")
         finally:
             q.cmd("funcao_ligar", id=id, ligada=True)
-        exigir(recusa == "funcao_desligada", f"{comando} com {id} desligada: {recusa}")
-        exigir(q.abas()[0:2] == abas and not any(p["dados"].get("de") == "desligada" for p in s.pedidos[inicio:]), f"{comando} recusou, mas fez assim mesmo")
-        controle(q.recusa("plugin:paginas|" + comando, **dados) is None, f"{comando} não funciona nem com {id} ligada")
-    return "abrir anônima e suspender: recusados, e voltam a funcionar"
+        # Espera o efeito aparecer: o que o controle faz não pode chegar no meio do caso seguinte.
+        controle(q.recusa("plugin:paginas|" + comando, **dados) is None and esperar(fez, 8), f"{comando} não funciona nem com {id} ligada")
+    return "abrir anônima e suspender: recusados e sem efeito, e voltam a funcionar"
 
 
 @prova(S, W, "Cookies do download só para o servidor certo")

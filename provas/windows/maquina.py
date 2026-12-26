@@ -1,6 +1,7 @@
 """O Windows visto de fora: mouse, teclado, janelas, processos, registro e arquivos."""
 
 import base64
+import contextlib
 import ctypes
 import json
 import subprocess
@@ -158,11 +159,17 @@ def levantar(janela):
     return esperar(lambda: frente() == janela, 3)
 
 
-def acomodar(janela, largura, altura):
-    """No canto da tela e inteira dentro dela: a do GitHub é menor que a janela do app."""
+def area_livre():
+    """A tela sem a barra de tarefas, como `(esquerda, cima, direita, baixo)`."""
     livre = wintypes.RECT()
     user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(livre), 0)
-    user32.SetWindowPos(janela, -1, livre.left, livre.top, min(largura, livre.right - livre.left), min(altura, livre.bottom - livre.top), 0x0040)
+    return livre.left, livre.top, livre.right, livre.bottom
+
+
+def acomodar(janela, largura, altura):
+    """No canto da tela e inteira dentro dela: a do GitHub é menor que a janela do app."""
+    x, y, direita, baixo = area_livre()
+    user32.SetWindowPos(janela, -1, x, y, min(largura, direita - x), min(altura, baixo - y), 0x0040)
 
 
 def minimizar(janela):
@@ -245,6 +252,28 @@ def abrir_com(extensao):
         _metodo(item, 2)()
     _metodo(lista, 2)()
     return nomes
+
+
+ARGUMENTOS = r"SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+
+
+def argumentos_do_motor(programa, argumentos):
+    """O que o WebView2 soma aos argumentos que `programa` passa, em todo este computador. `None` tira.
+
+    No GitHub tudo roda como administrador, e aí o motor ignora de propósito a variável de ambiente e o
+    registro do usuário. Só esta política vale:
+    https://learn.microsoft.com/microsoft-edge/webview2/concepts/security
+    """
+    with winreg.CreateKey(winreg.HKEY_LOCAL_MACHINE, ARGUMENTOS) as chave:
+        if argumentos:
+            winreg.SetValueEx(chave, programa, 0, winreg.REG_SZ, argumentos)
+        else:
+            with contextlib.suppress(FileNotFoundError):  # o roteiro pode ter parado antes de escrever
+                winreg.DeleteValue(chave, programa)
+
+
+def administrador():
+    return bool(shell32.IsUserAnAdmin())
 
 
 def ler_registro(chave, nome="", sem=None):

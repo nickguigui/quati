@@ -10,7 +10,7 @@ import re
 import time
 from pathlib import Path
 
-from .inspecao import Desligou, ErroNaPagina
+from .inspecao import Desligou, ErroNaPagina, SemResposta
 from .relatorio import Reprovou
 
 IDIOMAS = Path(__file__).resolve().parents[2] / "idiomas"
@@ -79,6 +79,8 @@ class App:
     def __init__(self, servidor):
         self.servidor = servidor
         self.tela = None
+        #: Quanto a interface levou para montar a tela, na última vez que abriu.
+        self.demora = 0
         self.idioma = "pt-BR"
         #: O código com que este motor recusa toda aba. Só a parte do motor antigo tem um.
         self.sem_abas = None
@@ -118,6 +120,7 @@ class App:
 
     def entrar(self, prazo=40):
         """Começa a conversa com a interface, que já abriu ou está abrindo."""
+        comeco = time.monotonic()
         alvo = esperar(self._interface, prazo, 0.3)
         if not alvo:
             raise Desligou("a interface não apareceu")
@@ -125,13 +128,16 @@ class App:
         # O canal dos eventos é o que sobra na lista de chamadas depois que os comandos respondem.
         pronta = "document.getElementById('raiz')?.childElementCount > 0 && window.__TAURI_INTERNALS__?.callbacks?.size > 0"
         if not esperar(lambda: self._tentar(pronta), prazo):
-            raise Desligou("a interface abriu, mas não montou a tela")
+            raise Desligou(f"a interface abriu, mas não montou a tela em {prazo} s")
+        self.demora = time.monotonic() - comeco
         self.tela.avaliar(DIARIO)
 
     def _tentar(self, js):
+        """Sem resposta ainda não é defeito: quem responde é o mesmo fio que desenha a primeira tela, e no
+        emulador ela já levou 10 s. Quem chama tem o prazo final, e uma página que fechou continua sendo erro."""
         try:
             return self.tela.avaliar(js, 5)
-        except ErroNaPagina:
+        except (ErroNaPagina, SemResposta):
             return None
 
     def _interface(self):
@@ -226,6 +232,14 @@ class App:
 
     def locais(self):
         return [a["id"] for a in self._alvos() if ".local.qoto.invalid/" in a["url"]]
+
+    def desobstruir(self):
+        """Tira da frente o que é do sistema e cobriria o app. Nunca um aviso sobre o próprio app."""
+
+    def fechou(self, serve):
+        """Nenhuma página aberta serve mais. Se a inspeção não responde, não dá para dizer isso."""
+        abertas = self._alvos()
+        return bool(abertas) and not any(serve(a) for a in abertas)
 
     def sobre_a_anonima(self):
         """O que o app disse da limpeza feita ao abrir, se ele diz."""

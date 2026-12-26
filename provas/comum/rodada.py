@@ -25,6 +25,7 @@ class Tempo(BaseException):
 def rodar(q, relatorio, nome, funcao, opcional):
     comeco = time.monotonic()
     try:
+        q.desobstruir()
         detalhe, ok = funcao(q), True
     except NaoDeu as e:
         detalhe, ok = str(e), None if opcional else False

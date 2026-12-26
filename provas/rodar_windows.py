@@ -45,9 +45,10 @@ def main():
         DOWNLOADS.mkdir(exist_ok=True)
         q.antes = provas.antes_de_instalar()
         q.instalar()
+        q.ligar_inspecao()
         q.abrir_app()
         i = q.pagina("informacoes")
-        relatorio.info = {"sistema": i["sistema"], "motor": i["motor"]}
+        relatorio.info = {"sistema": i["sistema"], "motor": i["motor"], "primeira tela": f"{q.demora:.1f} s"}
         if a.so:
             q.do_zero()
 
@@ -55,6 +56,8 @@ def main():
         passou = rodada(q, relatorio, PROVAS[W], comecar, a.so)
     finally:
         q.matar()
+        if q.programa:
+            q.desligar_inspecao()
     sys.exit(0 if passou else 1)
 
 

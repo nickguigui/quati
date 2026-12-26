@@ -1,8 +1,8 @@
 """O app no Windows, instalado pelo instalador que a pessoa baixa.
 
-A inspeção liga por uma variável de ambiente do WebView2, só no processo que o roteiro abre. A
-interface e os sites são conjuntos de processos separados, então cada um tem a sua porta, que o motor
-escolhe e escreve na pasta dele.
+A inspeção liga por uma política deste computador, que o roteiro escreve e tira: no app não há porta
+nenhuma. A interface e os sites são conjuntos de processos separados, então cada um tem a sua porta,
+que o motor escolhe e escreve na pasta dele.
 """
 
 import contextlib
@@ -39,6 +39,8 @@ class Qoto(App):
         self.instalador = Path(instalador).resolve()
         self.programa = None
         self.aberto = None
+        #: Onde a janela apareceu, antes de o roteiro mexer nela.
+        self.ao_abrir = None
         self._mudas = {}
         self._porta_de = {}
 
@@ -56,6 +58,12 @@ class Qoto(App):
         """Ele se copia para outra pasta e volta logo. Quem chama espera o programa sumir."""
         subprocess.run([str(self.programa.parent / "uninstall.exe"), "/S"], timeout=120)
 
+    def ligar_inspecao(self):
+        maquina.argumentos_do_motor(self.programa.name, INSPECAO)
+
+    def desligar_inspecao(self):
+        maquina.argumentos_do_motor(self.programa.name, None)
+
     # --------------------------------------------------------------- abrir e fechar
 
     def processo(self):
@@ -63,8 +71,7 @@ class Qoto(App):
 
     def abrir_outro(self, *mais, pasta=None):
         """Mais um, sem olhar se já há um aberto. `pasta` é de onde ele é chamado."""
-        ambiente = {**os.environ, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": INSPECAO}
-        return subprocess.Popen([str(self.programa), *map(str, mais)], env=ambiente, cwd=pasta or self.programa.parent)
+        return subprocess.Popen([str(self.programa), *map(str, mais)], cwd=pasta or self.programa.parent)
 
     def esquecer_portas(self):
         for antiga in self._portas_escritas():
@@ -73,6 +80,7 @@ class Qoto(App):
 
     def lancar(self, *mais):
         self.esquecer_portas()
+        self.ao_abrir = None
         self.aberto = self.abrir_outro(*mais)
 
     def matar(self):
@@ -101,13 +109,19 @@ class Qoto(App):
 
     def conectar(self, prazo=60):
         self.soltar()
+        if not esperar(self._portas_escritas, prazo, 0.3):
+            raise Desligou("o motor não abriu a porta de inspeção, e " + ("recebeu" if self.inspecao_pedida() else "nem recebeu") + " o pedido")
         self.entrar(prazo)
         if not esperar(self.janela, 10):
             raise Desligou("a janela não apareceu")
+        self.ao_abrir = self.ao_abrir or maquina.retangulo(self.janela())
         maquina.acomodar(self.janela(), 1100, 760)
         maquina.levantar(self.janela())
 
     # -------------------------------------------------------------------- inspeção
+
+    def inspecao_pedida(self):
+        return any("--remote-debugging-port" in p["linha"] for p in self.motores().values())
 
     @staticmethod
     def _portas_escritas():
@@ -252,6 +266,7 @@ class Qoto(App):
     def situacao(self):
         return {"processo": self.processo(), "saiu_com": self.aberto and self.aberto.poll(), "quedas": self.quedas(),
                 "portas": [str(p.relative_to(PASTA)) for p in self._portas_escritas()],
+                "inspeção pedida ao motor": self.inspecao_pedida(), "administrador": maquina.administrador(),
                 "motores": [p["linha"][:300] for p in self.motores().values()]}
 
     def registros(self, pasta):

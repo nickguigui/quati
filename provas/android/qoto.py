@@ -99,6 +99,25 @@ class Qoto(App):
         return set(raiz(f"ls -d {self.DADOS}/app_webview*/*rofile* {self.DADOS}/app_webview*/Default "
                         f"{self.DADOS}/cache/WebView/*rofile* 2>/dev/null").splitlines())
 
+    def desobstruir(self):
+        """A tela inicial do emulador às vezes trava ainda enquanto ele liga, antes de o roteiro poder
+        desligar esses avisos. Um aviso sobre o app fica: ele é defeito, e tem de aparecer."""
+        def de_outros():
+            avisos = aparelho.avisos_por_cima()
+            return [] if any(a.startswith(APP) for a in avisos) else avisos
+
+        avisos = de_outros()
+        if not avisos:
+            return
+        print(f"fechando o aviso do Android sobre {avisos}", flush=True)
+        aparelho.tocar_na_tela(codigo="aerr_close")
+        if esperar(lambda: not de_outros(), 5, 0.3):
+            return
+        for programa in de_outros():
+            shell(f"am force-stop {programa.split(':')[0]}")
+        if not esperar(lambda: not de_outros(), 5, 0.3):
+            raise SemAparelho(f"o aviso do Android sobre {de_outros()} não sai da frente do app")
+
     def sobre_a_anonima(self):
         linhas = [l for l in adb("logcat", "-d", "-s", "Paginas:I").splitlines() if "anônima:" in l]
         return f" ({linhas[-1].split('anônima:')[1].strip()})" if linhas else ""

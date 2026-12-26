@@ -22,9 +22,12 @@ function estranhos(janela) {
   for (const nome of Object.getOwnPropertyNames(janela)) {
     if (daPagina.includes(nome) || /^\d+$/.test(nome)) continue;
     if (nome === 'android') {
-      // O WebView põe isto em todo site: a API dele de integridade de mídia. Só isto, e nada a mais.
+      // O WebView põe isto em todo site: a API dele de integridade de mídia, que o app desliga.
+      // https://developer.android.com/reference/androidx/webkit/WebViewMediaIntegrityApiStatusConfig
+      // Só esta forma exata, que é a do motor 133. Um nome a mais, ou uma função da página, reprova.
       const tem = nome + dentro(janela[nome]);
-      if (tem !== 'android{webview{getExperimentalMediaIntegrityTokenProvider()}}') achados.push(tem);
+      const doWebView = 'android{webview{MediaIntegrityError(), MediaIntegrityTokenProvider(), getExperimentalMediaIntegrityTokenProvider()}}';
+      if (tem !== doWebView) achados.push(tem);
       continue;
     }
     const d = Object.getOwnPropertyDescriptor(janela, nome);

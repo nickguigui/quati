@@ -22,6 +22,10 @@ class Desligou(Exception):
     """A página ou o app fechou, ou não respondeu a tempo."""
 
 
+class SemResposta(Desligou):
+    """A conversa continua aberta, e a resposta não veio a tempo."""
+
+
 def alvos(porta, prazo=5):
     """As páginas abertas no app, com endereço e, no Android, posição na tela."""
     c = http.client.HTTPConnection("127.0.0.1", porta, timeout=prazo)
@@ -160,7 +164,9 @@ class Sessao:
             del self._esperas[numero]
         recado = espera.get("recado")
         if recado is None:
-            raise Desligou(f"{metodo} sem resposta em {prazo} s" if self.aberta else "a página fechou no meio")
+            if self.aberta:
+                raise SemResposta(f"{metodo} sem resposta em {prazo} s")
+            raise Desligou("a página fechou no meio")
         if "error" in recado:
             raise ErroNaPagina(f"{metodo}: {recado['error'].get('message')}")
         return recado["result"]

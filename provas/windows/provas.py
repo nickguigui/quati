@@ -59,6 +59,16 @@ def antes_de_instalar():
             "abrir com": {fim: NOME in maquina.abrir_com(fim) for fim in EXTENSOES}}
 
 
+@prova(W, "A janela abre inteira na tela")
+def janela_inteira(q):
+    """A tela do GitHub tem 1024 x 768, menos que muito notebook, e a pessoa não alcança o que fica fora."""
+    livre, janela = maquina.area_livre(), q.ao_abrir
+    fora = max(livre[0] - janela[0], livre[1] - janela[1], janela[2] - livre[2], janela[3] - livre[3])
+    # O Windows conta na janela uma borda invisível de uns 8 pontos.
+    exigir(fora <= 12, f"passa {fora} pontos da borda: a janela abriu em {janela}, e a tela livre é {livre}")
+    return f"janela em {janela}, tela livre {livre}"
+
+
 @prova(W, "Instalador põe em Abrir com, sem virar o padrão")
 def instalador(q):
     controle(not any(q.antes["abrir com"].values()), "o Qoto já estava na lista antes de instalar")
@@ -469,7 +479,7 @@ def suspender(q):
     outra = q.abrir(B + "/nada.html")
     antes = paginas_vivas(q)
     q.pagina("suspender", aba=site.aba)
-    exigir(esperar(lambda: not na_memoria(), 8), "a aba suspensa continua viva")
+    exigir(esperar(lambda: q.fechou(lambda a: "/longa.html" in a["url"]), 8), "a aba suspensa continua viva")
     exigir(esperar(lambda: paginas_vivas(q) < antes, 15, 1), f"continuam {paginas_vivas(q)} processos de página")
     q.pagina("trocar", aba=site.aba)
     volta = q.site(site.aba, lambda u: "/longa.html" in u)

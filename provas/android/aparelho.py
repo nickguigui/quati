@@ -55,6 +55,23 @@ def na_frente():
     return achado[1].rstrip("}") if achado else ""
 
 
+def avisos_por_cima():
+    """Os programas de que o Android está avisando agora que pararam ou fecharam. O aviso cobre a tela e
+    fica com os toques, e a tela ativa continua sendo a do app: `na_frente` não o vê."""
+    return re.findall(r"Application (?:Not Responding|Error): ([\w.:]+)", shell("dumpsys window windows"))
+
+
+def ocupacao(segundos=2):
+    """Quanto dos processadores esteve em uso, de 0 a 1. `None` se o Android não deixar ver."""
+    linhas = re.findall(r"^cpu +(\d.*)$", shell(f"head -1 /proc/stat; sleep {segundos}; head -1 /proc/stat"), re.M)
+    if len(linhas) != 2:
+        return None
+    antes, depois = ([int(n) for n in linha.split()[:8]] for linha in linhas)
+    gasto = [d - a for a, d in zip(antes, depois)]
+    # O quarto e o quinto números são o tempo parado e o tempo à espera do disco.
+    return 1 - (gasto[3] + gasto[4]) / max(1, sum(gasto))
+
+
 # ------------------------------------------------------------------ telas do Android
 
 def arvore():

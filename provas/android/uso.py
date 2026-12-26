@@ -188,51 +188,89 @@ def blob_rigido(q):
 def suspender(q):
     site = q.abrir(A + "/nada.html")
     exigir(site.ir(A + "/longa.html"), "a página longa não abriu")
+    leve = sum(memoria_das_paginas().values())
     site.avaliar("window.peso = new Uint8Array(120 * 1024 * 1024).fill(7); scrollTo(0, 2500)")
     exigir(site.esperar("Math.abs(scrollY - 2500) < 3", 5), "a página não rolou")
     q.pagina("suspender", aba=site.aba)
     time.sleep(0.5)
     exigir(site.vale("!!window.peso"), "a aba da frente suspendeu")
-    q.abrir(B + "/nada.html")
-    antes = memoria_das_paginas()
+    outra = q.abrir(B + "/nada.html")
+    por_processo = memoria_das_paginas()
+    antes = sum(por_processo.values())
+    controle(antes - leve > 80, f"a medida não vê os 120 MB da página: {leve} MB sem eles, {antes} MB com eles")
     q.pagina("suspender", aba=site.aba)
-    exigir(esperar(lambda: not any("/longa.html" in a["url"] for a in q._alvos()), 6), "a aba suspensa continua viva")
-    esperar(lambda: antes - memoria_das_paginas() > 80, 15, 1)
-    depois = memoria_das_paginas()
+    exigir(esperar(lambda: q.fechou(lambda a: "/longa.html" in a["url"]), 6), "a aba suspensa continua viva")
+
+    def soltou():
+        return antes - sum(memoria_das_paginas().values()) > 80
+    esperar(soltou, 15, 1)
+    depois = sum(memoria_das_paginas().values())
+    explicacao = ""
+    if antes - depois <= 80:
+        # Não muda o resultado. Diz se a página ficou presa no app, ou se o motor só não fez a limpeza dele.
+        outra.sessao.pedir("HeapProfiler.collectGarbage", 30)
+        esperar(soltou, 10, 1)
+        limpa = memoria_das_paginas()
+        explicacao = f"; mandando o motor limpar, {sum(limpa.values())} MB. Por processo: {por_processo} e {limpa}"
     q.pagina("trocar", aba=site.aba)
     volta = q.site(site.aba, lambda u: "/longa.html" in u)
     exigir(volta.esperar("Math.abs(scrollY - 2500) < 60", 8), f"voltou em outra altura: {volta.avaliar('scrollY')}")
     exigir(volta.avaliar("typeof window.peso") == "undefined", "não era uma página refeita")
     exigir(q.pagina("voltar", aba=site.aba)["voltou"] and volta.esperar("location.pathname === '/nada.html'", 8), "perdeu o histórico da aba")
-    exigir(antes - depois > 80, f"a memória não caiu: {antes} MB antes, {depois} MB depois")
+    exigir(antes - depois > 80, f"a memória não caiu em 15 s: {leve} MB sem o peso, {antes} com ele, {depois} suspensa{explicacao}")
     return f"mesma altura e histórico; páginas de {antes} para {depois} MB"
 
 
 @prova(U, "Suspender logo depois de rolar")
 def suspender_logo(q):
-    """Quem rola e troca de aba na hora também volta para o mesmo lugar."""
+    """Quem rola e troca de aba na hora também volta para o mesmo lugar, com o dedo ou pela página."""
     outra = q.abrir(B + "/nada.html")
-    site = q.abrir(A + "/longa.html")
-    site.avaliar("scrollTo(0, 900)")
-    time.sleep(3)
-    antes = time.monotonic()
-    site.avaliar("scrollTo(0, 2500)")
-    q.pagina("trocar", aba=outra.aba)
-    q.pagina("suspender", aba=site.aba)
-    levou = time.monotonic() - antes
+
+    def ida_e_volta(rolar):
+        site = q.abrir(A + "/longa.html")
+        site.avaliar("scrollTo(0, 900)")
+        time.sleep(3)
+        antes = time.monotonic()
+        certa = rolar(site)
+        q.pagina("trocar", aba=outra.aba)
+        if certa is None:
+            certa = round(site.avaliar("scrollY"))
+            controle(certa > 1000, f"o dedo não rolou a página: ela estava em 900 e ficou em {certa}")
+        q.pagina("suspender", aba=site.aba)
+        levou = time.monotonic() - antes
+        exigir(esperar(lambda: q.fechou(lambda a: "/longa.html" in a["url"]), 6), "a aba suspensa continua viva")
+        q.pagina("trocar", aba=site.aba)
+        volta = q.site(site.aba, lambda u: "/longa.html" in u)
+        voltou = volta.esperar(f"Math.abs(scrollY - {certa}) < 60", 8)
+        cabe, esta = volta.avaliar("[document.documentElement.scrollHeight - innerHeight, scrollY].map(Math.round)")
+        q.pagina("fechar", aba=site.aba)
+        controle(cabe > certa, f"a página refeita só rola até {cabe}, e {certa} não caberia")
+        return bool(voltou), f"estava em {certa}, voltou em {esta} (rola até {cabe}), suspensa {levou * 1000:.0f} ms depois", levou
+
+    def pela_pagina(site):
+        site.avaliar("scrollTo(0, 2500)")
+        return 2500
+
+    def com_o_dedo(site):
+        """A página ainda pode andar um pouco sozinha, então quem diz onde ela parou é ela, já escondida."""
+        x, y = q.canto(site)
+        largura, altura = site.avaliar("[innerWidth, innerHeight].map((n) => n * devicePixelRatio)")
+        meio = round(x + largura / 2)
+        shell(f"input swipe {meio} {round(y + altura * 0.8)} {meio} {round(y + altura * 0.2)} 800")
+
+    dedo, com_dedo, _ = ida_e_volta(com_o_dedo)
+    pagina, com_script, levou = ida_e_volta(pela_pagina)
     controle(levou < 1, f"o roteiro demorou {levou:.1f} s entre rolar e suspender")
-    exigir(esperar(lambda: not any("/longa.html" in a["url"] for a in q._alvos()), 6), "a aba suspensa continua viva")
-    q.pagina("trocar", aba=site.aba)
-    volta = q.site(site.aba, lambda u: "/longa.html" in u)
-    exigir(volta.esperar("Math.abs(scrollY - 2500) < 60", 8), f"voltou em outra altura: {volta.avaliar('scrollY')}, e não 2500")
-    return f"suspensa {levou * 1000:.0f} ms depois de rolar, voltou no mesmo lugar"
+    contado = f"com o dedo, {com_dedo}; pela página, {com_script}"
+    exigir(dedo and pagina, f"voltou em outra altura: {contado}")
+    return contado
 
 
 def memoria_das_paginas():
-    """Os processos que desenham páginas são do sistema, e só o administrador do emulador os mede."""
+    """`{processo: MB}`. Eles são do sistema, e só o administrador do emulador os mede."""
     texto = raiz("for p in $(ps -A -o PID,NAME | grep sandboxed_process | awk '{print $1}'); do "
-                 "grep ^Pss: /proc/$p/smaps_rollup; done")
-    return sum(int(n) for n in re.findall(r"^Pss:\s+(\d+)", texto, re.M)) // 1024
+                 "echo $p $(grep ^Pss: /proc/$p/smaps_rollup); done")
+    return {int(p): int(n) // 1024 for p, n in re.findall(r"^(\d+) Pss:\s+(\d+)", texto, re.M)}
 
 
 @prova(U, "Erros de rede com nome certo")

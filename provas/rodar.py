@@ -9,6 +9,7 @@ rodar. O resumo e as capturas são gravados a cada passo, então existem mesmo s
 
 import argparse
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -19,6 +20,7 @@ from android.qoto import APP, Qoto  # noqa: E402
 from android.arquivos import Arquivos  # noqa: E402
 import comum.seguranca  # noqa: E402, F401
 import comum.uso  # noqa: E402, F401
+from comum.qoto import esperar  # noqa: E402
 from comum.relatorio import Relatorio  # noqa: E402
 from comum.rodada import conferir_lista, rodada  # noqa: E402
 from comum.roteiro import PROVAS  # noqa: E402
@@ -39,6 +41,20 @@ def preparar():
     shell("input keyevent WAKEUP; wm dismiss-keyguard")
     adb("logcat", "-G", "16M")
     adb("logcat", "-c")
+
+
+def acalmar(prazo=90):
+    """O Android diz que ligou e ainda trabalha muito por um tempo. Espera três medidas calmas seguidas."""
+    comeco, usos = time.monotonic(), []
+    if aparelho.ocupacao() is None:
+        return "não deu para medir se está ocupado"
+
+    def calma():
+        usos.append(aparelho.ocupacao() or 0)
+        return len(usos) > 2 and max(usos[-3:]) < 0.5
+    calmo = esperar(calma, prazo, 0)
+    levou = f"{time.monotonic() - comeco:.0f} s"
+    return f"calmo depois de {levou}" if calmo else f"ainda ocupado depois de {levou}, com {usos[-1]:.0%} do processador"
 
 
 def instalar(apk):
@@ -70,13 +86,15 @@ def main():
 
     def comecar():
         preparar()
+        relatorio.info = {"emulador": acalmar()}
+        q.desobstruir()
         if not dirigido:
             return
         instalar(a.apk)
         aparelho.limpar_downloads()
         q.abrir_app()
         i = q.pagina("informacoes")
-        relatorio.info = {"sistema": i["sistema"], "motor": i["motor"]}
+        relatorio.info |= {"sistema": i["sistema"], "motor": i["motor"], "primeira tela": f"{q.demora:.1f} s"}
         if a.parte != "android-16-uso" or a.so:
             q.do_zero()
 
