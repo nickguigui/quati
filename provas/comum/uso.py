@@ -7,12 +7,13 @@ import time
 from urllib.parse import quote
 
 from .qoto import IDIOMAS, esperar
-from .relatorio import controle, exigir
+from .relatorio import Reprovou, controle, exigir
 from .roteiro import U, W, prova
 from .servidor import A, B, PEQUENO, PRIVADO, resumo
 
 def baixar(q, site, caminho, prazo=40):
-    """Manda a página ir para um endereço que é arquivo. Devolve o último aviso do download."""
+    """Manda a página ir para um endereço que é arquivo. Devolve o último aviso do download, que pode ser de
+    um que não acabou no prazo, ou `None` se nenhum começou."""
     # Sem toque nenhum, o app para de baixar no décimo, e uma prova gastaria a vez da outra.
     site.tocar("body")
     desde = q.marca()
@@ -21,7 +22,7 @@ def baixar(q, site, caminho, prazo=40):
 
 
 def acabou(q, desde, prazo=40):
-    return q.aviso("baixa", desde, prazo, lambda b: b["estado"] != "andando")
+    return q.aviso("baixa", desde, prazo, lambda b: b["estado"] != "andando") or q.ultimo("baixa", desde)
 
 
 FUNCOES = ["favoritos", "historico", "downloads", "anonima", "player_html", "suspender_abas", "vibracao", "abas"]
@@ -266,7 +267,14 @@ def blob(q):
         desde = q.marca()
         certa = site.avaliar(js, 30)
         fim = acabou(q, desde)
-        exigir(fim and fim["estado"] == "pronta", f"{nome}: {fim}")
+        if not fim:
+            # Sem toque, o motor pode ter segurado o segundo arquivo da página. Ou é este tipo que não baixa.
+            site.tocar("body")
+            desde = q.marca()
+            site.avaliar(js, 30)
+            depois = acabou(q, desde, 15)
+            raise Reprovou(f"{nome}: nenhum download começou; com um toque antes, {'veio ' + depois['estado'] if depois else 'também não'}")
+        exigir(fim["estado"] == "pronta", f"{nome}: {fim}")
         exigir(q.soma(fim["nome"]) == certa, f"{nome}: o arquivo veio diferente")
         vistos.append(f"{nome} {fim['recebido']} bytes")
     return "; ".join(vistos)
@@ -288,15 +296,29 @@ def logado(q):
 @prova(U, W, "Avisos da página")
 def avisos(q):
     site = q.abrir(A + "/nada.html")
-    foco_sozinho = []
+    foco_sozinho, feitas = [], []
 
-    def perguntar(js, especie, sim, digitar=None):
+    def apareceu(js):
         # O toque também renova o limite de avisos por minuto.
         site.tocar()
         desde = q.marca()
         site.avaliar(f"void (delete window.r, setTimeout(() => {{ window.r = {{ v: {js} }} }}, 0))")
-        p = q.aviso("pedido", desde, 8)
-        exigir(p and p["especie"] == especie and p["origem"] == A, f"{js}: {p}")
+        return q.aviso("pedido", desde, 8)
+
+    def sumiu(js):
+        """Um alert com outro toque separa os dois motivos: este tipo de pergunta, ou o limite, que não viu os toques."""
+        if not site.vale("!!window.r"):
+            return f"{js}: nenhuma pergunta apareceu, e a página ficou parada"
+        veio, outro = json.dumps(site.avaliar("window.r.v ?? null")), apareceu("alert('e este?')")
+        return (f"{js}: nenhuma pergunta apareceu, e a página recebeu {veio}; antes dela, {len(feitas)} apareceram, cada uma "
+                f"depois de um toque na página; em seguida, com outro toque, um alert {'aparece' if outro else 'também não aparece'}")
+
+    def perguntar(js, especie, sim, digitar=None):
+        p = apareceu(js)
+        if not p:
+            raise Reprovou(sumiu(js))
+        feitas.append(js)
+        exigir(p["especie"] == especie and p["origem"] == A, f"{js}: {p}")
         if digitar:
             exigir(q.achar("textbox", "pedido.resposta"), "a pergunta não tem onde responder")
             foco_sozinho.append(esperar(lambda: q.tela.avaliar("document.hasFocus()"), 1))

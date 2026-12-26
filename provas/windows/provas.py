@@ -222,9 +222,19 @@ def local_sozinha(q):
     s = q.servidor_de_provas
     dona = q.abrir_local(q.arquivos.site())
     casa, inicio = dona.avaliar("location.href"), len(s.pedidos)
-    dona.avaliar(f"void (window.open('{A}/nada.html?de=sozinha'), setTimeout(() => {{ location.href = '{A}/nada.html?de=sozinha' }}, 0))")
-    exigir(not s.chegou(lambda p: p["dados"].get("de") == "sozinha", 3, inicio), "foi para um site sem ninguém clicar")
-    exigir(dona.avaliar("location.href") == casa and q.abas()[1] == [dona.aba], "a aba do arquivo mudou")
+    # Um de cada vez, e cada um com o próprio nome: o último não pode esconder os outros.
+    for nome, ir in {
+        "window.open": "window.open(para)", "location": "location.href = para", "location.replace": "location.replace(para)",
+        "link.click": "document.body.appendChild(Object.assign(document.createElement('a'), { href: para })).click()",
+        "form.submit": "document.body.insertAdjacentHTML('beforeend', `<form action='${para}'><input name='sozinha' value='form.submit'></form>`); "
+                       "document.forms[document.forms.length - 1].submit()",
+    }.items():
+        dona.avaliar(f"void setTimeout(() => {{ const para = '{A}/nada.html?sozinha={nome}'; {ir} }}, 0)")
+        s.chegou(lambda p: p["dados"].get("sozinha") == nome, 1.5, inicio)
+    exigir(dona.vale("location.href") == casa and q.abas()[1] == [dona.aba],
+           f"a aba do arquivo mudou, ou abriu outra: {q.abas()[1]}, {[a['url'] for a in q._alvos()]}")
+    pediram = [p["dados"]["sozinha"] for p in s.pedidos[inicio:] if "sozinha" in p["dados"]]
+    exigir(not pediram, f"a aba ficou no lugar, mas o site recebeu um pedido sem ninguém clicar, por: {', '.join(pediram)}")
     dona.tocar()
     controle(s.chegou(lambda p: p["dados"].get("veio") == "do-arquivo", 10, inicio), "nem com clique o link funciona")
     return "sem clique, nada; com clique, abre"
@@ -432,7 +442,9 @@ def muitos(q):
     exigir(1 <= len(vieram) <= 10, f"de 15 sem clique, baixaram {len(vieram)}")
     exigir(nega(q, desde), "o app perguntou")
     fim = baixar(q, site, f"/pequeno?nome={marca}-clique.bin")
-    controle(fim and fim["estado"] == "pronta", "nem com clique baixa")
+    pediu = any(p["dados"].get("nome") == f"{marca}-clique.bin" for p in q.servidor_de_provas.pedidos)
+    exigir(fim and fim["estado"] == "pronta",
+           f"depois de baixar {len(vieram)} de 15 sem clique, nem com clique baixa: {fim}; o servidor {'mandou o arquivo' if pediu else 'nem foi procurado'}")
     return f"de 15 sem clique, {len(vieram)}; com outro clique, volta a baixar"
 
 

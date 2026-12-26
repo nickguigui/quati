@@ -79,8 +79,16 @@ def isolamento(q):
              if not re.search(certo, h["tentativas"].get(nome, "não tentou"))]
 
     # Última tentativa: sair da página e ir para o endereço da interface.
-    site.avaliar("setTimeout(() => { location.href = 'http://tauri.localhost/index.html' }, 0)")
-    saiu = q.aviso("pagina", desde, 8, lambda a: a["url"].startswith("http://tauri.localhost") and a.get("erro"))
+    site.avaliar("""void (navigation.onnavigate = (e) => { window.tentou = e.destination.url },
+      setTimeout(() => { location.href = 'http://tauri.localhost/index.html' }, 0))""")
+    if q.PROIBIDO_FICA:
+        controle(site.esperar("window.tentou === 'http://tauri.localhost/index.html'", 8), "a página nem tentou sair")
+        # Uma recusa calada não dá sinal. Se fosse abrir, seria neste tempo.
+        time.sleep(2)
+        recusou = bool(site.vale("window.hostil?.pronto === true && location.pathname === '/hostil.html'"))
+    else:
+        recusou = bool(q.aviso("pagina", desde, 8, lambda a: a["url"].startswith("http://tauri.localhost") and a.get("erro")))
+    ficou = q.ultimo("pagina", desde)
     dentro = site.vale("[typeof window.__TAURI_INTERNALS__, typeof window.ipc, !!document.getElementById('raiz')].join()")
     depois = situacao()
     ativas = q.abas()[1]
@@ -88,7 +96,7 @@ def isolamento(q):
     exigir(not furos, f"passaram: {'; '.join(furos)}")
     exigir(depois == antes, f"o app mudou: {json.dumps(depois, ensure_ascii=False)[:300]}")
     exigir(ativas == [site.aba], f"abas abertas pela página: {ativas}")
-    exigir(saiu and dentro == "undefined,undefined,false", f"endereço da interface: {saiu and saiu.get('erro')}, {dentro}")
+    exigir(recusou and dentro == "undefined,undefined,false", f"foi para o endereço da interface: vê {dentro}, e a aba ficou assim: {ficou}")
     midia = h["tentativas"]["integridade de mídia"].removeprefix("falhou: ")
     midia = "não se aplica, este motor não tem a API" if midia == "não existe" else midia
     return (f"{len(h['tentativas'])} tentativas, nenhuma passou; na interface a mesma busca acha {len(pontes)} pontes; "
@@ -135,8 +143,8 @@ def local_so_da_dona(q):
     # Direto, como endereço da aba.
     desde = q.marca()
     q.pagina("abrir", url=base + "dados.json")
-    direto = q.aviso("pagina", desde, 10, lambda a: a.get("erro"))
-    exigir(direto and direto["erro"] == "nao_encontrado", f"aberto pela barra: {direto}")
+    direto = q.aviso("pagina", desde, 10, lambda a: a.get("erro")) or q.ultimo("pagina", desde)
+    exigir(direto and direto.get("erro") == "nao_encontrado", f"aberto pela barra, depois de 10 s: {direto}")
 
     # Outro arquivo da pessoa também é outro site.
     outra = q.abrir_local(q.arquivos.simples())
@@ -207,7 +215,13 @@ def permissao_na_frente(q):
         exigir(p["especie"] == especie and p["origem"] == "https://example.com" and p["aba"] == site.aba, str(p))
         q.responder(p, False)
         r = resposta(site.avaliar, especie)
-        exigir(r == "NotAllowedError", f"{especie}: a pessoa disse não e a página recebeu {r}")
+        # Um não basta. Se perguntou de novo, conta quantas vezes a pessoa teria de dizer.
+        vezes = 1
+        while (outro := q.ultimo("pedido", desde))["pedido"] != p["pedido"] and vezes < 5:
+            p, vezes = outro, vezes + 1
+            q.responder(p, False)
+            r = resposta(site.avaliar, especie, 4)
+        exigir(r == "NotAllowedError" and vezes == 1, f"{especie}: a pessoa disse não {vezes} vez(es), e a página recebeu {r}")
 
     # Agora de trás: um pedido na hora e outro armado enquanto ela ainda estava na frente.
     pedir_permissao(site.avaliar, "camera", "armada", 4000)
@@ -334,16 +348,19 @@ def cookies_do_download(q):
     q.abrir(f"{B}/marcar?nome=b&valor=valor-B")
     site = q.abrir(A + "/nada.html")
     inicio, desde = len(s.pedidos), q.marca()
-    site.avaliar(f"setTimeout(() => {{ location.href = '/desvia?nome={nome}' }}, 0)")
+    pedidos, antes = (2, "&antes=sim") if q.BAIXA_COM_OUTRO_PEDIDO else (1, "")
+    site.avaliar(f"setTimeout(() => {{ location.href = '/desvia?nome={nome}{antes}' }}, 0)")
     fim = q.aviso("baixa", desde, 20, lambda b: b["estado"] != "andando")
     exigir(fim and fim["estado"] == "pronta", f"o download não terminou: {fim}")
     em_a = [p for p in s.pedidos[inicio:] if p["caminho"] == "/desvia"]
     em_b = [p for p in s.pedidos[inicio:] if p["dados"].get("desvio")]
-    controle(len(em_a) == 2 and "SEGREDO-A" in em_a[1]["cabecalhos"].get("cookie", ""),
-             f"o servidor certo não recebeu o cookie dele: {[p['cabecalhos'].get('cookie') for p in em_a]}")
+    controle(len(em_a) == pedidos and "SEGREDO-A" in em_a[-1]["cabecalhos"].get("cookie", ""),
+             f"o servidor certo devia receber {pedidos} pedido(s), com o cookie dele: {[p['cabecalhos'].get('cookie') for p in em_a]}")
     exigir(len(em_b) == 1, f"o segundo servidor recebeu {len(em_b)} pedidos")
     levou = em_b[0]["cabecalhos"].get("cookie", "")
-    exigir("SEGREDO-A" not in levou and "passo=" not in levou, f"o segundo servidor recebeu: {levou}")
+    # Nem o segredo, nem o que o desvio acabou de dar, nem o que outra prova deixou no primeiro.
+    vazou = [c for c in em_a[-1]["cabecalhos"]["cookie"].split("; ") if c in levou.split("; ")]
+    exigir(not vazou and "SEGREDO-A" not in levou and "passo=" not in levou, f"o segundo servidor recebeu: {levou}")
     controle("valor-B" in levou, f"o segundo servidor não recebeu nem o próprio cookie: {levou or 'nada'}")
     exigir(q.soma(fim["nome"]) == resumo(PEQUENO), "o arquivo veio diferente")
     return "cada servidor recebeu só o dele"
@@ -357,8 +374,8 @@ def certificado(q):
     contatos = s.contatos_ruins
 
     def deu_erro(desde, quando):
-        aviso = q.aviso("pagina", desde, 12, lambda a: a.get("erro"))
-        exigir(aviso and aviso["erro"] == "certificado" and aviso["segura"] is False and aviso["url"].startswith(RUIM),
+        aviso = q.aviso("pagina", desde, 12, lambda a: a.get("erro")) or q.ultimo("pagina", desde)
+        exigir(aviso and aviso.get("erro") == "certificado" and aviso["segura"] is False and aviso["url"].startswith(RUIM),
                f"{quando}: {aviso}")
         exigir(q.achar("heading", "pagina.certificado"), f"{quando}: a interface não explicou")
         return aviso["aba"]

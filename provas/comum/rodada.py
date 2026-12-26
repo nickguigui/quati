@@ -65,7 +65,7 @@ def limpar(q, refazer):
     if not refazer:
         try:
             q.fechar_tudo()
-            if q.na_frente():
+            if q.no_comeco() and q.na_frente():
                 return
         except (Recusou, *SEM_CONVERSA):
             pass

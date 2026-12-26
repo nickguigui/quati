@@ -33,6 +33,8 @@ class Qoto(App):
     SEM_CHAVE = ("vibracao",)
     SOLTA_ANONIMA = 20
     GRAVA_ANONIMA = 0
+    BAIXA_COM_OUTRO_PEDIDO = False
+    PROIBIDO_FICA = True
 
     def __init__(self, servidor, instalador):
         super().__init__(servidor)

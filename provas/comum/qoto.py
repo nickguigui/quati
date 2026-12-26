@@ -75,6 +75,10 @@ class App:
     GRAVA_ANONIMA = 40
     #: O motor entrega o nome de um download em latin-1 já sem os acentos.
     PERDE_LATIN1 = False
+    #: Quem baixa é o sistema, com um segundo pedido. O motor só conta a ele o endereço.
+    BAIXA_COM_OUTRO_PEDIDO = True
+    #: Um endereço proibido nem tira a página do lugar. Senão, a aba tem de mostrar o erro.
+    PROIBIDO_FICA = False
 
     def __init__(self, servidor):
         self.servidor = servidor
@@ -176,6 +180,10 @@ class App:
         """Espera o primeiro aviso assim que chegou depois da marca. `None` se não vier."""
         return esperar(lambda: next((a for a in self.avisos(tipo, desde, **campos) if filtro(a)), None), prazo)
 
+    def ultimo(self, tipo, desde, **campos):
+        """O último aviso assim, para a reprovação dizer onde parou."""
+        return (self.avisos(tipo, desde, **campos) or [None])[-1]
+
     # -------------------------------------------------------------------------- abas
 
     def abas(self):
@@ -254,6 +262,16 @@ class App:
         esperar(lambda: not self.abas()[1], 5)
 
     # ------------------------------------------------------------------------- tela
+
+    def no_comeco(self):
+        """Fecha telas, janelas e o menu, como a pessoa fecharia. Diz se chegou onde uma prova começa."""
+        def livre():
+            return self.ha("button", "barra.menu") and not self.ha("menuitem", "ajustes.titulo")
+        for _ in range(4):
+            if esperar(livre, 3):
+                return True
+            self.recuar()
+        return False
 
     def texto(self, chave, **dados):
         """A frase do arquivo do idioma em uso, com as formas de plural já resolvidas pelo `n`."""

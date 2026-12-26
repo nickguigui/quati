@@ -230,8 +230,9 @@ class Servidor:
                                Set_Cookie=f"{nome}={valor}; HttpOnly; Path=/; Max-Age=9999")
 
             def rota_desvia(self, vez):
-                """O motor recebe um arquivo. Quem baixa de verdade, em seguida, é mandado para outro site."""
-                if vez == 1:
+                """Quem baixa de verdade é mandado para outro site. Com `antes`, o primeiro pedido não é dele: é o do
+                motor, que recebe um arquivo e conta o endereço a quem vai baixar."""
+                if vez == 1 and "antes" in self.dados:
                     return self.anexo(b"primeiro", "desvio.bin")
                 self.responder(302, "text/plain", b"", Location=f"{B}/pequeno?nome={self.dados['nome']}&desvio=sim",
                                Set_Cookie="passo=a; HttpOnly; Path=/")
