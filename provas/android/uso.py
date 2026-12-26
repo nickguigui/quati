@@ -65,6 +65,7 @@ def teclado_some(q):
     endereco, inicio = A + "/nada.html?de=teclado", len(q.servidor_de_provas.pedidos)
     q.tocar("textbox", "endereco.nome")
     controle(esperar(aberto, 10), "o teclado não abriu")
+    q.esperar_desenho()
     q.digitar(endereco[:12])
     controle(esperar(lambda: campo()[0] == endereco[:12], 8), f"o texto não chegou à barra: {campo()}")
     tecla("BACK")

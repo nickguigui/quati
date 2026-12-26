@@ -85,6 +85,8 @@ class App:
         self.tela = None
         #: Quanto a interface levou para montar a tela, na última vez que abriu.
         self.demora = 0
+        #: O máximo que a barra de endereço levou para acabar de se desenhar.
+        self.desenhou = 0
         self.idioma = "pt-BR"
         #: O código com que este motor recusa toda aba. Só a parte do motor antigo tem um.
         self.sem_abas = None
@@ -388,11 +390,33 @@ class App:
         time.sleep(0.7 if sim else 0)
         self.tocar("button", nome)
 
+    def esperar_desenho(self):
+        """Espera a interface passar 40 quadros seguidos sem parar.
+
+        O emulador não tem placa de vídeo: na primeira vez que desenha algo, o processador monta cada peça,
+        e o app leva segundos nisso. Uma tecla que chega no meio faz o Android dizer que ele travou. Passados
+        20 s, segue assim mesmo, e uma trava de verdade aparece."""
+        levou = self.tela.avaliar("""new Promise((ok) => {
+          const inicio = performance.now()
+          let antes = inicio, seguidos = 0
+          const fim = setTimeout(() => ok(20), 20000)
+          requestAnimationFrame(function quadro() {
+            const agora = performance.now()
+            seguidos = agora - antes < 150 ? seguidos + 1 : 0
+            antes = agora
+            if (seguidos < 40) return requestAnimationFrame(quadro)
+            clearTimeout(fim)
+            ok((agora - inicio) / 1000)
+          })
+        })""", 30)
+        self.desenhou = max(self.desenhou, levou)
+
     def digitar_endereco(self, endereco):
         """Pela barra, com o teclado, como a pessoa."""
         self.tocar("textbox", "endereco.nome")
         if not esperar(lambda: self.tela.avaliar("document.hasFocus() && document.activeElement?.tagName === 'INPUT'"), 5):
             raise Reprovou("o toque na barra não pôs o cursor nela")
+        self.esperar_desenho()
         self.digitar(endereco)
         esperar(lambda: self.tela.avaliar("document.activeElement?.value") == endereco, 8)
         self.digitar("\n")

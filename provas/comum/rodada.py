@@ -118,6 +118,8 @@ def rodada(q, relatorio, provas, preparar, so=None, limpo=True):
             q.registros(relatorio.saida)
         except (OSError, *SEM_CONVERSA) as e:
             print(e, flush=True)
+        if q.desenhou:
+            relatorio.info["barra pronta para digitar"] = f"em até {q.desenhou:.1f} s"
         relatorio.gravar()
         for sobra in relatorio.saida.glob("certificado-ruim.pem*"):
             sobra.unlink()
