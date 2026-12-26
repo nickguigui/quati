@@ -180,6 +180,16 @@ pub fn destino(url: &str, maquina: Option<&str>) -> Destino {
     }
 }
 
+/// Se um `blob:`, documento que um site monta na memória, é de quem quer abri-lo. No HTML local vale
+/// só o do próprio arquivo: um quadro da internet dentro dele não ganha uma aba com a pasta.
+pub fn documento_proprio(url: &str, quem: &str, maquina: Option<&str>) -> bool {
+    let dono = origem(url);
+    url.starts_with("blob:")
+        && !dono.is_empty()
+        && dono == origem(quem)
+        && maquina.is_none_or(|m| dono == format!("https://{m}"))
+}
+
 /// O que a navegação já mostrou.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Conteudo {
@@ -822,6 +832,37 @@ mod testes {
             destino("tel:1", None),
             Destino::OutroPrograma("tel:1".into())
         );
+    }
+
+    #[test]
+    fn documento_so_abre_para_o_dono() {
+        let doc = "blob:https://banco.com/3f2a#page=2";
+        assert!(documento_proprio(doc, "https://banco.com/conta?x=1", None));
+        // Um documento que abre outro.
+        assert!(documento_proprio(doc, "blob:https://banco.com/77", None));
+        for (url, quem) in [
+            (doc, "https://outro.com/"),
+            (doc, "http://banco.com/"),
+            (doc, "https://banco.com:8443/"),
+            (doc, "about:blank"),
+            (doc, ""),
+            ("blob:null/3f2a", "about:blank"),
+            ("blob:null/3f2a", "blob:null/77"),
+            ("https://banco.com/x", "https://banco.com/"),
+            ("data:text/html,x", "https://banco.com/"),
+        ] {
+            assert!(!documento_proprio(url, quem, None), "{url} {quem}");
+        }
+
+        let minha = maquina_local("a");
+        let meu = format!("blob:https://{minha}/1");
+        let pagina = format!("https://{minha}/x.html");
+        assert!(documento_proprio(&meu, &pagina, Some(&minha)));
+        // Um quadro da internet dentro do HTML local.
+        assert!(!documento_proprio(doc, "https://banco.com/", Some(&minha)));
+        // Fora daqui, o endereço continua sem abrir.
+        assert_eq!(destino(doc, None), Destino::Nenhum);
+        assert_eq!(destino(&meu, Some(&minha)), Destino::Nenhum);
     }
 
     #[test]

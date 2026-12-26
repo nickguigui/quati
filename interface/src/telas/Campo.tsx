@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { digitou } from '../acoes'
 import { parar, recarregar, useAbaNaTela, useAnonimo } from '../estado/abas'
-import { aparar, maquina } from '../estado/endereco'
+import { naBarra } from '../estado/endereco'
 import { usar } from '../estado/loja'
 import { useCamada } from '../estado/pilha'
 import { tela } from '../estado/tela'
@@ -33,7 +33,7 @@ export function Campo({ solto }: { solto: boolean }) {
   }, [teclado])
 
   const endereco = aba?.arquivo != null ? '' : (aba?.url ?? '')
-  const parado = aba ? aba.arquivo || maquina(aba.url) || aparar(aba.titulo) : ''
+  const parado = aba ? naBarra(aba, t('abas.sem_titulo')) : ''
   const Sinal = !aba || editando ? (anonimo ? I.AbaAnonima : I.Buscar) : aba.arquivo != null ? I.Arquivo : anonimo ? I.AbaAnonima : !aba.url ? I.Buscar : aba.segura && !aba.erro ? I.Cadeado : I.SemCadeado
 
   return (

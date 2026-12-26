@@ -27,8 +27,9 @@ use webview2_com::{
         COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_CANCEL, ICoreWebView2, ICoreWebView2_2,
         ICoreWebView2_4, ICoreWebView2_8, ICoreWebView2_14, ICoreWebView2_15, ICoreWebView2_18,
         ICoreWebView2_26, ICoreWebView2_27, ICoreWebView2ContentLoadingEventArgs,
-        ICoreWebView2NavigationCompletedEventArgs, ICoreWebView2NavigationCompletedEventArgs2,
-        ICoreWebView2NavigationStartingEventArgs, ICoreWebView2NewWindowRequestedEventArgs,
+        ICoreWebView2Deferral, ICoreWebView2NavigationCompletedEventArgs,
+        ICoreWebView2NavigationCompletedEventArgs2, ICoreWebView2NavigationStartingEventArgs,
+        ICoreWebView2NewWindowRequestedEventArgs, ICoreWebView2NewWindowRequestedEventArgs3,
     },
     NavigationCompletedEventHandler, NavigationStartingEventHandler,
     NewWindowRequestedEventHandler, PermissionRequestedEventHandler, ProcessFailedEventHandler,
@@ -58,6 +59,10 @@ pub struct Visita {
     pub id: u32,
     pub anonima: bool,
     pub local: Option<Rc<Local>>,
+    /// O `blob:` que esta aba nasceu para mostrar. É o único que ela abre.
+    pub documento: Option<String>,
+    /// Páginas paradas até a aba que pediram achar o documento.
+    paradas: RefCell<Vec<ICoreWebView2Deferral>>,
     /// O WebView saiu da aba. Só continua aberto para terminar uma baixa.
     pub morta: Cell<bool>,
     /// Endereço que está abrindo, que não abriu, ou em que a aba dormiu.
@@ -101,6 +106,8 @@ impl Visita {
             id,
             anonima,
             local,
+            documento: None,
+            paradas: RefCell::default(),
             morta: Cell::default(),
             indo: RefCell::new(url.to_owned()),
             titulo: RefCell::default(),
@@ -220,7 +227,7 @@ impl Visita {
             "podeAvancar": avanca || !self.adiante.borrow().is_empty(),
             "carregando": self.carregando.get(),
             "progresso": self.progresso.get(),
-            "segura": erro.is_none() && url.starts_with("https://"),
+            "segura": erro.is_none() && regras::origem(&url).starts_with("https://"),
             "anonima": self.anonima,
             "som": self.som.get(),
         });
@@ -236,7 +243,7 @@ impl Visita {
 }
 
 /// O motor conta os pedidos sem a parte do `#`.
-fn sem_ponto(url: &str) -> &str {
+pub fn sem_ponto(url: &str) -> &str {
     url.split('#').next().unwrap_or_default()
 }
 
@@ -541,20 +548,35 @@ impl<R: Runtime> Tarefa<R> {
     ) -> windows::core::Result<()> {
         let url = unsafe { texto(|t| e.Uri(t)) };
         let prova = cfg!(feature = "prova") && url.starts_with("edge://crash");
-        let destino = regras::destino(&url, visita.maquina());
+        let destino = match visita.documento.as_deref() == Some(sem_ponto(&url)) {
+            true => Destino::Aqui,
+            false => regras::destino(&url, visita.maquina()),
+        };
         if destino != Destino::Aqui && !prova {
             unsafe { e.SetCancel(true)? };
             visita.recusada.replace(Some(sem_ponto(&url).to_owned()));
             // Sair da página para outra aba ou outro programa, só com clique.
             let clicou = unsafe { sim(|s| e.IsUserInitiated(s)) };
+            let pagina = unsafe { texto(|t| web.Source(t)) };
             match destino {
-                Destino::AbaComum if clicou => self.abrir_ao_lado(visita, url),
-                Destino::OutroPrograma(link) if clicou => {
-                    let origem = unsafe { texto(|t| web.Source(t)) };
-                    self.pedir_externo(visita, link, &origem);
+                Destino::AbaComum if clicou => {
+                    self.abrir_ao_lado(visita, url, false);
                 }
-                // O arquivo local de outra aba, ou a interface: aqui este endereço não existe.
-                Destino::Nenhum if url.starts_with("http") && !visita.morta.get() => {
+                Destino::OutroPrograma(link) if clicou => {
+                    self.pedir_externo(visita, link, &pagina);
+                }
+                // Ao lado, e não no lugar: o documento some junto com a página que o criou.
+                Destino::Nenhum
+                    if clicou && regras::documento_proprio(&url, &pagina, visita.maquina()) =>
+                {
+                    self.abrir_ao_lado(visita, url, true);
+                }
+                // O arquivo local de outra aba, a interface, ou um documento que a pessoa não pediu:
+                // aqui este endereço não existe.
+                Destino::Nenhum
+                    if ["http", "blob:"].iter().any(|e| url.starts_with(e))
+                        && !visita.morta.get() =>
+                {
                     visita.indo.replace(url);
                     visita.conteudo.set(Conteudo::Nada);
                     visita.falhou("nao_encontrado");
@@ -661,35 +683,58 @@ impl<R: Runtime> Tarefa<R> {
                     let _ = t.navegar(id, &url);
                 });
             }
-            Destino::Aqui | Destino::AbaComum => self.abrir_ao_lado(visita, url),
+            Destino::Aqui | Destino::AbaComum => {
+                self.abrir_ao_lado(visita, url, false);
+            }
             Destino::OutroPrograma(link) => {
                 let origem = unsafe { texto(|t| web.Source(t)) };
                 self.pedir_externo(visita, link, &origem);
+            }
+            Destino::Nenhum if url.starts_with("blob:") => {
+                // Quem pediu pode ser um quadro da página.
+                let quem = e
+                    .cast::<ICoreWebView2NewWindowRequestedEventArgs3>()
+                    .and_then(|e| unsafe { e.OriginalSourceFrameInfo() })
+                    .map(|quadro| unsafe { texto(|t| quadro.Source(t)) })
+                    .unwrap_or_default();
+                let proprio = regras::documento_proprio(&url, &quem, visita.maquina());
+                // Sem ser o dono, a aba nova só mostra o erro.
+                if self.abrir_ao_lado(visita, url, proprio) && proprio {
+                    // Muito site apaga o documento logo depois de abrir. O script dele espera um pouco.
+                    let espera = unsafe { e.GetDeferral()? };
+                    visita.paradas.borrow_mut().push(espera);
+                }
             }
             Destino::Nenhum => {}
         }
         Ok(())
     }
 
-    /// No máximo uma aba para cada clique, e só para a página que está na tela.
-    fn abrir_ao_lado(&self, visita: &Visita, url: String) {
+    /// No máximo uma aba para cada clique, e só para a página que está na tela. Falso se não vai abrir.
+    fn abrir_ao_lado(&self, visita: &Visita, url: String, documento: bool) -> bool {
         if !visita.na_frente() || !visita.freios.borrow_mut().janela() {
-            return;
+            return false;
         }
         let (abridora, anonima) = (visita.id, visita.anonima);
         self.depois(move |t| {
             // Se a pessoa já foi para outra aba, esta não toma a tela.
             let fundo = super::ATIVA.get() != abridora;
-            if t.visita(abridora).is_some() {
+            if let Some(quem) = t.visita(abridora) {
                 let nova = Nova {
                     anonima,
                     fundo,
                     abridora,
-                    local: None,
+                    // O documento de um HTML do computador segue preso às regras dele.
+                    local: quem.local.clone().filter(|_| documento),
+                    documento,
                 };
                 let _ = t.criar(&url, nova);
+                for espera in quem.paradas.take() {
+                    let _ = unsafe { espera.Complete() };
+                }
             }
         });
+        true
     }
 
     /// Um site pode trocar de ícone várias vezes por segundo.

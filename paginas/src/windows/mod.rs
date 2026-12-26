@@ -373,6 +373,8 @@ struct Nova {
     fundo: bool,
     abridora: u32,
     local: Option<Rc<Local>>,
+    /// O endereço é um `blob:`, e a página que o criou pediu esta aba com um clique.
+    documento: bool,
 }
 
 struct Tarefa<R: Runtime> {
@@ -520,7 +522,8 @@ impl<R: Runtime> Tarefa<R> {
                 nada
             }
             // No Windows o site fica por cima; quem divide o clique é o próprio sistema.
-            "areas" | "barraDoSistema" | "girar" | "quadrosIniciar" | "quadrosParar" => nada,
+            "areas" | "barraDoSistema" | "esconderMiniatura" | "girar" | "quadrosIniciar"
+            | "quadrosParar" => nada,
             "margens" => Ok(Some(margens())),
             "informacoes" => Ok(Some(self.informacoes())),
             // A memória dos processos do WebView2 é medida de fora, pelo GitHub.
@@ -596,7 +599,11 @@ impl<R: Runtime> Tarefa<R> {
 
     fn criar(&self, url: &str, nova: Nova) -> Resultado<u32> {
         let id = palco(Palco::novo_id);
-        let visita = Rc::new(Visita::nova(id, nova.anonima, nova.local, url));
+        let mut visita = Visita::nova(id, nova.anonima, nova.local, url);
+        if nova.documento {
+            visita.documento = Some(eventos::sem_ponto(url).to_owned());
+        }
+        let visita = Rc::new(visita);
         let (web, processo) = self.montar(&visita, url).inspect_err(|_| self.soltar())?;
         palco(|p| {
             p.abas.insert(
@@ -956,6 +963,8 @@ impl<R: Runtime> Tarefa<R> {
         ATIVA.get() != id
             && !baixas::andando(id)
             && !visita.som.get()
+            // Um documento da memória não teria de onde voltar.
+            && visita.documento.is_none()
             && (visita.anonima || !ultima)
     }
 
