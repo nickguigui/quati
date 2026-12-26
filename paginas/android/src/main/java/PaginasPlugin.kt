@@ -3,6 +3,7 @@ package dev.paginas
 import android.Manifest.permission.WRITE_EXTERNAL_STORAGE
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
@@ -14,6 +15,8 @@ import android.graphics.RectF
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
@@ -161,6 +164,9 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
     private var seletorHtml: ActivityResultLauncher<Array<String>>? = null
     private var permissoes: ActivityResultLauncher<Array<String>>? = null
 
+    private val relogio = Handler(Looper.getMainLooper())
+    private var ultimaLimpeza: Long? = null
+
     /** A interface nova, se chegou antes de a tela velha acabar. */
     private var proximaTela: WebView? = null
     private var primeiraVez = true
@@ -220,6 +226,7 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         seletorHtml = null
         permissoes = null
         medidor.parar()
+        relogio.removeCallbacks(limpar)
         if (activity.isFinishing) {
             abas.values.forEach { it.destruir() }
             if (abas.values.any { it.anonima }) Perfis.encerrarAnonimo()
@@ -495,10 +502,46 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
     @Command
     fun suspender(invoke: Invoke) {
         val id = invoke.parseArgs(PedidoAba::class.java).aba
-        naTela(invoke) {
+        depois(invoke) {
             val alvo = aba(id)
-            if (alvo !== ativa && !baixas.daAba(id)) alvo.suspender()
-            null
+            alvo.comAltura {
+                naTela(invoke) {
+                    // Durante a espera, a aba pode ter fechado, voltado à frente ou começado a baixar.
+                    if (abas[id] === alvo && alvo !== ativa && !baixas.daAba(id)) {
+                        alvo.suspender()
+                        pedirLimpeza()
+                    }
+                    null
+                }
+            }
+        }
+    }
+
+    /** Várias abas suspensas em seguida pedem uma limpeza só. */
+    private fun pedirLimpeza() {
+        relogio.removeCallbacks(limpar)
+        relogio.postDelayed(limpar, 1_000)
+    }
+
+    /**
+     * A página destruída mora em um processo dividido com as outras, e a memória dela só volta na
+     * próxima limpeza do motor. Com a aba da frente parada, essa limpeza pode não vir nunca.
+     *
+     * Este é o aviso que o Android daria com a memória no fim, e o mais leve que o motor atende.
+     * Os níveis acima dele também soltam o desenho da aba da frente. O Android 14 parou de dar este
+     * aviso sozinho, mas o motor continua a ouvi-lo.
+     */
+    private val limpar = object : Runnable {
+        @Suppress("DEPRECATION")
+        override fun run() {
+            val agora = SystemClock.uptimeMillis()
+            val falta = faltaParaLimpar(agora, ultimaLimpeza, palco?.ultimoToque ?: 0)
+            if (falta > 0) {
+                relogio.postDelayed(this, falta)
+                return
+            }
+            ultimaLimpeza = agora
+            atividade.application.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
         }
     }
 

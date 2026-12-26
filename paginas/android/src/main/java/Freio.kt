@@ -22,6 +22,15 @@ class Freio(private val maximo: Int, private val descanso: Long) {
 }
 
 /**
+ * Quanto falta para pedir ao motor que limpe a memória.
+ *
+ * A limpeza pesa um pouco em todas as páginas, então espera a pessoa largar a tela. E o motor joga
+ * fora um segundo pedido que chegue antes de um minuto.
+ */
+fun faltaParaLimpar(agora: Long, ultima: Long?, toque: Long): Long =
+    maxOf(toque + 3_000 - agora, if (ultima == null) 0 else ultima + 70_000 - agora, 0)
+
+/**
  * Uma página que estava escondida e voltou para a frente.
  *
  * O que ela pediu escondida, o motor pode soltar todo de uma vez na volta. Seria uma pergunta velha,

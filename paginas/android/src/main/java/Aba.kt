@@ -10,6 +10,8 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.Message
 import android.os.SystemClock
 import android.view.View
@@ -98,6 +100,10 @@ class Aba(
     private class Rolagem(val x: Float, val y: Float)
 
     private var escondidaEm = 0L
+    private var naFrente = false
+
+    /** A pergunta feita à página quando ela saiu da frente. */
+    private var altura: Altura? = null
 
     /** Preenchida se a página estava escondida e voltou para a frente. */
     private var volta: Volta? = null
@@ -150,7 +156,8 @@ class Aba(
         if (rolagem !== alvo) return
         val x = (alvo.x * w.scale).toInt()
         val y = (alvo.y * w.scale).toInt()
-        val cabe = w.contentHeight * w.scale + 2 >= y + w.height
+        // Para o topo, qualquer página serve, mas já com conteúdo.
+        val cabe = w.contentHeight > 0 && (y == 0 || w.contentHeight * w.scale + 2 >= y + w.height)
         val chegou = cabe && abs(w.scrollY - y) <= 2
         if (dono.toques != toques || vezes == 0 || chegou && !carregando) {
             rolagem = null
@@ -163,10 +170,12 @@ class Aba(
     /** Solta a memória. Ficam endereço, histórico e rolagem. */
     fun suspender() {
         val w = web ?: return
+        val dita = altura?.valor
+        altura = null
         // Se a de antes ainda não foi reposta, é ela que vale.
         @Suppress("DEPRECATION")
-        if (rolagem == null && w.scale > 0 && (w.scrollX > 0 || w.scrollY > 0)) {
-            rolagem = Rolagem(w.scrollX / w.scale, w.scrollY / w.scale)
+        if (rolagem == null && w.scale > 0 && (dita != null || w.scrollX > 0 || w.scrollY > 0)) {
+            rolagem = Rolagem(w.scrollX / w.scale, dita ?: (w.scrollY / w.scale))
         }
         endereco = url()
         voltava = w.canGoBack()
@@ -177,6 +186,23 @@ class Aba(
         destruir()
     }
 
+    /** Espera a página dizer onde estava, mas só um instante: travada, ela não segura ninguém. */
+    fun comAltura(fim: () -> Unit) {
+        val esta = altura
+        val falta = esta?.falta(SystemClock.uptimeMillis()) ?: 0
+        if (esta == null || falta == 0L) return fim()
+        val fio = Handler(Looper.getMainLooper())
+        // Fora da resposta: o motor ainda está no meio dela, e quem espera pode destruir a aba.
+        esta.esperar { fio.post(fim) }
+        fio.postDelayed({ esta.encerrar() }, falta)
+    }
+
+    private fun perguntarAltura(w: WebView) {
+        val esta = Altura(SystemClock.uptimeMillis())
+        altura = esta
+        w.evaluateJavascript(Altura.PERGUNTA) { esta.responder(it) }
+    }
+
     fun mostrar(sim: Boolean) {
         val w = web ?: return
         val escondida = w.visibility == View.GONE
@@ -185,6 +211,9 @@ class Aba(
         if (sim && escondida && SystemClock.uptimeMillis() - escondidaEm > 1_000) voltou()
         w.visibility = if (!sim) View.GONE else if (falha?.solta == true) View.INVISIBLE else View.VISIBLE
         if (sim) w.onResume() else w.onPause()
+        // Com a rolagem de antes ainda por repor, a página diria a altura errada.
+        if (sim) altura = null else if (naFrente && rolagem == null && falha == null) perguntarAltura(w)
+        naFrente = sim
     }
 
     /** A página ficou um tempo sem ninguém ver, e agora está na frente. */
@@ -197,6 +226,7 @@ class Aba(
         // Motor que não apaga tudo de uma vez ao fechar a última anônima: ao menos o cache sai aqui.
         if (anonima && !caida) w.clearCache(true)
         web = null
+        naFrente = false
         (w.parent as? ViewGroup)?.removeView(w)
         w.destroy()
     }
@@ -375,6 +405,7 @@ class Aba(
             if (falha?.url != url) esquecerFalha()
             if (url != endereco) rolagem = null
             volta = null
+            altura = null
             carregando = true
             dono.mudou(this@Aba)
         }

@@ -49,6 +49,10 @@ class Palco(atividade: Activity, private val tela: View, private val aoMudarMarg
     var toques = 0
         private set
 
+    /** Quando a pessoa mexeu na tela pela última vez, nos sites ou na interface. */
+    var ultimoToque = 0L
+        private set
+
     private var barraCima = 0
     private var barraBaixo = 0
     private var camada = Camada.CHEIA
@@ -123,6 +127,7 @@ class Palco(atividade: Activity, private val tela: View, private val aoMudarMarg
 
     /** O gesto inteiro fica com quem recebeu o primeiro toque. */
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        ultimoToque = e.eventTime
         if (e.actionMasked == MotionEvent.ACTION_DOWN) {
             dono = if (daInterface(e.x, e.y)) tela else sites
             if (dono === sites) toques++

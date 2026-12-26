@@ -45,6 +45,18 @@ class FreiosTest {
     }
 
     @Test
+    fun limpezaEsperaAPessoaEOMotor() {
+        // Ninguém mexendo, e nenhuma antes: já.
+        assertEquals(0, faltaParaLimpar(agora = 10_000, ultima = null, toque = 7_000))
+        assertEquals(0, faltaParaLimpar(agora = 100, ultima = null, toque = -3_000))
+        // O dedo acabou de sair da tela.
+        assertEquals(2_900, faltaParaLimpar(agora = 10_100, ultima = null, toque = 10_000))
+        // O motor ainda ignoraria a segunda, mesmo com a tela parada.
+        assertEquals(50_000, faltaParaLimpar(agora = 30_000, ultima = 10_000, toque = 0))
+        assertEquals(0, faltaParaLimpar(agora = 80_000, ultima = 10_000, toque = 0))
+    }
+
+    @Test
     fun soPastaDePerfilTemNumero() {
         assertEquals(1, numeroDaPasta("Profile 1"))
         assertEquals(12, numeroDaPasta("Profile 12"))
