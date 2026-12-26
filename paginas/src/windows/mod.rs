@@ -107,6 +107,7 @@ struct Palco {
     /// Uma foto está no lugar do site, para a interface poder passar por cima. Só um comando dela
     /// tira isto: uma aba que o site abre ou fecha não aparece por cima do menu.
     coberto: bool,
+    minimizada: bool,
     sobreposto: Option<WebView>,
     /// De abas que fecharam no meio de uma baixa. Saem quando ela termina.
     presos: Vec<(WebView, Rc<Visita>)>,
@@ -218,8 +219,12 @@ impl<R: Runtime> Paginas<R> {
                 if let WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } = e {
                     // Se o palco estiver ocupado, quem o ocupa reposiciona ao terminar.
                     PALCO.with(|p| {
-                        if let Ok(p) = p.try_borrow() {
+                        if let Ok(mut p) = p.try_borrow_mut() {
                             p.reposicionar(&outra);
+                            if let WindowEvent::Resized(t) = e {
+                                p.minimizada = t.width == 0 && t.height == 0;
+                                p.mostrar();
+                            }
                         }
                     });
                 }
@@ -316,7 +321,10 @@ impl Palco {
     /// a dizer no lugar dele: uma foto com o menu por cima, ou a tela de erro.
     fn mostrar(&mut self) {
         for (id, aba) in &mut self.abas {
-            let visivel = *id == self.ativa && !self.coberto && aba.visita.erro.get().is_none();
+            let da_vez = *id == self.ativa;
+            // Antes de mostrar: na mesma hora o motor solta o que a página pediu escondida.
+            aba.visita.a_vista(da_vez && !self.minimizada, self.coberto);
+            let visivel = da_vez && !self.coberto && aba.visita.erro.get().is_none();
             if let Some(web) = &aba.web
                 && aba.visivel != visivel
             {
@@ -658,6 +666,7 @@ impl<R: Runtime> Tarefa<R> {
         }
         let web = web?;
         eventos::trancar(&web)?;
+        eventos::ouvir_cliques(visita.id, &web).map_err(interno)?;
         let nucleo = web.webview();
         // Sem isto não dá para recusar um certificado inválido.
         nucleo
@@ -752,7 +761,7 @@ impl<R: Runtime> Tarefa<R> {
         if id != 0 {
             self.acordar(id)?;
         }
-        eventos::esquecer_cliques();
+        eventos::esquecer_tecla();
         palco(|p| p.coberto = false);
         self.ativar(id);
         self.avisar_abas();
@@ -804,6 +813,12 @@ impl<R: Runtime> Tarefa<R> {
         let (web, visita) = self.aba(id)?;
         self.cancelar_pedidos(id);
         if let Some(web) = &web {
+            if para_tras && visita.descobrir(web) {
+                // Se outra tentativa já começou, ela tomaria o lugar da página que voltou.
+                let _ = unsafe { web.Stop() };
+                self.avisar_pagina(id);
+                return Ok(true);
+            }
             let andou = unsafe {
                 if para_tras {
                     let pode = sim(|s| web.CanGoBack(s));

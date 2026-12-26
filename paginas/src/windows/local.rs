@@ -17,12 +17,13 @@ use tauri::{Runtime, async_runtime};
 use url::Url;
 use webview2_com::{
     Microsoft::Web::WebView2::Win32::{
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL, ICoreWebView2Deferral, ICoreWebView2Environment,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT,
+        ICoreWebView2Deferral, ICoreWebView2Environment,
         ICoreWebView2WebResourceRequestedEventArgs,
     },
     WebResourceRequestedEventHandler,
 };
-use windows::core::HSTRING;
+use windows::core::{HSTRING, w};
 use wry::{WebView, WebViewExtWindows};
 
 pub struct Local {
@@ -63,7 +64,7 @@ thread_local! {
 }
 
 impl<R: Runtime> Tarefa<R> {
-    pub(super) fn servir(&self, web: &WebView, visita: &Visita) -> windows::core::Result<()> {
+    pub(super) fn servir(&self, web: &WebView, visita: &Rc<Visita>) -> windows::core::Result<()> {
         let Some(local) = &visita.local else {
             return Ok(());
         };
@@ -71,15 +72,26 @@ impl<R: Runtime> Tarefa<R> {
         let origem = format!("https://{}", local.maquina);
         let filtro = HSTRING::from(format!("{origem}/*"));
         let raiz = local.raiz.clone();
-        let tarefa = self.copia();
+        let (tarefa, visita) = (self.copia(), visita.clone());
         let pediu = WebResourceRequestedEventHandler::create(Box::new(move |_, pedido| {
             let Some(pedido) = pedido else { return Ok(()) };
             let (url, metodo, faixa, de);
             unsafe {
                 let r = pedido.Request()?;
                 url = texto(|t| r.Uri(t));
-                // As provas têm outro filtro neste mesmo WebView, com outro dono.
                 if !url.starts_with(&format!("{origem}/")) {
+                    // O motor faz o pedido mesmo com a navegação recusada, e joga fora a resposta. Sem
+                    // isto, o site receberia uma visita que a pessoa não fez. Precisa parecer uma
+                    // página comum: com um erro, ou vazia, a navegação fica presa no meio.
+                    if visita.recusou(&url) {
+                        let resposta = ambiente.CreateWebResourceResponse(
+                            &casca::fluxo(b"nada")?,
+                            200,
+                            w!("OK"),
+                            w!("Content-Type: text/html"),
+                        )?;
+                        pedido.SetResponse(&resposta)?;
+                    }
                     return Ok(());
                 }
                 metodo = texto(|t| r.Method(t));
@@ -114,8 +126,14 @@ impl<R: Runtime> Tarefa<R> {
             Ok(())
         }));
         unsafe {
-            // Esta versão do filtro só pega a página principal e quadros da mesma origem.
+            // Esta versão do filtro só pega a página principal e quadros da mesma origem. A nova
+            // atenderia também os quadros de outros sites, e o motor não confere o
+            // `Cross-Origin-Resource-Policy` do que o app serve: eles leriam os arquivos.
             nucleo.AddWebResourceRequestedFilter(&filtro, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)?;
+            nucleo.AddWebResourceRequestedFilter(
+                w!("*"),
+                COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT,
+            )?;
             nucleo.add_WebResourceRequested(&pediu, &mut 0)
         }
     }

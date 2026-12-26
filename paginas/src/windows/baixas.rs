@@ -75,6 +75,11 @@ pub fn andando(dona: u32) -> bool {
     ANDANDO.with_borrow(|b| b.values().any(|b| b.dona == dona))
 }
 
+/// Se uma baixa que passou por aqui está gravando neste arquivo.
+pub fn andando_para(caminho: &str) -> bool {
+    ANDANDO.with_borrow(|b| b.values().any(|b| b.caminho == Path::new(caminho)))
+}
+
 /// Nunca se repete, nem entre uma abertura do app e outra.
 fn novo_id() -> u32 {
     let id = (casca::segundos() as u32).max(ULTIMA.get() + 1);

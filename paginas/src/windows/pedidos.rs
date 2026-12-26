@@ -3,16 +3,16 @@
 
 use super::{Tarefa, casca, eventos::Visita, regras, texto, valor};
 use serde_json::{Value, json};
-use std::{cell::RefCell, collections::BTreeMap, time::Duration};
+use std::{cell::RefCell, collections::BTreeMap, rc::Rc, time::Duration};
 use tauri::Runtime;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     COREWEBVIEW2_PERMISSION_KIND_AUTOPLAY, COREWEBVIEW2_PERMISSION_KIND_CAMERA,
     COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION, COREWEBVIEW2_PERMISSION_KIND_MICROPHONE,
-    COREWEBVIEW2_PERMISSION_STATE_ALLOW, COREWEBVIEW2_PERMISSION_STATE_DENY,
-    COREWEBVIEW2_SCRIPT_DIALOG_KIND_ALERT, COREWEBVIEW2_SCRIPT_DIALOG_KIND_CONFIRM,
-    COREWEBVIEW2_SCRIPT_DIALOG_KIND_PROMPT, ICoreWebView2Deferral,
-    ICoreWebView2PermissionRequestedEventArgs, ICoreWebView2PermissionRequestedEventArgs3,
-    ICoreWebView2ScriptDialogOpeningEventArgs,
+    COREWEBVIEW2_PERMISSION_KIND_MULTIPLE_AUTOMATIC_DOWNLOADS, COREWEBVIEW2_PERMISSION_STATE_ALLOW,
+    COREWEBVIEW2_PERMISSION_STATE_DENY, COREWEBVIEW2_SCRIPT_DIALOG_KIND_ALERT,
+    COREWEBVIEW2_SCRIPT_DIALOG_KIND_CONFIRM, COREWEBVIEW2_SCRIPT_DIALOG_KIND_PROMPT,
+    ICoreWebView2Deferral, ICoreWebView2PermissionRequestedEventArgs,
+    ICoreWebView2PermissionRequestedEventArgs3, ICoreWebView2ScriptDialogOpeningEventArgs,
 };
 use windows::core::{HSTRING, Interface};
 
@@ -74,8 +74,8 @@ struct Pergunta {
 
 impl<R: Runtime> Tarefa<R> {
     pub(super) fn responder(&self, dados: &Value) {
-        // O clique no botão da resposta não é um clique na página: não solta freio nenhum.
-        super::eventos::esquecer_cliques();
+        // Responder com Enter não é um clique na página: não solta freio nenhum.
+        super::eventos::esquecer_tecla();
         let pedido = dados["pedido"].as_u64().unwrap_or(0) as u32;
         let espera = PEDIDOS.with_borrow_mut(|p| p.lista.remove(&pedido));
         if let Some(espera) = espera {
@@ -206,7 +206,7 @@ impl<R: Runtime> Tarefa<R> {
 
     pub(super) fn permissao(
         &self,
-        visita: &Visita,
+        visita: &Rc<Visita>,
         pedido: ICoreWebView2PermissionRequestedEventArgs,
     ) -> windows::core::Result<()> {
         unsafe {
@@ -224,9 +224,21 @@ impl<R: Runtime> Tarefa<R> {
                 // Negar pararia também os vídeos mudos. A regra do motor já segura os com som.
                 return Ok(());
             }
+            if qual == COREWEBVIEW2_PERMISSION_KIND_MULTIPLE_AUTOMATIC_DOWNLOADS {
+                // Negar barraria até a baixa que a pessoa pediu. O freio de `baixar` vale para cada uma.
+                return pedido.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW);
+            }
             let origem = regras::origem(&texto(|t| pedido.Uri(t)));
             let segura = origem.starts_with("https://");
             if !(passageira && conhecida && segura && visita.na_frente()) {
+                return pedido.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY);
+            }
+            // A cada vez que a página some e reaparece, o motor pede a localização de novo. A própria
+            // pergunta a cobre: sem lembrar da resposta, ela voltaria sem parar.
+            if local && visita.lugar.borrow().as_ref() == Some(&origem) {
+                return pedido.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW);
+            }
+            if local && visita.acabou_de_voltar() {
                 return pedido.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY);
             }
             let permissao = Permissao {
@@ -242,7 +254,15 @@ impl<R: Runtime> Tarefa<R> {
                     origem,
                     ..Default::default()
                 };
-                let resolver = Box::new(move |sim, _| permissao.responder(sim));
+                let quem = visita.clone();
+                let resolver = Box::new(move |sim, _| {
+                    if sim {
+                        quem.lugar.replace(Some(permissao.origem.clone()));
+                    } else {
+                        quem.fora.set(true);
+                    }
+                    permissao.responder(sim);
+                });
                 self.pedir(visita, pergunta, resolver);
                 return Ok(());
             }

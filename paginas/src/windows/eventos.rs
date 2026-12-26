@@ -3,13 +3,14 @@
 //! Os eventos chegam no meio de outras chamadas, até com o `PALCO` emprestado. Aqui dentro só vale
 //! mexer na `Visita`, avisar a interface ou marcar trabalho com `depois`.
 
-use super::{Nova, Tarefa, casca, interno, local::Local, regras, sim, texto, valor};
+use super::{Nova, Tarefa, baixas, casca, interno, local::Local, regras, sim, texto, valor};
 use crate::Resultado;
 use base64::{Engine, prelude::BASE64_STANDARD};
-use regras::{Conteudo, Destino, Freio};
+use regras::{Conteudo, Destino, Freio, Teclado, Volta};
 use serde_json::{Value, json};
 use std::{
     cell::{Cell, RefCell},
+    collections::BTreeMap,
     rc::Rc,
     time::{Duration, Instant},
 };
@@ -25,19 +26,24 @@ use webview2_com::{
         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
         COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_CANCEL, ICoreWebView2, ICoreWebView2_2,
         ICoreWebView2_4, ICoreWebView2_8, ICoreWebView2_14, ICoreWebView2_15, ICoreWebView2_18,
-        ICoreWebView2_27, ICoreWebView2ContentLoadingEventArgs,
+        ICoreWebView2_26, ICoreWebView2_27, ICoreWebView2ContentLoadingEventArgs,
         ICoreWebView2NavigationCompletedEventArgs, ICoreWebView2NavigationCompletedEventArgs2,
         ICoreWebView2NavigationStartingEventArgs, ICoreWebView2NewWindowRequestedEventArgs,
     },
     NavigationCompletedEventHandler, NavigationStartingEventHandler,
     NewWindowRequestedEventHandler, PermissionRequestedEventHandler, ProcessFailedEventHandler,
-    ScreenCaptureStartingEventHandler, ScriptDialogOpeningEventHandler,
-    ServerCertificateErrorDetectedEventHandler, SourceChangedEventHandler,
-    WindowCloseRequestedEventHandler,
+    SaveFileSecurityCheckStartingEventHandler, ScreenCaptureStartingEventHandler,
+    ScriptDialogOpeningEventHandler, ServerCertificateErrorDetectedEventHandler,
+    SourceChangedEventHandler, WindowCloseRequestedEventHandler,
 };
 use windows::{
-    Win32::UI::Input::KeyboardAndMouse::{
-        GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON, VK_RETURN, VK_SPACE,
+    Win32::{
+        Foundation::{HWND, LPARAM, LRESULT, WPARAM},
+        UI::{
+            Input::KeyboardAndMouse::{GetAsyncKeyState, VK_RETURN, VK_SPACE},
+            Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
+            WindowsAndMessaging::{WM_NCDESTROY, WM_PARENTNOTIFY},
+        },
     },
     core::{HSTRING, Interface},
 };
@@ -70,6 +76,14 @@ pub struct Visita {
     /// O histórico que o motor contou para essa tentativa.
     pub historico: RefCell<Value>,
     pub freios: RefCell<Freios>,
+    /// Endereço para onde a página quis sair, e o app não deixou.
+    recusada: RefCell<Option<String>>,
+    /// O que a página pedir ao reaparecer é pedido velho: ela esteve atrás de outra aba, a janela
+    /// ficou minimizada, ou a pessoa acabou de negar a localização.
+    pub fora: Cell<bool>,
+    volta: Cell<Option<Volta>>,
+    /// Quem a pessoa deixou saber onde ela está, até a página trocar.
+    pub lugar: RefCell<Option<String>>,
     /// Já há um aviso `pagina` marcado para sair.
     pub marcada: Cell<bool>,
     icone_marcado: Cell<bool>,
@@ -77,6 +91,8 @@ pub struct Visita {
     carregando: Cell<bool>,
     progresso: Cell<f64>,
     conteudo: Cell<Conteudo>,
+    /// O endereço que está abrindo tem certificado inválido.
+    certificado_ruim: Cell<bool>,
 }
 
 impl Visita {
@@ -96,13 +112,18 @@ impl Visita {
             rolagem: Cell::default(),
             sono: Cell::default(),
             historico: RefCell::default(),
-            freios: RefCell::default(),
+            freios: RefCell::new(Freios::novos(id)),
+            recusada: RefCell::default(),
+            fora: Cell::default(),
+            volta: Cell::default(),
+            lugar: RefCell::default(),
             marcada: Cell::default(),
             icone_marcado: Cell::default(),
             navegacao: Cell::default(),
             carregando: Cell::new(true),
             progresso: Cell::new(0.1),
             conteudo: Cell::default(),
+            certificado_ruim: Cell::default(),
         }
     }
 
@@ -110,8 +131,54 @@ impl Visita {
         !self.morta.get() && super::ATIVA.get() == self.id
     }
 
+    /// `da_vez`: a aba é a da frente. Com algo da interface por cima da página, ela continua sendo, e a
+    /// volta só conta quando a página aparece, que é quando o motor solta o que segurou.
+    pub fn a_vista(&self, da_vez: bool, coberta: bool) {
+        if !da_vez {
+            self.fora.set(true);
+        } else if !coberta && self.fora.take() {
+            self.volta.set(Some(Volta {
+                cliques: cliques(self.id),
+                quando: Instant::now(),
+            }));
+        }
+    }
+
+    pub fn acabou_de_voltar(&self) -> bool {
+        let volta = self.volta.get();
+        volta.is_some_and(|v| v.recente(cliques(self.id), Instant::now()))
+    }
+
+    /// Se este pedido é da navegação que o app acabou de recusar.
+    pub fn recusou(&self, url: &str) -> bool {
+        let mut recusada = self.recusada.borrow_mut();
+        recusada.take_if(|u| u == url).is_some()
+    }
+
     pub fn maquina(&self) -> Option<&str> {
         self.local.as_ref().map(|l| l.maquina.as_str())
+    }
+
+    fn falhou(&self, erro: &'static str) {
+        self.erro.set(Some(erro));
+        self.carregando.set(false);
+        self.progresso.set(1.0);
+    }
+
+    /// O erro cobre a página de antes, que nem saiu do lugar. O histórico do motor não conta com ele.
+    fn cobriu_a_anterior(&self, web: &ICoreWebView2) -> bool {
+        self.erro.get().is_some()
+            && self.conteudo.get() == Conteudo::Nada
+            && unsafe { texto(|t| web.Source(t)) } != "about:blank"
+    }
+
+    /// Tira o erro da frente da página de antes. Falso se não há nenhuma embaixo dele.
+    pub fn descobrir(&self, web: &ICoreWebView2) -> bool {
+        let havia = self.cobriu_a_anterior(web);
+        if havia {
+            self.erro.set(None);
+        }
+        havia
     }
 
     pub fn dormiu(&self) {
@@ -141,7 +208,8 @@ impl Visita {
             None => self.titulo.borrow().clone(),
         };
         let (volta, avanca) = web.map_or((false, false), |w| unsafe {
-            (sim(|s| w.CanGoBack(s)), sim(|s| w.CanGoForward(s)))
+            let volta = sim(|s| w.CanGoBack(s)) || self.cobriu_a_anterior(w);
+            (volta, sim(|s| w.CanGoForward(s)))
         });
         let mut pagina = json!({
             "tipo": "pagina",
@@ -167,67 +235,103 @@ impl Visita {
     }
 }
 
+/// O motor conta os pedidos sem a parte do `#`.
+fn sem_ponto(url: &str) -> &str {
+    url.split('#').next().unwrap_or_default()
+}
+
 /// O que um site não pode repetir sem parar.
 pub struct Freios {
+    aba: u32,
     janela: Freio,
     outro_programa: Freio,
     aviso: Freio,
     baixa: Freio,
 }
 
-impl Default for Freios {
-    fn default() -> Self {
+impl Freios {
+    fn novos(aba: u32) -> Self {
         // O motor aceita como clique o que aconteceu até 5 segundos antes. Seis passam disso.
         let (curto, longo) = (Duration::from_secs(6), Duration::from_secs(60));
         Self {
+            aba,
             janela: Freio::novo(1, curto),
             outro_programa: Freio::novo(1, curto),
             aviso: Freio::novo(3, longo),
             baixa: Freio::novo(10, longo),
         }
     }
-}
 
-impl Freios {
     pub fn janela(&mut self) -> bool {
-        self.janela.passa(cliques(), Instant::now())
+        self.janela.passa(cliques(self.aba), Instant::now())
     }
     pub fn outro_programa(&mut self) -> bool {
-        self.outro_programa.passa(cliques(), Instant::now())
+        self.outro_programa.passa(cliques(self.aba), Instant::now())
     }
     pub fn aviso(&mut self) -> bool {
-        self.aviso.passa(cliques(), Instant::now())
+        self.aviso.passa(cliques(self.aba), Instant::now())
     }
     pub fn baixa(&mut self) -> bool {
-        self.baixa.passa(cliques(), Instant::now())
+        self.baixa.passa(cliques(self.aba), Instant::now())
     }
 }
 
 thread_local! {
-    static CLIQUES: Cell<u32> = const { Cell::new(0) };
+    /// Quantas vezes a pessoa clicou na página de cada aba.
+    static CLIQUES: RefCell<BTreeMap<u32, u32>> = RefCell::default();
+    static TECLADO: RefCell<Teclado> = RefCell::default();
 }
 
-/// Quantas vezes a pessoa apertou algo que conta como clique. O WebView2 diz se houve um clique, mas
-/// não se é o mesmo de antes; o Windows diz se a tecla desceu desde a última pergunta.
-fn cliques() -> u32 {
-    if desceu_algo() {
-        CLIQUES.set(CLIQUES.get().wrapping_add(1));
-    }
-    CLIQUES.get()
+/// Muda quando a pessoa clica nesta página. O WebView2 diz se houve um clique, mas não se é o mesmo de
+/// antes. O teclado não passa pela janela: Enter e espaço contam se ainda estão apertados.
+fn cliques(aba: u32) -> u32 {
+    let teclas = TECLADO.with_borrow_mut(|t| t.ver(tecla_apertada()));
+    let na_janela = CLIQUES.with_borrow(|c| c.get(&aba).copied().unwrap_or(0));
+    na_janela.wrapping_add(teclas)
 }
 
-/// O clique foi na interface, não na página.
-pub fn esquecer_cliques() {
-    desceu_algo();
+/// A tecla que está apertada foi usada na interface, não na página.
+pub fn esquecer_tecla() {
+    TECLADO.with_borrow_mut(|t| t.esquecer(tecla_apertada()));
 }
 
-fn desceu_algo() -> bool {
-    // Sem parar na primeira: perguntar também zera a resposta de cada tecla.
-    [VK_LBUTTON, VK_MBUTTON, VK_RBUTTON, VK_RETURN, VK_SPACE]
+fn tecla_apertada() -> bool {
+    [VK_RETURN, VK_SPACE]
         .into_iter()
-        .filter(|tecla| unsafe { GetAsyncKeyState(tecla.0.into()) } & 1 != 0)
-        .count()
-        > 0
+        .any(|tecla| unsafe { GetAsyncKeyState(tecla.0.into()) } < 0)
+}
+
+/// O Windows avisa a janela de fora quando a pessoa aperta o mouse ou o dedo na de dentro, que é a do
+/// motor. Um clique que a página inventa não passa pela janela.
+pub fn ouvir_cliques(id: u32, web: &WebView) -> windows::core::Result<()> {
+    unsafe {
+        let mut janela = HWND::default();
+        web.controller().ParentWindow(&mut janela)?;
+        SetWindowSubclass(janela, Some(janela_da_pagina), id as usize, 0).ok()
+    }
+}
+
+unsafe extern "system" fn janela_da_pagina(
+    janela: HWND,
+    aviso: u32,
+    w: WPARAM,
+    l: LPARAM,
+    aba: usize,
+    _: usize,
+) -> LRESULT {
+    match aviso {
+        WM_PARENTNOTIFY if regras::e_clique(w.0) => {
+            CLIQUES.with_borrow_mut(|c| {
+                let conta = c.entry(aba as u32).or_default();
+                *conta = conta.wrapping_add(1);
+            });
+        }
+        WM_NCDESTROY => {
+            let _ = unsafe { RemoveWindowSubclass(janela, Some(janela_da_pagina), aba) };
+        }
+        _ => {}
+    }
+    unsafe { DefSubclassProc(janela, aviso, w, l) }
 }
 
 impl<R: Runtime> Tarefa<R> {
@@ -328,12 +432,19 @@ impl<R: Runtime> Tarefa<R> {
         let baixa = DownloadStartingEventHandler::create(Box::new(move |_, e| {
             e.map_or(Ok(()), |e| t.baixar(&v, &e))
         }));
-        // Certificado inválido nunca abre. Sem esta resposta, o motor ofereceria "continuar".
-        let certificado = ServerCertificateErrorDetectedEventHandler::create(Box::new(|_, e| {
-            e.map_or(Ok(()), |e| unsafe {
-                e.SetAction(COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_CANCEL)
-            })
-        }));
+        let (_, v) = par();
+        // Certificado inválido nunca abre. Sem esta resposta, o motor ofereceria "continuar". O fim da
+        // navegação chega sem dizer o motivo, e o endereço pode ser só o de uma figura da página.
+        let certificado =
+            ServerCertificateErrorDetectedEventHandler::create(Box::new(move |_, e| {
+                let Some(e) = e else { return Ok(()) };
+                if v.carregando.get()
+                    && sem_ponto(&v.indo.borrow()) == unsafe { texto(|t| e.RequestUri(t)) }
+                {
+                    v.certificado_ruim.set(true);
+                }
+                unsafe { e.SetAction(COREWEBVIEW2_SERVER_CERTIFICATE_ERROR_ACTION_CANCEL) }
+            }));
         unsafe {
             web.cast::<ICoreWebView2_2>()?
                 .add_DOMContentLoaded(&andou, &mut ficha)?;
@@ -379,6 +490,16 @@ impl<R: Runtime> Tarefa<R> {
             }));
             unsafe { web.add_LaunchingExternalUriScheme(&externo, &mut ficha)? };
         }
+        if let Ok(web) = web.cast::<ICoreWebView2_26>() {
+            // Pela extensão, o motor pararia a baixa à espera de um "Manter" que nunca aparece no app.
+            // Só esta pergunta sai: o arquivo continua marcado como da internet.
+            let extensao = SaveFileSecurityCheckStartingEventHandler::create(Box::new(|_, e| {
+                let Some(e) = e else { return Ok(()) };
+                let nosso = baixas::andando_para(&unsafe { texto(|t| e.FilePath(t)) });
+                unsafe { e.SetSuppressDefaultPolicy(nosso) }
+            }));
+            unsafe { web.add_SaveFileSecurityCheckStarting(&extensao, &mut ficha)? };
+        }
         if let Ok(web) = web.cast::<ICoreWebView2_27>() {
             // Mostrar a tela do computador não está entre as permissões desta fase.
             let tela = ScreenCaptureStartingEventHandler::create(Box::new(|_, e| {
@@ -423,6 +544,7 @@ impl<R: Runtime> Tarefa<R> {
         let destino = regras::destino(&url, visita.maquina());
         if destino != Destino::Aqui && !prova {
             unsafe { e.SetCancel(true)? };
+            visita.recusada.replace(Some(sem_ponto(&url).to_owned()));
             // Sair da página para outra aba ou outro programa, só com clique.
             let clicou = unsafe { sim(|s| e.IsUserInitiated(s)) };
             match destino {
@@ -430,6 +552,13 @@ impl<R: Runtime> Tarefa<R> {
                 Destino::OutroPrograma(link) if clicou => {
                     let origem = unsafe { texto(|t| web.Source(t)) };
                     self.pedir_externo(visita, link, &origem);
+                }
+                // O arquivo local de outra aba, ou a interface: aqui este endereço não existe.
+                Destino::Nenhum if url.starts_with("http") && !visita.morta.get() => {
+                    visita.indo.replace(url);
+                    visita.conteudo.set(Conteudo::Nada);
+                    visita.falhou("nao_encontrado");
+                    self.marcar(visita);
                 }
                 _ => {}
             }
@@ -444,6 +573,7 @@ impl<R: Runtime> Tarefa<R> {
             .set(unsafe { valor(|n| e.NavigationId(n)) });
         visita.indo.replace(url);
         visita.conteudo.set(Conteudo::Nada);
+        visita.certificado_ruim.set(false);
         visita.carregando.set(true);
         visita.progresso.set(0.1);
         self.marcar(visita);
@@ -456,6 +586,11 @@ impl<R: Runtime> Tarefa<R> {
         visita: &Visita,
         e: &ICoreWebView2ContentLoadingEventArgs,
     ) {
+        // Só aqui o documento é outro. Um `#` novo na mesma página não encerra a espera. Se a aba está
+        // atrás, `mostrar` marca `fora` de novo logo a seguir.
+        visita.fora.set(false);
+        visita.volta.set(None);
+        visita.lugar.take();
         let (erro, vazia) = unsafe {
             (
                 sim(|s| e.IsErrorPage(s)),
@@ -492,8 +627,12 @@ impl<R: Runtime> Tarefa<R> {
             let http = e
                 .cast::<ICoreWebView2NavigationCompletedEventArgs2>()
                 .map_or(0, |e| unsafe { valor(|c| e.HttpStatusCode(c)) });
-            if let Some(erro) = regras::defeito(status.0, visita.conteudo.get(), http) {
-                visita.erro.set(Some(erro));
+            let erro = match visita.certificado_ruim.get() {
+                true => Some("certificado"),
+                false => regras::defeito(status.0, visita.conteudo.get(), http),
+            };
+            if let Some(erro) = erro {
+                visita.falhou(erro);
             }
         }
         if let Some((x, y)) = visita.rolagem.take() {

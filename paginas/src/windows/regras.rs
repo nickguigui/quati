@@ -541,7 +541,7 @@ pub fn cortar(mut texto: String, maximo: usize) -> String {
 /// Impede um site de repetir sem parar algo que incomoda.
 ///
 /// Deixa passar `maximo` vezes. Volta a deixar quando a pessoa clica de novo na página, ou depois de
-/// `descanso` sem tentativa: caneta, toque na tela e leitor de tela não contam como clique.
+/// `descanso` sem tentativa: leitor de tela e algumas teclas não contam como clique.
 pub struct Freio {
     maximo: u32,
     descanso: Duration,
@@ -572,6 +572,49 @@ impl Freio {
         self.ultima = Some(agora);
         self.usados = self.usados.saturating_add(1);
         self.usados <= self.maximo
+    }
+}
+
+/// Se o `WM_PARENTNOTIFY` é de alguém apertando o mouse (esquerdo, direito ou do meio) ou o dedo.
+pub fn e_clique(w: usize) -> bool {
+    matches!(w & 0xFFFF, 0x0201 | 0x0204 | 0x0207 | 0x0246)
+}
+
+/// Quantas vezes uma tecla desceu. Segurar conta uma vez só.
+#[derive(Default)]
+pub struct Teclado {
+    apertada: bool,
+    vezes: u32,
+}
+
+impl Teclado {
+    pub fn ver(&mut self, apertada: bool) -> u32 {
+        if apertada && !self.apertada {
+            self.vezes = self.vezes.wrapping_add(1);
+        }
+        self.apertada = apertada;
+        self.vezes
+    }
+
+    /// Este aperto não conta.
+    pub fn esquecer(&mut self, apertada: bool) {
+        self.apertada = apertada;
+    }
+}
+
+/// Uma página que estava escondida e reapareceu.
+///
+/// A localização que ela pediu escondida, o motor segura e solta na volta. Seria uma pergunta velha,
+/// que a pessoa não pediu. Um clique na página encerra a espera: daí em diante, o pedido é novo.
+#[derive(Clone, Copy)]
+pub struct Volta {
+    pub cliques: u32,
+    pub quando: Instant,
+}
+
+impl Volta {
+    pub fn recente(self, cliques: u32, agora: Instant) -> bool {
+        cliques == self.cliques && agora.duration_since(self.quando) < Duration::from_secs(3)
     }
 }
 
@@ -978,6 +1021,43 @@ mod testes {
         assert_eq!(pedir("nada.html", "GET", "").codigo, 404);
         assert_eq!(pedir("%2e%2e/serve/a.html", "GET", "").codigo, 404);
         assert_eq!(pedir("a.html", "POST", "").codigo, 405);
+    }
+
+    #[test]
+    fn so_o_aperto_conta_como_clique() {
+        // Esquerdo, direito, do meio e dedo. A metade de cima traz outro dado.
+        for w in [0x0201, 0x0204, 0x0207, 0x0246, 0x0005_0246] {
+            assert!(e_clique(w), "{w:#x}");
+        }
+        // Janela criada, fechada, e botão lateral.
+        for w in [0x0001, 0x0002, 0x020B, 0x0201_0002] {
+            assert!(!e_clique(w), "{w:#x}");
+        }
+    }
+
+    #[test]
+    fn tecla_segurada_conta_uma_vez() {
+        let mut teclado = Teclado::default();
+        let vezes = [false, true, true, false, true].map(|a| teclado.ver(a));
+        assert_eq!(vezes, [0, 1, 1, 1, 2]);
+        // O Enter que respondeu a pergunta anterior.
+        teclado.ver(false);
+        teclado.esquecer(true);
+        assert_eq!(teclado.ver(true), 2);
+        teclado.ver(false);
+        assert_eq!(teclado.ver(true), 3);
+    }
+
+    #[test]
+    fn pergunta_velha_nao_aparece() {
+        let quando = Instant::now();
+        let volta = Volta { cliques: 5, quando };
+        let depois = |ms| quando + Duration::from_millis(ms);
+        assert!(volta.recente(5, depois(50)));
+        assert!(volta.recente(5, depois(2_999)));
+        assert!(!volta.recente(5, depois(3_000)));
+        // A pessoa clicou na página: o que vier agora é novo.
+        assert!(!volta.recente(6, depois(50)));
     }
 
     #[test]
