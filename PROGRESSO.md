@@ -251,7 +251,7 @@ O que já se sabe que não funciona, ou funciona pela metade. Nada aqui é surpr
 - Baixar de novo usa um segundo pedido ao site. Se o arquivo só existia como resposta de um formulário, vem outra coisa ou um erro.
 - Um arquivo que o próprio site monta (`blob:`) não baixa quando a regra de segurança do site proíbe. O app avisa.
 - Aba que dorme volta com o endereço, o histórico e a rolagem, mas o texto digitado pode se perder.
-- Limpar a memória de uma aba que dormiu pode dar um engasgo curto na aba da frente. Há uma medida no emulador, só para informar.
+- Limpar a memória de uma aba que dormiu podia dar um engasgo na aba da frente. No emulador não deu: a maior pausa foi de 72 ms, igual à de sempre ali. Falta sentir no celular.
 - Fechar uma aba pesada pode deixar memória presa até o motor resolver limpar.
 - O WebView manda o nome do app a todo site (`X-Requested-With`), e não há jeito oficial de desligar.
 - Se o sistema matar o app com uma aba anônima aberta, os dados dela só somem na próxima abertura.
