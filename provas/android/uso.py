@@ -1,10 +1,11 @@
 """Provas de que o navegador funciona, pela tela e por fora dela."""
 
+import json
 import re
 import time
 
 from comum.qoto import esperar
-from comum.relatorio import controle, exigir
+from comum.relatorio import NaoDeu, controle, exigir
 from comum.roteiro import U, prova
 from comum.servidor import A, B, GRANDE, PORTA, resumo
 from comum.uso import acabou, baixar, sobra
@@ -50,6 +51,36 @@ def voltar_ate_sair(q):
     voltar_ao_app(q)
     exigir(q.processo() == pid and site.aba in q.abas()[1], "sair pelo Voltar perdeu a aba")
     return "menu, página, início, fora; e a aba continua lá"
+
+
+@prova(U, "Teclado some e o endereço digitado fica")
+def teclado_some(q):
+    """O teclado do Google já se fechou sozinho no meio de um endereço, e o texto sumia junto."""
+    def aberto():
+        return "mInputShown=true" in shell("dumpsys input_method")
+
+    def campo():
+        return q.tela.avaliar("[document.querySelector('[data-campo] input').value, document.activeElement?.tagName === 'INPUT']")
+
+    endereco, inicio = A + "/nada.html?de=teclado", len(q.servidor_de_provas.pedidos)
+    q.tocar("textbox", "endereco.nome")
+    controle(esperar(aberto, 10), "o teclado não abriu")
+    q.digitar(endereco[:12])
+    controle(esperar(lambda: campo()[0] == endereco[:12], 8), f"o texto não chegou à barra: {campo()}")
+    tecla("BACK")
+    controle(esperar(lambda: not aberto(), 8), "o teclado não fechou")
+    time.sleep(1)
+    exigir(campo() == [endereco[:12], True], f"o teclado sumiu, e a barra ficou assim: {campo()}")
+    q.digitar(endereco[12:])
+    esperar(lambda: campo()[0] == endereco, 8)
+    q.digitar("\n")
+    exigir(q.servidor_de_provas.chegou(lambda p: p["dados"].get("de") == "teclado", 10, inicio), "o endereço não abriu")
+    # Sem nada digitado, o Voltar que fecha o teclado também sai da barra, como sempre.
+    q.tocar("textbox", "endereco.nome")
+    controle(esperar(aberto, 10), "o teclado não abriu de novo")
+    tecla("BACK")
+    exigir(esperar(lambda: not campo()[1], 8), "sem nada digitado, a barra ficou aberta")
+    return "o texto fica, o resto entra e o site abre; sem nada digitado, a barra fecha"
 
 
 @prova(U, "Telas no claro e no escuro")
@@ -264,6 +295,62 @@ def suspender_logo(q):
     contado = f"com o dedo, {com_dedo}; pela página, {com_script}"
     exigir(dedo and pagina, f"voltou em outra altura: {contado}")
     return contado
+
+
+#: O app junta as limpezas de memória: entre uma e outra passam 70 s.
+ENTRE_LIMPEZAS = 72
+
+
+@prova(U, "Engasgo ao limpar a memória", opcional=True)
+def engasgo(q):
+    """Só informa, e nunca reprova. A limpeza que vem depois de suspender pesa em todas as páginas do mesmo
+    processo, e isto mede por quanto tempo a da frente para."""
+    try:
+        return medir_engasgo(q)
+    except NaoDeu:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise NaoDeu(f"a medida parou no meio: {e}") from e
+
+
+def medir_engasgo(q):
+    def medir(frente, alvo):
+        """Cinco segundos da página da frente, a partir do pedido para suspender `alvo`."""
+        frente.avaliar("void (window.quadros = [])")
+        q.pagina("quadros_iniciar")
+        q.pagina("suspender", aba=alvo)
+        time.sleep(5)
+        app = q.pagina("quadros_parar")
+        pausas = frente.avaliar("[...quadros, performance.now()].map((t, i, todos) => t - (todos[i - 1] ?? t))")
+        return {"pausa": round(max(pausas)), "quadros": len(pausas) - 2, "app": app}
+
+    sem, com = [], []
+    for _ in range(3):
+        pesada = q.abrir(A + "/longa.html")
+        pesada.avaliar("void (window.peso = new Uint8Array(120 * 1024 * 1024).fill(7))")
+        frente = q.abrir(B + "/nada.html")
+        frente.avaliar("""void (window.quadros = [], function passo() {
+          quadros.push(performance.now());
+          document.getElementById('alvo').style.transform = `translateX(${quadros.length % 60}px)`;
+          requestAnimationFrame(passo);
+        }())""")
+        # Suspender a da frente não faz nada. Assim, a espera pela próxima limpeza já mede o emulador sozinho.
+        fim = time.monotonic() + ENTRE_LIMPEZAS
+        while time.monotonic() < fim:
+            sem.append(medir(frente, frente.aba))
+        antes = sum(memoria_das_paginas().values())
+        com.append(medir(frente, pesada.aba))
+        if antes - sum(memoria_das_paginas().values()) <= 80:
+            raise NaoDeu("a limpeza não veio durante a medida")
+        q.fechar_tudo()
+    (q.saida / "engasgo.json").write_text(json.dumps({"sem suspender": sem, "ao suspender": com}, indent=1), encoding="utf-8")
+    normais, piores = sorted(m["pausa"] for m in sem), [m["pausa"] for m in com]
+    ruido = normais[int(len(normais) * 0.9)]
+    # Uma parada de 100 ms já se nota. Se o emulador para tanto assim sozinho, ele só diz algo quando toda limpeza passa disso.
+    if ruido >= 100 and min(piores) <= ruido:
+        raise NaoDeu("este emulador oscila demais para dizer algo; as medidas estão em engasgo.json")
+    return (f"maior pausa da página da frente: {', '.join(map(str, piores))} ms ao suspender 120 MB; sem suspender, {normais[len(normais) // 2]} ms "
+            f"na metade das {len(normais)} medidas, e até {ruido} em 9 de cada 10")
 
 
 def memoria_das_paginas():

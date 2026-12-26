@@ -24,10 +24,11 @@ export function Campo({ solto }: { solto: boolean }) {
   const recem = useRef(false)
 
   useCamada(editando, () => entrada.current?.blur())
-  // No Android, o Voltar fecha o teclado sem passar por aqui. O campo sai junto.
+  // No Android, o Voltar fecha o teclado sem passar por aqui. O campo sai junto, mas só se nada foi
+  // digitado: o teclado também some sozinho, e sair apagaria o texto.
   const tinhaTeclado = useRef(false)
   useEffect(() => {
-    if (tinhaTeclado.current && !teclado) entrada.current?.blur()
+    if (tinhaTeclado.current && !teclado && entrada.current?.value === endereco) entrada.current.blur()
     tinhaTeclado.current = teclado
   }, [teclado])
 

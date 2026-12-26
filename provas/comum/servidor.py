@@ -131,16 +131,21 @@ class Servidor:
 
     def _bom(dono):
         class Atende(BaseHTTPRequestHandler):
-            def do_GET(self):
+            def anotar(self):
                 partes = urlsplit(self.path)
                 self.dados = {n: v[-1] for n, v in parse_qs(partes.query).items()}
                 with dono._novidade:
                     dono.pedidos.append({
-                        "maquina": self.headers.get("Host", ""), "caminho": partes.path, "dados": self.dados,
+                        "metodo": self.command, "maquina": self.headers.get("Host", ""), "caminho": partes.path, "dados": self.dados,
                         "cabecalhos": {n.lower(): v for n, v in self.headers.items()}, "quando": time.time(),
                     })
-                    vez = dono._vezes[self.path] = dono._vezes.get(self.path, 0) + 1
                     dono._novidade.notify_all()
+                return partes
+
+            def do_GET(self):
+                partes = self.anotar()
+                with dono._novidade:
+                    vez = dono._vezes[self.path] = dono._vezes.get(self.path, 0) + 1
                 rota = getattr(self, "rota_" + partes.path.strip("/").split("/")[0].replace("-", "_"), None)
                 if rota:
                     return rota(vez)
@@ -150,6 +155,7 @@ class Servidor:
                 self.responder(200, TIPOS.get(arquivo.suffix, "application/octet-stream"), arquivo.read_bytes())
 
             def do_POST(self):
+                self.anotar()
                 corpo = self.rfile.read(int(self.headers.get("Content-Length", 0)))
                 if self.path.startswith("/recado/"):
                     with dono._novidade:

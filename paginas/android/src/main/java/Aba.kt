@@ -38,6 +38,7 @@ import androidx.webkit.WebViewFeature
 import androidx.webkit.WebViewMediaIntegrityApiStatusConfig
 import androidx.webkit.WebViewMediaIntegrityApiStatusConfig.WEBVIEW_MEDIA_INTEGRITY_API_DISABLED
 import app.tauri.plugin.JSObject
+import java.io.ByteArrayInputStream
 import kotlin.math.abs
 
 /** O que uma aba pede ao plugin. */
@@ -364,6 +365,11 @@ class Aba(
 
         /** Roda fora do fio da tela. */
         override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
+            // Um formulário em POST não passa por `shouldOverrideUrlLoading`. De um arquivo local, ele só
+            // sai com toque. O 204 deixa a página onde está.
+            if (r.isForMainFrame && r.method == "POST" && local != null && dominio == local.maquina && !r.hasGesture()) {
+                return WebResourceResponse("text/plain", "utf-8", 204, "No Content", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+            }
             if (r.isForMainFrame) pedida = origemDe(r.url.toString())
             if (!r.url.host.orEmpty().endsWith(Local.FINAL, true)) return internas.shouldInterceptRequest(r.url)
             return if (podeLer(r)) local!!.responder(r.url.encodedPath.orEmpty()) else Local.nada()

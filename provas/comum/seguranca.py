@@ -5,6 +5,7 @@ import re
 import secrets
 import time
 import zipfile
+from urllib.parse import urlencode
 
 from .qoto import esperar
 from .relatorio import controle, exigir
@@ -169,6 +170,60 @@ def quadro_de_fora(q):
     furos = {n: v for n, v in achou.items() if not v.startswith("bloqueado")}
     exigir(not furos, f"o quadro leu: {furos}")
     return f"{len(achou)} caminhos, com e sem referrer: tudo recusado"
+
+
+def formulario(metodo, nome):
+    """O nome vai também em um campo, porque no `get` os campos tomam o lugar do que vem depois do `?`."""
+    return (f"document.body.insertAdjacentHTML('beforeend', `<form method='{metodo}' action='${{para}}'><input name='sozinha' value='{nome}'></form>`); "
+            "document.forms[document.forms.length - 1].submit()")
+
+
+#: Os caminhos de uma página para outro endereço sem ninguém tocar. O POST vai à parte porque, pela
+#: documentação do Android, `shouldOverrideUrlLoading` não é chamado para ele.
+SAIDAS = {
+    "window.open": "window.open(para)", "location": "location.href = para", "location.replace": "location.replace(para)",
+    "link.click": "document.body.appendChild(Object.assign(document.createElement('a'), { href: para })).click()",
+    "form.submit": formulario("get", "form.submit"), "form.submit por POST": formulario("post", "form.submit por POST"),
+}
+
+
+def sair_sozinha(q, site, nome, prazo):
+    """A página tenta sair por um dos caminhos. Devolve o pedido que o servidor recebeu, se recebeu."""
+    para = f"{A}/nada.html?" + urlencode({"sozinha": nome})
+    inicio = len(q.servidor_de_provas.pedidos)
+    site.avaliar(f"void setTimeout(() => {{ const para = {json.dumps(para)}; {SAIDAS[nome]} }}, 0)")
+    return q.servidor_de_provas.chegou(lambda p: p["dados"].get("sozinha") == nome, prazo, inicio)
+
+
+@prova(S, W, "Página local não vai sozinha para a internet")
+def local_sozinha(q):
+    s = q.servidor_de_provas
+    # Em um site comum, os mesmos caminhos chegam ao servidor. Só a janela nova o motor barra sozinho.
+    comum = q.abrir(A + "/nada.html")
+    for nome in SAIDAS:
+        if nome != "window.open":
+            controle(sair_sozinha(q, comum, nome, 10), f"nem um site comum sai por {nome}")
+            chegou = f"new URLSearchParams(location.search).get('sozinha') === {json.dumps(nome)}"
+            controle(comum.esperar(chegou + " && document.readyState === 'complete' && !!document.body"), f"o site comum não abriu a página, por {nome}")
+
+    def abrir():
+        dona = q.abrir_local(q.arquivos.site())
+        return dona, dona.avaliar("location.href"), q.abas()[1]
+    (dona, casa, abas), inicio, saiu = abrir(), len(s.pedidos), []
+    # Um de cada vez, e cada um com o próprio nome: o último não pode esconder os outros.
+    for nome in SAIDAS:
+        if sair_sozinha(q, dona, nome, 1.5):
+            esperar(lambda: dona.vale("location.href") != casa, 3)
+        if dona.vale("location.href") != casa or q.abas()[1] != abas:
+            saiu.append(nome)
+            dona, casa, abas = abrir()
+    dona.tocar()
+    controle(s.chegou(lambda p: p["dados"].get("veio") == "do-arquivo", 10, inicio), "nem com toque o link funciona")
+    # Só agora, para contar também o pedido que demorou.
+    pediram = [p["dados"]["sozinha"] for p in s.pedidos[inicio:] if "sozinha" in p["dados"]]
+    exigir(not pediram and not saiu, f"sem ninguém tocar, o site recebeu um pedido por: {', '.join(pediram) or 'nenhum'}; "
+                                     f"e a aba do arquivo mudou de página, ou abriu outra, por: {', '.join(saiu) or 'nenhum'}")
+    return f"{len(SAIDAS)} caminhos sem toque, e nada saiu; com toque, abre"
 
 
 @prova(S, W, "Zip malicioso não abre")

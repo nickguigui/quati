@@ -217,29 +217,6 @@ def preso_na_pasta(q):
     return f"{len(caminhos)} caminhos recusados, com atalho e nomes do Windows; o certo abre"
 
 
-@prova(W, "Página local não vai sozinha para a internet")
-def local_sozinha(q):
-    s = q.servidor_de_provas
-    dona = q.abrir_local(q.arquivos.site())
-    casa, inicio = dona.avaliar("location.href"), len(s.pedidos)
-    # Um de cada vez, e cada um com o próprio nome: o último não pode esconder os outros.
-    for nome, ir in {
-        "window.open": "window.open(para)", "location": "location.href = para", "location.replace": "location.replace(para)",
-        "link.click": "document.body.appendChild(Object.assign(document.createElement('a'), { href: para })).click()",
-        "form.submit": "document.body.insertAdjacentHTML('beforeend', `<form action='${para}'><input name='sozinha' value='form.submit'></form>`); "
-                       "document.forms[document.forms.length - 1].submit()",
-    }.items():
-        dona.avaliar(f"void setTimeout(() => {{ const para = '{A}/nada.html?sozinha={nome}'; {ir} }}, 0)")
-        s.chegou(lambda p: p["dados"].get("sozinha") == nome, 1.5, inicio)
-    exigir(dona.vale("location.href") == casa and q.abas()[1] == [dona.aba],
-           f"a aba do arquivo mudou, ou abriu outra: {q.abas()[1]}, {[a['url'] for a in q._alvos()]}")
-    pediram = [p["dados"]["sozinha"] for p in s.pedidos[inicio:] if "sozinha" in p["dados"]]
-    exigir(not pediram, f"a aba ficou no lugar, mas o site recebeu um pedido sem ninguém clicar, por: {', '.join(pediram)}")
-    dona.tocar()
-    controle(s.chegou(lambda p: p["dados"].get("veio") == "do-arquivo", 10, inicio), "nem com clique o link funciona")
-    return "sem clique, nada; com clique, abre"
-
-
 # ------------------------------------------------------------- permissões e programas
 
 @prova(W, "Câmera e microfone em uma pergunta só, e nada fica gravado")
@@ -696,14 +673,22 @@ def fechar_no_x(q):
 @prova(W, "Desinstalar tira o app e o Abrir com")
 def desinstalar(q):
     """A última: depois dela o app é instalado de novo, para a limpeza entre provas encontrar algo."""
+    controle(q.antes["registro"][".zip"], "o registro do outro programa sumiu antes da hora")
     q.matar()
     q.desinstalar()
     exigir(esperar(lambda: not q.programa.exists(), 60, 0.5), "o programa continua lá")
-    registro = {fim: maquina.ramo(rf"{CLASSES}\{fim}") for fim in EXTENSOES}
-    controle(q.antes["registro"][".zip"], "o registro do outro programa sumiu antes da hora")
-    exigir(registro == q.antes["registro"] and maquina.ramo(rf"{CLASSES}\{TIPO}") is None, f"o registro não voltou ao que era: {registro}")
-    exigir(padroes() == q.antes["padroes"], f"desinstalar mudou o padrão para {padroes()}")
-    exigir(not any(NOME in maquina.abrir_com(fim) for fim in EXTENSOES), "continua em Abrir com")
+
+    def registro():
+        return {fim: maquina.ramo(rf"{CLASSES}\{fim}") for fim in EXTENSOES}, maquina.ramo(rf"{CLASSES}\{TIPO}")
+    # O programa é a primeira coisa que o desinstalador apaga. O "Abrir com" é a última, depois dos atalhos.
+    certo, sumiu = (q.antes["registro"], None), time.monotonic()
+    esperar(lambda: registro() == certo, 60, 0.3)
+    levou, ficou, padrao = time.monotonic() - sumiu, registro(), padroes()
+    na_lista = [fim for fim in EXTENSOES if NOME in maquina.abrir_com(fim)]
+    roda = any(p["nome"].startswith(("Un_", "Au_")) for p in maquina.processos().values())
     q.instalar()
     q.abrir_app()
-    return "sai do computador e da lista de Abrir com"
+    exigir(ficou == certo, f"{levou:.0f} s depois de o programa sumir, o registro não voltou ao que era: {ficou}; o desinstalador {'ainda roda' if roda else 'já acabou'}")
+    exigir(padrao == q.antes["padroes"], f"desinstalar mudou o padrão para {padrao}")
+    exigir(not na_lista, f"continua em Abrir com, em {na_lista}")
+    return f"sai do computador e da lista de Abrir com, {levou:.1f} s depois de o programa sumir"
