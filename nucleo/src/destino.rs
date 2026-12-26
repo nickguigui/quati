@@ -45,7 +45,7 @@ const INTERNOS: &[&str] = &[
     "plugin.localhost",
 ];
 /// Onde ficam as páginas HTML da pessoa. Só reabrem por `recente_abrir`.
-const LOCAL: &str = "local.quati.invalid";
+const LOCAL: &str = "local.qoto.invalid";
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "tipo", content = "url", rename_all = "lowercase")]
@@ -241,8 +241,8 @@ mod testes {
             ("ação.com.br", "https://xn--ao-siap.com.br/"),
             ("пример.рф", "https://xn--e1afmkfd.xn--p1ai/"),
             (
-                "https://prova.quati.invalid/a.html",
-                "https://prova.quati.invalid/a.html",
+                "https://prova.qoto.invalid/a.html",
+                "https://prova.qoto.invalid/a.html",
             ),
         ] {
             assert_eq!(abre(texto), url, "{texto}");
@@ -318,8 +318,8 @@ mod testes {
             "http://%74auri.localhost/",
             "https://ＴＡＵＲＩ.localhost./",
             "https://a:b@ipc.localhost/",
-            "https://0123456789abcdef0123456789abcdef.local.quati.invalid/index.html",
-            "https://local.quati.invalid/",
+            "https://0123456789abcdef0123456789abcdef.local.qoto.invalid/index.html",
+            "https://local.qoto.invalid/",
         ] {
             let d = escolher(texto, Busca::Google);
             assert!(matches!(d, Err(Erro::EnderecoRecusado)), "{texto}: {d:?}");
@@ -383,7 +383,7 @@ mod testes {
         for ruim in [
             "exemplo.com",
             "blob:https://exemplo.com/1",
-            "https://abc.local.quati.invalid/",
+            "https://abc.local.qoto.invalid/",
             "http://tauri.localhost/",
         ] {
             assert!(guardavel(ruim).is_err(), "{ruim}");

@@ -74,7 +74,7 @@ class LocalTest {
     }
 
     private val local get() = Local("0123456789abcdef0123456789abcdef", pasta)
-    private val eu = "https://0123456789abcdef0123456789abcdef.local.quati.invalid"
+    private val eu = "https://0123456789abcdef0123456789abcdef.local.qoto.invalid"
 
     @Test
     fun soAPropriaPaginaPede() {

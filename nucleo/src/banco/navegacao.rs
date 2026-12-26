@@ -332,7 +332,7 @@ mod testes {
     use super::*;
     use std::fs;
 
-    const LOCAL: &str = "https://0123456789abcdef0123456789abcdef.local.quati.invalid/index.html";
+    const LOCAL: &str = "https://0123456789abcdef0123456789abcdef.local.qoto.invalid/index.html";
 
     fn urls(v: &[Visita]) -> Vec<&str> {
         v.iter().map(|v| v.url.as_str()).collect()

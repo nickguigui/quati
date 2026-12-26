@@ -1,5 +1,5 @@
 // Faz as vezes do Rust e dos sites, para ver a interface em um navegador comum. Só existe no
-// desenvolvimento: `npm run build` não olha esta pasta, e um teste confere (SIMULADOR-DO-QUATI).
+// desenvolvimento: `npm run build` não olha esta pasta, e um teste confere (SIMULADOR-DO-QOTO).
 //
 // `__sim` no console: `emitir(evento)`, `pedir(especie, campos)`, `baixar(nome)`, `chamadas`, `contar()`.
 ;(() => {
@@ -245,7 +245,7 @@
     emitir({ tipo: 'arquivoRecebido' })
   }
   const abrirLocal = (r) => {
-    const n = nova(`https://${r.id}.local.quati.invalid/index.html`)
+    const n = nova(`https://${r.id}.local.qoto.invalid/index.html`)
     abas.get(n).nomes = { [abas.get(n).urls[0]]: 'Meu jogo' }
     ativa = n
     avisarAbas()

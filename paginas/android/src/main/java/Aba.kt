@@ -308,7 +308,7 @@ class Aba(
         val versao = Regex("Chrome/(\\d+)").find(original)?.groupValues?.get(1) ?: return
         web.settings.userAgentString =
             "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) " +
-                "Chrome/$versao.0.0.0 Mobile Safari/537.36 Quati/0.0"
+                "Chrome/$versao.0.0.0 Mobile Safari/537.36 Qoto/0.0"
         if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
             fun marca(nome: String, v: String) = UserAgentMetadata.BrandVersion.Builder()
                 .setBrand(nome).setMajorVersion(v).setFullVersion("$v.0.0.0").build()
@@ -317,7 +317,7 @@ class Aba(
                 web.settings,
                 UserAgentMetadata.Builder(atual)
                     .setBrandVersionList(
-                        listOf(marca("Not_A Brand", "24"), marca("Chromium", versao), marca("Quati", "0"))
+                        listOf(marca("Not_A Brand", "24"), marca("Chromium", versao), marca("Qoto", "0"))
                     )
                     .build(),
             )
@@ -548,7 +548,7 @@ class Aba(
 
     companion object {
         /** O final `.invalid` nunca existe na internet, então não esconde um site de verdade. */
-        const val MAQUINA_LOCAL = "prova.quati.invalid"
+        const val MAQUINA_LOCAL = "prova.qoto.invalid"
 
         private val DA_WEB = setOf("http", "https", "about", "blob", "data")
 

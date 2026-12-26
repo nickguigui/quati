@@ -1,7 +1,7 @@
 """O app dirigido de fora: a interface, os comandos dela e cada site aberto, pela inspeção do motor.
 
 Nada disto está no app. O que muda de um sistema para o outro (abrir, fechar, tocar, onde o motor
-ouve) está em `android/quati.py` e `windows/quati.py`.
+ouve) está em `android/qoto.py` e `windows/qoto.py`.
 """
 
 import itertools
@@ -206,7 +206,7 @@ class App:
     def local(self, prazo=20, fora=()):
         """A aba de um HTML da pessoa que acabou de abrir."""
         def achar():
-            return next((a for a in self._alvos() if ".local.quati.invalid/" in a["url"] and a["id"] not in fora), None)
+            return next((a for a in self._alvos() if ".local.qoto.invalid/" in a["url"] and a["id"] not in fora), None)
         alvo = esperar(achar, prazo)
         if not alvo:
             return None
@@ -225,7 +225,7 @@ class App:
         return site
 
     def locais(self):
-        return [a["id"] for a in self._alvos() if ".local.quati.invalid/" in a["url"]]
+        return [a["id"] for a in self._alvos() if ".local.qoto.invalid/" in a["url"]]
 
     def sobre_a_anonima(self):
         """O que o app disse da limpeza feita ao abrir, se ele diz."""
@@ -369,10 +369,10 @@ class App:
 class Site:
     """Uma página aberta. Continua a mesma conversa quando ela navega."""
 
-    def __init__(self, quati, aba, alvo):
-        self.quati, self.aba, self.alvo = quati, aba, alvo
-        self.sessao = quati._sessao(alvo)
-        quati._sites[alvo] = self.sessao
+    def __init__(self, qoto, aba, alvo):
+        self.qoto, self.aba, self.alvo = qoto, aba, alvo
+        self.sessao = qoto._sessao(alvo)
+        qoto._sites[alvo] = self.sessao
 
     def avaliar(self, js, prazo=15):
         return self.sessao.avaliar(js, prazo)
@@ -405,10 +405,10 @@ class Site:
               return [r.x + r.width / 2 - v.offsetLeft, r.y + r.height / 2 - v.offsetTop, devicePixelRatio * v.scale];
             }})()""")
             # A página some por um instante enquanto a interface abre ou fecha algo.
-            lugar = esperar(lambda: self.quati.canto(self), 4)
+            lugar = esperar(lambda: self.qoto.canto(self), 4)
             if not lugar:
                 raise Reprovou("não dá para saber onde a página está na tela")
-            self.quati.clicar(lugar[0] + x * escala, lugar[1] + y * escala)
+            self.qoto.clicar(lugar[0] + x * escala, lugar[1] + y * escala)
             # Se o toque trocou a página, a conta sumiu com ela, e isso também é ter sentido.
             if esperar(lambda: self.vale("window.__toques?.n ?? -1") not in (antes, None), 1.5):
                 return
@@ -417,5 +417,5 @@ class Site:
     def ir(self, url, prazo=15):
         """Navega pelo comando do app e espera a página nova."""
         self.avaliar("window.__velha = true")
-        self.quati.pagina("navegar", aba=self.aba, url=url)
+        self.qoto.pagina("navegar", aba=self.aba, url=url)
         return self.esperar("!window.__velha && document.readyState === 'complete' && !!document.body", prazo)

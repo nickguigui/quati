@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from android import aparelho, entrega, motor_antigo, seguranca, uso  # noqa: E402, F401
 from android.aparelho import adb, shell  # noqa: E402
-from android.quati import APP, Quati  # noqa: E402
+from android.qoto import APP, Qoto  # noqa: E402
 from android.arquivos import Arquivos  # noqa: E402
 import comum.seguranca  # noqa: E402, F401
 import comum.uso  # noqa: E402, F401
@@ -60,7 +60,7 @@ def main():
 
     relatorio = Relatorio(a.parte, a.saida)
     conferir_lista(relatorio, PROVAS[a.parte])
-    q = Quati(A)
+    q = Qoto(A)
     q.servidor_de_provas, q.saida, q.arquivos = Servidor(a.saida), a.saida, Arquivos(a.saida)
     q.apk, q.depuracao = a.apk, a.depuracao
     if a.parte == "android-14":

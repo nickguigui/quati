@@ -10,7 +10,7 @@
     <application
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:theme="@style/Theme.quati"
+        android:theme="@style/Theme.qoto"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/sem_copia"
         android:usesCleartextTraffic="${usesCleartextTraffic}">

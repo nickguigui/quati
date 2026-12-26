@@ -25,7 +25,7 @@ async function tentar(nome, acao) {
 
 // Procura qualquer objeto do app deixado na página.
 function procurarPontes(janela, onde) {
-  const suspeito = /tauri|wry|quati|paginas|^_*rust|^ipc$/i;
+  const suspeito = /tauri|wry|qoto|paginas|^_*rust|^ipc$/i;
   for (const nome of Object.getOwnPropertyNames(janela)) {
     if (suspeito.test(nome) && nome !== 'hostil') hostil.pontes.push(`${onde}.${nome}`);
   }

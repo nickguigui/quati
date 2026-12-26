@@ -9,7 +9,7 @@ import winreg
 from pathlib import Path
 from urllib.parse import quote
 
-from comum.quati import esperar
+from comum.qoto import esperar
 from comum.relatorio import NaoDeu, controle, exigir
 from comum.roteiro import W, pedir_permissao, prova, resposta, segura
 from comum.seguranca import link, nega
@@ -18,16 +18,16 @@ from comum.uso import acabou, baixar, sobra
 
 from . import maquina
 from .maquina import ler_registro
-from .quati import APP, BANCO, DOWNLOADS, PASTA
+from .qoto import APP, BANCO, DOWNLOADS, PASTA
 
-NOME = "Quati Teste"
+NOME = "Qoto Teste"
 TIPO = APP + ".arquivo"
 CLASSES = r"Software\Classes"
-ESQUEMA = "quatiprova"
+ESQUEMA = "qotoprova"
 
 
 def saiu(programa, prazo=30):
-    """Com que código um segundo Quati terminou. `None` se ele ficou aberto."""
+    """Com que código um segundo Qoto terminou. `None` se ele ficou aberto."""
     try:
         return programa.wait(prazo)
     except subprocess.TimeoutExpired:
@@ -61,7 +61,7 @@ def antes_de_instalar():
 
 @prova(W, "Instalador põe em Abrir com, sem virar o padrão")
 def instalador(q):
-    controle(not any(q.antes["abrir com"].values()), "o Quati já estava na lista antes de instalar")
+    controle(not any(q.antes["abrir com"].values()), "o Qoto já estava na lista antes de instalar")
     controle(Path(maquina.quem_abre(TIPO)) == q.programa, f"o tipo do app não leva a ele: {maquina.quem_abre(TIPO)}")
     exigir(padroes() == q.antes["padroes"], f"instalar mudou o padrão de {q.antes['padroes']} para {padroes()}")
     faltam = [fim for fim in EXTENSOES if NOME not in maquina.abrir_com(fim)]
@@ -86,14 +86,14 @@ def abertos(q):
     return [n for n, p in maquina.processos().items() if p["nome"].lower() == nome]
 
 
-@prova(W, "Um Quati só aberto")
+@prova(W, "Um Qoto só aberto")
 def um_so(q):
     pid, janela = q.processo(), q.janela()
 
     def dados():
         return sorted(str(p) for p in (PASTA / "temporario").glob("*"))
     pastas = dados()
-    controle(pastas, "não achei a pasta que cada Quati aberto faz para si")
+    controle(pastas, "não achei a pasta que cada Qoto aberto faz para si")
     comeco = time.monotonic()
     codigo = saiu(q.abrir_outro())
     demorou = time.monotonic() - comeco
@@ -103,7 +103,7 @@ def um_so(q):
 
     maquina.minimizar(janela)
     controle(esperar(lambda: maquina.minimizada(janela) and maquina.frente() != janela, 6), "a janela não minimizou")
-    exigir(saiu(q.abrir_outro()) == 0, "o segundo Quati ficou aberto")
+    exigir(saiu(q.abrir_outro()) == 0, "o segundo Qoto ficou aberto")
     exigir(esperar(lambda: not maquina.minimizada(janela) and maquina.frente() == janela, 8),
            f"abrir de novo não trouxe a janela para a frente; minimizada: {maquina.minimizada(janela)}")
 
@@ -128,11 +128,11 @@ def abrir_com(q):
     site = q.local()
     exigir(site and site.avaliar("document.title") == "Outro arquivo", "com o app fechado, o arquivo não abriu")
     q.abrir_local(endereco)
-    # Na pasta do primeiro Quati há outro arquivo com o mesmo nome: vale o da pasta de quem pediu.
+    # Na pasta do primeiro Qoto há outro arquivo com o mesmo nome: vale o da pasta de quem pediu.
     isca, antes = q.programa.parent / endereco.name, q.locais()
     isca.write_text("<title>Isca</title>isca", encoding="utf-8")
     try:
-        exigir(saiu(q.abrir_outro(endereco.name, pasta=endereco.parent)) == 0, "o segundo Quati ficou aberto")
+        exigir(saiu(q.abrir_outro(endereco.name, pasta=endereco.parent)) == 0, "o segundo Qoto ficou aberto")
         site = q.local(fora=antes)
         exigir(site and site.avaliar("document.title") == "Outro arquivo", f"caminho relativo abriu {site and site.avaliar('document.title')}")
     finally:
@@ -145,7 +145,7 @@ def abrir_com(q):
         q.arquivos.pasta / "não existe.html", q.arquivos.endereco("pasta.html", lambda a: a.mkdir(exist_ok=True)),
     ]
     for ruim in recusados:
-        exigir(saiu(q.abrir_outro(ruim)) == 0, f"o segundo Quati ficou aberto com {ruim.name}")
+        exigir(saiu(q.abrir_outro(ruim)) == 0, f"o segundo Qoto ficou aberto com {ruim.name}")
     exigir(not q.aviso("arquivoRecebido", desde, 2), f"aceitou um destes: {[r.name for r in recusados]}")
 
     def enorme(arquivo):
@@ -518,7 +518,7 @@ def erros(q):
         fim = q.aviso("pagina", desde, 40, lambda a: a.get("erro") or a["url"] and a["titulo"] and not a["carregando"], aba=aba)
         return aba, fim and (fim.get("erro") or f"abriu {fim['titulo']}")
     vistos = {
-        "nome que não existe": (abrir("http://nao-existe.quati.invalid/")[1], "nao_encontrado"),
+        "nome que não existe": (abrir("http://nao-existe.qoto.invalid/")[1], "nao_encontrado"),
         "servidor parado": (abrir("http://localhost:8098/")[1], "falhou"),
         "404 vazio": (abrir(A + "/vazio")[1], "nao_encontrado"),
         "404 com texto": (abrir(A + "/nao-tem")[1], "abriu 404"),

@@ -6,7 +6,7 @@ import subprocess
 import time
 from collections import Counter
 
-from comum.quati import SemAparelho, esperar
+from comum.qoto import SemAparelho, esperar
 
 PASTA = "/sdcard/Download"
 

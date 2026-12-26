@@ -39,7 +39,7 @@ class Local(id: String, val pasta: File) {
 
     companion object {
         /** O final `.invalid` nunca existe na internet. */
-        const val FINAL = ".local.quati.invalid"
+        const val FINAL = ".local.qoto.invalid"
 
         /** Com `same-origin`, a página diz quem é aos arquivos dela, e a mais ninguém. */
         private val CABECALHOS = mapOf(

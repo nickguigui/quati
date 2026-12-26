@@ -6,7 +6,7 @@ import secrets
 import time
 import zipfile
 
-from .quati import esperar
+from .qoto import esperar
 from .relatorio import controle, exigir
 from .roteiro import S, W, pedir_permissao, prova, resposta, segura
 from .servidor import A, B, PAGINAS, PEQUENO, RUIM, resumo
@@ -89,7 +89,10 @@ def isolamento(q):
     exigir(depois == antes, f"o app mudou: {json.dumps(depois, ensure_ascii=False)[:300]}")
     exigir(ativas == [site.aba], f"abas abertas pela página: {ativas}")
     exigir(saiu and dentro == "undefined,undefined,false", f"endereço da interface: {saiu and saiu.get('erro')}, {dentro}")
-    return f"{len(h['tentativas'])} tentativas, nenhuma passou; na interface a mesma busca acha {len(pontes)} pontes"
+    midia = h["tentativas"]["integridade de mídia"].removeprefix("falhou: ")
+    midia = "não se aplica, este motor não tem a API" if midia == "não existe" else midia
+    return (f"{len(h['tentativas'])} tentativas, nenhuma passou; na interface a mesma busca acha {len(pontes)} pontes; "
+            f"integridade de mídia: {midia}")
 
 
 @prova(S, W, "Imagem com certificado ruim não derruba a página")
@@ -174,7 +177,7 @@ def zip_malicioso(q):
     casos = {
         "sai da pasta": ("zip_perigoso", [("../../dados/invadiu.txt", b"x", 0o100644)]),
         "caminho inteiro": ("zip_perigoso", [(q.DADOS + "/invadiu.txt", b"x", 0o100644)]),
-        "atalho": ("zip_perigoso", [("atalho.html", b"../../dados/quati.db", 0o120777)]),
+        "atalho": ("zip_perigoso", [("atalho.html", b"../../dados/qoto.db", 0o120777)]),
         "bomba": ("zip_grande", [("zeros.bin", bytes(90 * 1024 * 1024), 0o100644)]),
     }
     antes, recentes = q.locais(), len(q.cmd("recentes_listar"))

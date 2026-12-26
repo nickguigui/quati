@@ -8,7 +8,7 @@ import time
 import winreg
 from ctypes import wintypes
 
-from comum.quati import SemAparelho, esperar
+from comum.qoto import SemAparelho, esperar
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 shlwapi = ctypes.WinDLL("shlwapi")

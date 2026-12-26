@@ -1,5 +1,5 @@
 {
-  "name": "quati-interface",
+  "name": "qoto-interface",
   "private": true,
   "type": "module",
   "scripts": {

@@ -23,7 +23,7 @@ describe.skipIf(!montado)('pacote montado', () => {
 
   it('não leva o simulador', () => {
     expect(arquivos.join()).not.toContain('simulador')
-    for (const [a, c] of texto) expect(c, a).not.toMatch(/SIMULADOR-DO-QUATI|__sim\b|site-simulado/)
+    for (const [a, c] of texto) expect(c, a).not.toMatch(/SIMULADOR-DO-QOTO|__sim\b|site-simulado/)
   })
   it('cabe na CSP: nenhum script embutido, nada da internet', () => {
     const html = texto.find(([a]) => a === 'index.html')![1]

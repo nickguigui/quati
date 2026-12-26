@@ -9,7 +9,7 @@ import traceback
 from pathlib import Path
 
 from .inspecao import Desligou, ErroNaPagina
-from .quati import Recusou, SemAparelho
+from .qoto import Recusou, SemAparelho
 from .relatorio import NaoDeu, Reprovou
 
 #: Uma máquina presa não pode gastar a tarde toda. O que faltar aparece como obrigatória sem resultado.

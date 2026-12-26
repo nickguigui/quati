@@ -1,5 +1,5 @@
 [package]
-name = "quati-prova"
+name = "qoto-prova"
 version = "0.0.1"
 description = "App descartável da Fase 0: prova que sites e interface vivem separados"
 edition.workspace = true
@@ -7,7 +7,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [lib]
-name = "quati_prova_lib"
+name = "qoto_prova_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

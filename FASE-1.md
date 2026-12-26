@@ -8,7 +8,7 @@ Navegador básico em APK e instalador do Windows: abas, favoritos, histórico, d
 
 Fora desta fase: quatro estilos, temas, sons, posições da barra e barra que some ao rolar (Fase 2); grupos, importação e barra lateral (Fase 3).
 
-Versão de teste até existir a chave definitiva: identificador `app.prova.fase1`, nome "Quati Teste", assinada com `prova/chave-descartavel/prova.p12`.
+Versão de teste até existir a chave definitiva: identificador `app.prova.fase1`, nome "Qoto Teste", assinada com `prova/chave-descartavel/prova.p12`.
 
 ## Quem mexe onde
 
@@ -64,7 +64,7 @@ Só para o Rust do `app/`, sem comando para a interface, porque levam caminho de
 |---|---|
 | `escolher_arquivo()` | abre o seletor (.html, .htm, .zip) e copia o escolhido para uma pasta do app. Devolve `Option<Arquivo { caminho, nome }>` |
 | `arquivo_recebido()` | o arquivo que chegou pelo "Abrir com", uma vez só |
-| `abrir_local(id, pasta, inicio)` | abre uma aba que lê só aquela pasta, em `https://<id>.local.quati.invalid/`. `id` tem 32 letras e números em hexadecimal |
+| `abrir_local(id, pasta, inicio)` | abre uma aba que lê só aquela pasta, em `https://<id>.local.qoto.invalid/`. `id` tem 32 letras e números em hexadecimal |
 
 `inicio` é o caminho relativo cru, com `/` (ex.: `meu site/página #1.html`); quem monta o endereço codifica. `Arquivo.caminho` é sempre uma cópia, porque o núcleo apaga depois de usar.
 

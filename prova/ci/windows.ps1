@@ -15,7 +15,7 @@ function Capturar($nome) {
 }
 
 function Memoria($abas) {
-  $p = Get-Process msedgewebview2, quati-prova -ErrorAction SilentlyContinue
+  $p = Get-Process msedgewebview2, qoto-prova -ErrorAction SilentlyContinue
   $mb = [math]::Round(($p | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB)
   "Memória com $abas aba(s): **$mb MB** em $($p.Count) processos"
 }
@@ -26,8 +26,8 @@ $obrigatorias = (Get-Content (Join-Path $PSScriptRoot 'obrigatorias.json') -Raw 
 $vistas = @{}
 $log = Join-Path $Saida 'provas.log'
 New-Item -ItemType File -Force $log | Out-Null
-$env:QUATI_PROVA_LOG = $log
-$env:QUATI_PROVA_AUTO = '1'
+$env:QOTO_PROVA_LOG = $log
+$env:QOTO_PROVA_AUTO = '1'
 $app = Start-Process $Programa -PassThru
 
 $linhas = @(); $lidas = 0; $falhas = 0; $fim = $false; $limite = (Get-Date).AddMinutes(8)

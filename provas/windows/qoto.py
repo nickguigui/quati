@@ -14,7 +14,7 @@ import subprocess
 from pathlib import Path
 
 from comum.inspecao import Desligou, ErroNaPagina, Sessao, alvos
-from comum.quati import App, SemAparelho, esperar
+from comum.qoto import App, SemAparelho, esperar
 
 from . import maquina
 
@@ -22,11 +22,11 @@ APP = "app.prova.fase1"
 PASTA = Path(os.environ["LOCALAPPDATA"]) / APP
 BANCO = Path(os.environ["APPDATA"]) / APP
 DOWNLOADS = Path(os.environ["USERPROFILE"]) / "Downloads"
-DESINSTALAR = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Quati Teste"
+DESINSTALAR = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Qoto Teste"
 INSPECAO = "--remote-debugging-port=0 --use-fake-device-for-media-stream"
 
 
-class Quati(App):
+class Qoto(App):
     DADOS = str(PASTA)
     #: O WebView2 põe `chrome.webview` em toda página. Falar por ali não chega a ninguém.
     HOSTIL = {"chrome.webview": r"^(falhou|bloqueado|enviou)"}
@@ -76,7 +76,7 @@ class Quati(App):
         self.aberto = self.abrir_outro(*mais)
 
     def matar(self):
-        """Sem aviso, como uma queda. Os processos do motor vão junto, e um segundo Quati que tenha
+        """Sem aviso, como uma queda. Os processos do motor vão junto, e um segundo Qoto que tenha
         ficado aberto também, senão ele receberia tudo no lugar do próximo."""
         self.soltar()
         if self.programa:
@@ -170,10 +170,10 @@ class Quati(App):
     # -------------------------------------------------------------------- arquivos
 
     def abrir_com(self, endereco):
-        """Com o app fechado, abre. Com ele aberto, é um segundo Quati, que entrega o arquivo e sai."""
+        """Com o app fechado, abre. Com ele aberto, é um segundo Qoto, que entrega o arquivo e sai."""
         if not self.processo():
             return self.lancar(endereco)
-        return f"o segundo Quati saiu com {self.abrir_outro(endereco).wait(30)}"
+        return f"o segundo Qoto saiu com {self.abrir_outro(endereco).wait(30)}"
 
     def soma(self, nome):
         try:

@@ -14,7 +14,7 @@ use tauri::{
 use tauri_plugin_paginas::Arquivo;
 use tempfile::TempDir;
 
-const LOCAL: &str = "https://0123456789abcdef0123456789abcdef.local.quati.invalid/index.html";
+const LOCAL: &str = "https://0123456789abcdef0123456789abcdef.local.qoto.invalid/index.html";
 const DA_INTERFACE: &str = if cfg!(windows) {
     "http://tauri.localhost"
 } else {
@@ -386,7 +386,7 @@ fn anonima_e_local_nao_chegam_ao_disco() {
     for item in fs::read_dir(t.banco().join("dados")).unwrap() {
         let bytes = fs::read(item.unwrap().path()).unwrap();
         lidos += bytes.len();
-        for proibido in ["segredo-anonimo", "local.quati.invalid"] {
+        for proibido in ["segredo-anonimo", "local.qoto.invalid"] {
             assert!(
                 !bytes
                     .windows(proibido.len())
@@ -401,7 +401,7 @@ fn anonima_e_local_nao_chegam_ao_disco() {
 fn banco_estragado_nao_impede_de_abrir_e_avisa_uma_vez() {
     let pasta = tempfile::tempdir().unwrap();
     fs::create_dir(pasta.path().join("dados")).unwrap();
-    fs::write(pasta.path().join("dados/quati.db"), "lixo".repeat(5000)).unwrap();
+    fs::write(pasta.path().join("dados/qoto.db"), "lixo".repeat(5000)).unwrap();
     let t = abrir_em(pasta);
     assert_eq!(t.ok("config_ler", json!({}))["primeiraVez"], true);
     assert_eq!(t.ok("avisos_ler", json!({})), json!(["banco_refeito"]));
@@ -412,7 +412,7 @@ fn banco_estragado_nao_impede_de_abrir_e_avisa_uma_vez() {
 fn sem_banco_a_barra_ainda_funciona() {
     let pasta = tempfile::tempdir().unwrap();
     // Uma pasta no lugar do arquivo: o banco não abre de jeito nenhum.
-    fs::create_dir_all(pasta.path().join("dados/quati.db")).unwrap();
+    fs::create_dir_all(pasta.path().join("dados/qoto.db")).unwrap();
     let t = abrir_em(pasta);
     assert_eq!(
         t.pedir("config_ler", json!({})),
@@ -423,7 +423,7 @@ fn sem_banco_a_barra_ainda_funciona() {
         json!({ "tipo": "pesquisar", "url": "https://duckduckgo.com/?q=gatos" })
     );
     // Quando o problema passa, o próximo comando já usa o banco.
-    fs::remove_dir(t.banco().join("dados/quati.db")).unwrap();
+    fs::remove_dir(t.banco().join("dados/qoto.db")).unwrap();
     assert_eq!(t.ok("config_ler", json!({}))["primeiraVez"], true);
 }
 

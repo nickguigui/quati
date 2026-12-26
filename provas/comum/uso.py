@@ -6,7 +6,7 @@ import secrets
 import time
 from urllib.parse import quote
 
-from .quati import IDIOMAS, esperar
+from .qoto import IDIOMAS, esperar
 from .relatorio import controle, exigir
 from .roteiro import U, W, prova
 from .servidor import A, B, PEQUENO, PRIVADO, resumo
@@ -313,8 +313,8 @@ def avisos(q):
     exigir(perguntar("alert('oi') ?? 'seguiu'", "aviso", True) == "seguiu", "a página não seguiu depois do aviso")
     exigir(perguntar("confirm('pode?')", "confirma", True) is True, "o sim não chegou")
     exigir(perguntar("confirm('pode?')", "confirma", False) is False, "o não não chegou")
-    dito = perguntar("prompt('nome?', '')", "pergunta", True, "quati")
-    exigir(dito == "quati", f"a resposta digitada chegou como {dito}")
+    dito = perguntar("prompt('nome?', '')", "pergunta", True, "qoto")
+    exigir(dito == "qoto", f"a resposta digitada chegou como {dito}")
 
     # Sair da página: a pergunta aparece, e a pessoa decide.
     site.tocar()
@@ -421,13 +421,13 @@ def html_local(q):
     dona.tocar()
     p = s.chegou(lambda p: p["dados"].get("veio") == "do-arquivo", 10, inicio)
     exigir(p, "o link para a internet não abriu")
-    exigir("local.quati" not in json.dumps(p["cabecalhos"]), f"o site soube do endereço do arquivo: {p['cabecalhos']}")
+    exigir("local.qoto" not in json.dumps(p["cabecalhos"]), f"o site soube do endereço do arquivo: {p['cabecalhos']}")
     exigir(esperar(lambda: q.abas()[0] not in (0, dona.aba), 6), "o site abriu dentro da aba do arquivo")
     exigir(dona.avaliar("document.title") == "Site da pessoa", "a aba do arquivo mudou")
     q.pagina("fechar", aba=dona.aba)
     aba = q.cmd("recente_abrir", id=recente["id"])["aba"]
     exigir(aba in q.abas()[1], "não reabriu pelos recentes")
-    salva = q.site(aba, lambda u: "local.quati" in u)
+    salva = q.site(aba, lambda u: "local.qoto" in u)
     exigir(salva.esperar("!!window.carregou", 10), "reaberta pelos recentes, a página não carregou")
     salva.avaliar("setTimeout(() => { location.href = 'salva da internet.html' }, 0)")
     exigir(salva.esperar("document.title === 'Página salva' && document.images[0]?.complete", 10), "a segunda página do arquivo não abriu")

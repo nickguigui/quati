@@ -4,7 +4,7 @@ use crate::{
     erro::{Erro, Resultado},
     estado::Estado,
 };
-use quati_nucleo::{
+use qoto_nucleo::{
     Erro as ErroNucleo, Resultado as ResultadoNucleo,
     banco::{Aba, Baixa, BaixaGuardada, Banco, Estado as EstadoDaBaixa, Favorito, Recente, Visita},
     config::{Animacoes, Busca, Config, Idioma, Modo, Mudanca},

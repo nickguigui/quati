@@ -52,8 +52,8 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo fmt --all --check
-      - run: cargo clippy -p quati-nucleo -p quati -p tauri-plugin-paginas --all-targets --locked -- -D warnings
-      - run: cargo test -p quati-nucleo -p quati -p tauri-plugin-paginas --locked
+      - run: cargo clippy -p qoto-nucleo -p qoto -p tauri-plugin-paginas --all-targets --locked -- -D warnings
+      - run: cargo test -p qoto-nucleo -p qoto -p tauri-plugin-paginas --locked
 
   apk:
     name: APK (${{ matrix.nome }})
@@ -86,12 +86,12 @@ jobs:
           npx tauri android build --ci --apk --target ${{ matrix.alvos }} \
             --config '{"bundle":{"android":{"versionCode":${{ github.run_number }}}}}'
           mkdir -p ../saida
-          cp gen/android/app/build/outputs/apk/universal/release/*.apk ../saida/quati-teste.apk
+          cp gen/android/app/build/outputs/apk/universal/release/*.apk ../saida/qoto-teste.apk
       - name: Conferir assinatura, versão e depuração
         run: |
           B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$B/apksigner" verify --verbose --print-certs saida/quati-teste.apk | head -12
-          "$B/aapt2" dump badging saida/quati-teste.apk > ficha.txt
+          "$B/apksigner" verify --verbose --print-certs saida/qoto-teste.apk | head -12
+          "$B/aapt2" dump badging saida/qoto-teste.apk > ficha.txt
           grep -E "^package|native-code|SdkVersion|uses-permission" ficha.txt
           grep -q "name='app.prova.fase1'" ficha.txt
           if grep -q application-debuggable ficha.txt; then echo "APK aberto para depuração"; exit 1; fi
@@ -106,7 +106,7 @@ jobs:
         run: |
           export NDK_HOME="$ANDROID_HOME/ndk/$NDK"
           npx tauri android build --ci --debug --apk --target ${{ matrix.alvos }}
-          cp gen/android/app/build/outputs/apk/universal/debug/*.apk ../saida/quati-depuracao.apk
+          cp gen/android/app/build/outputs/apk/universal/debug/*.apk ../saida/qoto-depuracao.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "apk-${{ matrix.nome }}", path: saida, if-no-files-found: error }
 
@@ -144,7 +144,7 @@ jobs:
           disable-animations: false
           # O padrão da ação desliga as câmeras. As provas de permissão precisam de uma, de mentira.
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
-          script: python3 provas/rodar.py ${{ matrix.parte }} saida/quati-teste.apk relato --depuracao saida/quati-depuracao.apk
+          script: python3 provas/rodar.py ${{ matrix.parte }} saida/qoto-teste.apk relato --depuracao saida/qoto-depuracao.apk
       - if: always()
         run: cat relato/resumo.md >> "$GITHUB_STEP_SUMMARY" || true
       - if: always()
@@ -171,18 +171,18 @@ jobs:
         working-directory: app
       - run: |
           New-Item -ItemType Directory -Force saida | Out-Null
-          Copy-Item target/release/bundle/nsis/*-setup.exe saida/quati-teste-windows.exe
+          Copy-Item target/release/bundle/nsis/*-setup.exe saida/qoto-teste-windows.exe
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: windows, path: saida/quati-teste-windows.exe, if-no-files-found: error }
+        with: { name: windows, path: saida/qoto-teste-windows.exe, if-no-files-found: error }
       # O código do Windows só compila aqui, então os avisos dele também só aparecem aqui.
-      - run: cargo clippy -p quati-nucleo -p quati -p tauri-plugin-paginas --all-targets --locked -- -D warnings
-      - run: cargo test -p quati-nucleo -p quati -p tauri-plugin-paginas --locked
+      - run: cargo clippy -p qoto-nucleo -p qoto -p tauri-plugin-paginas --all-targets --locked -- -D warnings
+      - run: cargo test -p qoto-nucleo -p qoto -p tauri-plugin-paginas --locked
       - name: Provas
         run: |
           # O Python comum desta máquina pode ser antigo. A pasta de ferramentas dela tem os novos.
           $python = Get-ChildItem "$env:RUNNER_TOOL_CACHE/Python/3.1[2-9].*/x64/python.exe" |
             Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
-          & $python.FullName provas/rodar_windows.py saida/quati-teste-windows.exe relato
+          & $python.FullName provas/rodar_windows.py saida/qoto-teste-windows.exe relato
       - if: always()
         run: if (Test-Path relato/resumo.md) { Get-Content relato/resumo.md >> $env:GITHUB_STEP_SUMMARY }
       - if: always()
@@ -206,16 +206,16 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           cat > notas.md <<FIM
-          **Quati Teste**: a primeira versão do navegador. É assinada com uma chave descartável e pública, então qualquer pessoa pode fazer um arquivo igual a este. **Não digite senhas nele** e baixe só por esta página. A versão definitiva terá outro nome, outra chave e entra como um app separado.
+          **Qoto Teste**: a primeira versão do navegador. É assinada com uma chave descartável e pública, então qualquer pessoa pode fazer um arquivo igual a este. **Não digite senhas nele** e baixe só por esta página. A versão definitiva terá outro nome, outra chave e entra como um app separado.
 
           Compilação ${{ github.run_number }}, código ${GITHUB_SHA::7}. As provas automáticas passaram no Android 16 e no Windows.
 
           No Android, o app precisa do Android System WebView atualizado. Com um antigo, ele abre, explica o motivo e não abre sites. No Android 14, as provas só cobriram esse caso, porque o emulador traz um WebView antigo.
 
           \`\`\`
-          $(cd saida && sha256sum quati-teste.apk quati-teste-windows.exe)
+          $(cd saida && sha256sum qoto-teste.apk qoto-teste-windows.exe)
           \`\`\`
           FIM
-          gh release view fase-1 >/dev/null 2>&1 || gh release create fase-1 --prerelease --target "$GITHUB_SHA" --title "Fase 1: Quati Teste" --notes-file notas.md
-          gh release upload fase-1 saida/quati-teste.apk saida/quati-teste-windows.exe --clobber
+          gh release view fase-1 >/dev/null 2>&1 || gh release create fase-1 --prerelease --target "$GITHUB_SHA" --title "Fase 1: Qoto Teste" --notes-file notas.md
+          gh release upload fase-1 saida/qoto-teste.apk saida/qoto-teste-windows.exe --clobber
           gh release edit fase-1 --prerelease --notes-file notas.md

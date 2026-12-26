@@ -806,7 +806,7 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
     @Command
     fun registrar(invoke: Invoke) {
         val texto = invoke.parseArgs(PedidoTexto::class.java).texto
-        texto.chunked(3000).forEach { Log.i("QuatiProva", it) }
+        texto.chunked(3000).forEach { Log.i("QotoProva", it) }
         invoke.resolve()
     }
 

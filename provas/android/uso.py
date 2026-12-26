@@ -3,7 +3,7 @@
 import re
 import time
 
-from comum.quati import esperar
+from comum.qoto import esperar
 from comum.relatorio import controle, exigir
 from comum.roteiro import U, prova
 from comum.servidor import A, B, GRANDE, PORTA, resumo
@@ -11,7 +11,7 @@ from comum.uso import acabou, baixar, sobra
 
 from . import aparelho
 from .aparelho import em_downloads, na_frente, raiz, shell, soma, tecla
-from .quati import APP
+from .qoto import APP
 
 
 def no_app():
@@ -243,7 +243,7 @@ def erros(q):
         fim = q.aviso("pagina", desde, prazo, lambda a: a.get("erro"), aba=aba)
         return aba, fim and fim["erro"]
 
-    vistos = {"nome que não existe": abrir("http://nao-existe.quati.invalid/")[1]}
+    vistos = {"nome que não existe": abrir("http://nao-existe.qoto.invalid/")[1]}
     exigir(vistos["nome que não existe"] == "nao_encontrado", str(vistos))
     exigir(q.achar("heading", "pagina.nao_encontrado"), "a interface não explicou o endereço que não existe")
     vistos["servidor parado"] = abrir("http://localhost:8098/")[1]
@@ -457,7 +457,7 @@ def site_quebra(q):
 def marca_forjada(q):
     q.matar()
     q.abrir_app("--ez reabriu true")
-    exigir(q.pagina("informacoes")["reabriu"] is False, "outro app convenceu o Quati de que ele tinha caído")
+    exigir(q.pagina("informacoes")["reabriu"] is False, "outro app convenceu o Qoto de que ele tinha caído")
     return "o controle é a prova seguinte, em que a marca aparece"
 
 

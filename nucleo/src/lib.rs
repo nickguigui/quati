@@ -1,4 +1,4 @@
-//! Regras do Quati que rodam sem celular nem janela.
+//! Regras do Qoto que rodam sem celular nem janela.
 
 pub mod banco;
 pub mod config;

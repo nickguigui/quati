@@ -89,7 +89,7 @@ describe('texto fixo', () => {
   it('o próprio teste enxerga um', () => {
     expect(textosFixos('a.tsx', `const a = <p title="Olá">Oi {'tudo'}</p>`)).toEqual(expect.arrayContaining(['Olá', 'Oi', 'tudo']))
   })
-  it.each(arquivos)('%s', (a) => expect(textosFixos(a, codigo.get(a)!).filter((s) => s !== 'Quati')).toEqual([]))
+  it.each(arquivos)('%s', (a) => expect(textosFixos(a, codigo.get(a)!).filter((s) => s !== 'Qoto')).toEqual([]))
   it('nenhum HTML vindo de texto', () => {
     for (const [a, c] of codigo) expect(c, a).not.toMatch(/dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML|document\.write|\beval\(/)
   })

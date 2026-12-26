@@ -1,7 +1,7 @@
 """O APK como ele chega à pessoa, em um Android igual ao das lojas.
 
 Nas outras rodadas, o Android é uma versão de teste, que abre a inspeção de qualquer app. Aqui não:
-se o Quati aceitar inspeção, a culpa é dele. Por isso, daqui para baixo, só dá para olhar a tela.
+se o Qoto aceitar inspeção, a culpa é dele. Por isso, daqui para baixo, só dá para olhar a tela.
 """
 
 import os
@@ -9,14 +9,14 @@ import re
 import subprocess
 from pathlib import Path
 
-from comum.quati import IDIOMAS, esperar
+from comum.qoto import IDIOMAS, esperar
 from comum.relatorio import NaoDeu, controle, exigir
 from comum.roteiro import prova
 from comum.servidor import A
 
 from . import aparelho
 from .aparelho import adb, arvore, na_frente, no_da_tela, shell, tecla, tocar_na_tela
-from .quati import APP
+from .qoto import APP
 
 E = "entrega"
 

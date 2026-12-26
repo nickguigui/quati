@@ -131,7 +131,7 @@ def seguir_provas(registro):
     memorias = []
     for bruta in registro.stdout:
         linha = bruta.decode("utf-8", "replace").rstrip()
-        _, _, texto = linha.partition("QuatiProva: ")
+        _, _, texto = linha.partition("QotoProva: ")
         tipo, _, resto = texto.partition(" ")
         if tipo == "CAPTURA":
             time.sleep(0.6)
@@ -186,7 +186,7 @@ def depois_das_provas(pid, dividem, versao):
 
     # Um site em tela cheia pode desenhar uma barra de endereço falsa, então o aviso é obrigatório.
     def trocas():
-        return re.findall(r"TELACHEIA (true|false)", adb("logcat", "-d", "-s", "QuatiProva:I"))[ja:]
+        return re.findall(r"TELACHEIA (true|false)", adb("logcat", "-d", "-s", "QotoProva:I"))[ja:]
     ja = 0
     ja = len(trocas())
     tocar("Vídeo em tela cheia")
@@ -206,7 +206,7 @@ def depois_das_provas(pid, dividem, versao):
     if versao >= 36:
         fechar_e_abrir_tela_cheia()
         durante = arvore()
-        texto = 'text="prova.quati.invalid"' in durante and "Para sair" in durante
+        texto = 'text="prova.qoto.invalid"' in durante and "Para sair" in durante
     antes_de_voltar = trocas()
     adb("shell", "input", "keyevent", "BACK")
     time.sleep(2)
@@ -251,7 +251,7 @@ def depois_das_provas(pid, dividem, versao):
     caiu = False
     for _ in range(15):
         time.sleep(1)
-        caiu = "CAIU" in adb("logcat", "-d", "-s", "QuatiProva:I")
+        caiu = "CAIU" in adb("logcat", "-d", "-s", "QotoProva:I")
         if caiu or processo() != pid:
             break
     capturar("09-pagina-quebrada")
@@ -336,7 +336,7 @@ def main():
     print(adb("install", "-r", "-g", str(apk), prazo=180).strip(), flush=True)
     adb("logcat", "-G", "16M")
     adb("logcat", "-c")
-    registro = subprocess.Popen(["adb", "logcat", "-v", "raw", "-v", "tag", "-s", "QuatiProva:I"], stdout=subprocess.PIPE)
+    registro = subprocess.Popen(["adb", "logcat", "-v", "raw", "-v", "tag", "-s", "QotoProva:I"], stdout=subprocess.PIPE)
     limite = threading.Timer(420, registro.kill)
     fim, memorias = None, []
     try:

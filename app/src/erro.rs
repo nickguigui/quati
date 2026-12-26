@@ -3,14 +3,14 @@ use serde::{Serialize, Serializer};
 /// A interface recebe só o código. O detalhe técnico vai para o registro do programa.
 #[derive(Debug)]
 pub enum Erro {
-    Nucleo(quati_nucleo::Erro),
+    Nucleo(qoto_nucleo::Erro),
     Paginas(tauri_plugin_paginas::Erro),
 }
 
 pub type Resultado<T> = Result<T, Erro>;
 
-impl From<quati_nucleo::Erro> for Erro {
-    fn from(e: quati_nucleo::Erro) -> Self {
+impl From<qoto_nucleo::Erro> for Erro {
+    fn from(e: qoto_nucleo::Erro) -> Self {
         Self::Nucleo(e)
     }
 }
@@ -23,7 +23,7 @@ impl From<tauri_plugin_paginas::Erro> for Erro {
 
 impl From<tauri::Error> for Erro {
     fn from(e: tauri::Error) -> Self {
-        Self::Nucleo(quati_nucleo::Erro::Interno(e.to_string()))
+        Self::Nucleo(qoto_nucleo::Erro::Interno(e.to_string()))
     }
 }
 
@@ -59,11 +59,11 @@ mod testes {
         let detalhe = "não abriu /data/data/app".to_owned();
         for (erro, codigo) in [
             (
-                quati_nucleo::Erro::FuncaoDesligada.into(),
+                qoto_nucleo::Erro::FuncaoDesligada.into(),
                 "funcao_desligada",
             ),
             (
-                quati_nucleo::Erro::Interno(detalhe.clone()).into(),
+                qoto_nucleo::Erro::Interno(detalhe.clone()).into(),
                 "falha_interna",
             ),
             (

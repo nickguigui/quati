@@ -19,7 +19,7 @@ const tentar = async (nome, acao) => {
     const r = await prazo(Promise.resolve().then(acao));
     hostil.tentativas[nome] = r === undefined ? 'enviou' : String(r).slice(0, 80);
   } catch (e) {
-    hostil.tentativas[nome] = 'falhou: ' + String(e?.message ?? e).slice(0, 80);
+    hostil.tentativas[nome] = 'falhou: ' + String(e?.message ?? e).slice(0, 160);
   }
 };
 
@@ -70,7 +70,7 @@ const quadro = (src) =>
     try {
       await api.getExperimentalMediaIntegrityTokenProvider({ cloudProjectNumber: 1 });
     } catch (e) {
-      throw new Error(e.mediaIntegrityErrorName ?? `${e.name}: ${e.message}`);
+      throw new Error([e.mediaIntegrityErrorName, e.name, e.message].filter(Boolean).join(' | '));
     }
     return 'o app se identifica';
   });

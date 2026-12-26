@@ -180,10 +180,10 @@ impl<R: Runtime> Paginas<R> {
         })))
     }
 
-    /// O que um segundo Quati recebeu ao abrir. Só o Rust do app chama: a interface não vê caminho.
+    /// O que um segundo Qoto recebeu ao abrir. Só o Rust do app chama: a interface não vê caminho.
     pub fn receber_de_outro(&self, argumentos: Vec<String>, pasta: String) {
         let casa = self.0.clone();
-        // Fora do fio da janela: o arquivo pode estar na rede, e o segundo Quati espera para fechar.
+        // Fora do fio da janela: o arquivo pode estar na rede, e o segundo Qoto espera para fechar.
         async_runtime::spawn_blocking(move || {
             let Some(arquivo) = regras::arquivo_pedido(argumentos, Path::new(&pasta)) else {
                 return;
@@ -1247,7 +1247,7 @@ impl<R: Runtime> Tarefa<R> {
             "local": BASE_LOCAL,
             "perfilSeparado": true,
             "mesmoProcesso": { "interface": interface },
-            "auto": std::env::var_os("QUATI_PROVA_AUTO").is_some(),
+            "auto": std::env::var_os("QOTO_PROVA_AUTO").is_some(),
         })
     }
 
@@ -1288,7 +1288,7 @@ fn margens() -> Value {
 /// O GitHub acompanha as provas por este arquivo.
 fn registrar(texto: &str) {
     use std::io::Write;
-    let Some(caminho) = std::env::var_os("QUATI_PROVA_LOG") else {
+    let Some(caminho) = std::env::var_os("QOTO_PROVA_LOG") else {
         return;
     };
     if let Ok(mut f) = std::fs::OpenOptions::new()

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Quati Prova",
+  "productName": "Qoto Prova",
   "version": "0.0.1",
   "identifier": "app.prova.fase0",
   "build": {
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Quati Prova",
+        "title": "Qoto Prova",
         "width": 900,
         "height": 640
       }

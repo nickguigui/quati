@@ -2468,10 +2468,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "quati"
+name = "qoto"
 version = "0.1.0"
 dependencies = [
- "quati-nucleo",
+ "qoto-nucleo",
  "serde",
  "serde_json",
  "tauri",
@@ -2482,7 +2482,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "quati-nucleo"
+name = "qoto-nucleo"
 version = "0.1.0"
 dependencies = [
  "getrandom 0.4.4",
@@ -2496,7 +2496,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "quati-prova"
+name = "qoto-prova"
 version = "0.0.1"
 dependencies = [
  "include_dir",

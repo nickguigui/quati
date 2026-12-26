@@ -1,4 +1,4 @@
-// O desenho do rabo do quati que atravessa a tela inicial: faixas largas, em leque.
+// O desenho do rabo listrado que atravessa a tela inicial: faixas largas, em leque.
 
 export type Tom = 'palha' | 'cafe' | 'ruivo' | 'creme'
 /** A ordem das cores do rabo, a partir do nome. */

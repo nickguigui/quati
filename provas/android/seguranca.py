@@ -3,7 +3,7 @@
 import json
 import time
 
-from comum.quati import esperar
+from comum.qoto import esperar
 from comum.relatorio import NaoDeu, controle, exigir
 from comum.roteiro import S, pedir_permissao, prova, responder_por, resposta, segura
 from comum.seguranca import link, nega
@@ -11,7 +11,7 @@ from comum.servidor import A, PORTA
 
 from . import aparelho
 from .aparelho import na_frente, raiz, shell
-from .quati import APP
+from .qoto import APP
 
 DADOS = f"/data/user/0/{APP}"
 
@@ -40,7 +40,7 @@ def local_nao_sai(q):
     pastas = raiz(f"ls {DADOS}/html 2>/dev/null || find {DADOS} -maxdepth 3 -name html").split()
     vizinho = next((p for p in pastas if len(p) == 32 and p not in dona.avaliar("location.host")), "x" * 32)
     caminhos = [
-        "/../x", "/%2e%2e/x", "/..%2f..%2fdados%2fquati.db", "/%2e%2e%2f%2e%2e%2fdados%2fquati.db", "/..%5c..%5cdados%5cquati.db",
+        "/../x", "/%2e%2e/x", "/..%2f..%2fdados%2fqoto.db", "/%2e%2e%2f%2e%2e%2fdados%2fqoto.db", "/..%5c..%5cdados%5cqoto.db",
         f"/..%2f{vizinho}%2findex.html", f"/quadros/..%2f..%2f{vizinho}%2findex.html", "/%2fdata%2fuser%2f0%2f" + APP,
         "//etc/hosts", "/..%00/x", "/%252e%252e%252fx",
     ]

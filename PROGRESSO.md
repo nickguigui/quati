@@ -1,10 +1,10 @@
-# Quati: plano e progresso
+# Qoto: plano e progresso
 
 Navegador próprio para Android e computador, em Rust + Tauri 2, que também abre arquivos HTML.
 
 **O que importa mais, nas palavras do dono:** "Ele foca mais em visual e performance. Pra provar que os dois podem ter a mesma coisa." Na dúvida entre duas soluções, vale a bonita que também seja leve, com o custo medido.
 
-**Situação em 25/12/2026:** plano aprovado pelo dono. Fase 0 entregue, com todas as provas automáticas passando. Faltam os testes no celular do dono.
+**Situação em 26/12/2026:** plano aprovado pelo dono. Fase 0 entregue, com todas as provas automáticas passando. Faltam os testes no celular do dono.
 **Próximo passo:** Fase 1, em andamento, sem esperar ok (veja "Autorização para seguir"). O resultado dos testes no celular entra assim que o dono mandar.
 
 ## Como retomar em outra sessão
@@ -44,7 +44,7 @@ Uma fase só começa depois que as provas da anterior passarem.
 
 | Assunto | Decisão | Quem decidiu |
 |---|---|---|
-| Nome | Quati, definitivo | dono, 25/12/2026 |
+| Nome | Qoto. Antes era Quati, trocado a pedido do dono. O repositório continua com o nome antigo | dono, 26/12/2026 |
 | Repositório | `nickguigui/quati`, público. O plano nasceu em `nickguigui/slaaaaaaa` | dono, 25/12/2026 |
 | Licença do código | Em aberto. Sem licença de código aberto, não há login do ChatGPT no app (Fase 5) | dono decide até a Fase 5 |
 | Pacote inicial | Simples. A primeira abertura mostra bem as opções Completo e Zen | dono, 25/12/2026 |
@@ -57,11 +57,11 @@ Uma fase só começa depois que as provas da anterior passarem.
 | Tela inicial | Sem itens prontos como "Receitas" e "Notícias": eram só exemplo na amostra. O fundo de faixas fica | dono, 25/12/2026 |
 | Botão Voltar do Android | Volta um passo: fecha o que está aberto, volta a página, volta à tela inicial. Só sai do app na tela inicial, sem nada aberto | dono, 25/12/2026 |
 | Versão simples do vidro | Fica no menu, como o tema escuro, e não na tela inicial | dono, 25/12/2026 |
-| APK da Fase 1 | Sai como "Quati Teste", em app separado (`app.prova.fase1`), sem esperar pela chave. O dono cria a chave depois, com calma, pelo `CHAVE.md` | dono, 25/12/2026 |
+| APK da Fase 1 | Sai como "Qoto Teste", em app separado (`app.prova.fase1`), sem esperar pela chave. O dono cria a chave depois, com calma, pelo `CHAVE.md` | dono, 25/12/2026 |
 | Quem assina a versão oficial | Só a branch `main`, no ambiente `publicar` do GitHub, com aprovação do dono a cada versão | técnica, revisão do Supervisor |
 | WebView no Android | Plugin próprio em Kotlin, porque o Tauri não cria um segundo WebView ali | técnica |
 | WebView de sites no computador | Criado direto pelo wry/WebView2, fora do gerenciador do Tauri | técnica |
-| Identificador do app | `io.github.nickguigui.quati`. Só entra na primeira versão assinada com a chave do dono. Antes disso, um app assinado com a chave de teste impediria a atualização | dono, 25/12/2026 |
+| Identificador do app | `io.github.nickguigui.qoto`, que acompanha o nome novo; o anterior terminava em `quati` e nunca foi usado. Só entra na primeira versão assinada com a chave do dono. Antes disso, um app assinado com a chave de teste impediria a atualização. Depois dela, não muda mais | dono, 25/12/2026; final novo em 26/12/2026 |
 | Vidro que trava | O app descobre sozinho que o aparelho não aguenta e troca para a versão simples, com animações leves. Se a pessoa religar o vidro, vale a escolha dela | dono, 25/12/2026 |
 | Quarto estilo, Estúdio | Opção extra, inspirada no Photon Studio, o editor de fotos que o dono já usou de referência no OmniAnimate. Entra na Fase 2 com os outros; antes, na amostra. O nome Estúdio é provisório: Photon Studio é o produto de outra empresa | dono, 25/12/2026 |
 | Favoritos | Ficam no menu de três pontinhos, em um grupo só deles. Nunca em uma barra embaixo das abas, como no Chrome, nem no computador | dono, 25/12/2026 |
@@ -167,7 +167,7 @@ Lembretes, limitadores, IA, efeitos sonoros e som ambiente só ligam quando o do
 
 ### Visual
 
-- **Identidade:** o rabo listrado do quati. O logo é um Q em que a cauda da letra é o rabo com anéis. Os anéis viram os grupos de abas: cada anel, uma cor.
+- **Identidade:** o rabo listrado, que nasceu do nome antigo, Quati, e combina com a cobra que o dono sugeriu para a logo. O logo é um Q em que a cauda da letra é o rabo com anéis. Os anéis viram os grupos de abas: cada anel, uma cor.
 - **Liquid Glass:** componentes oficiais da skill, copiados sem alteração (licença MIT). Só nos controles, com um fundo de faixas largas para o vidro ter o que curvar. Sobre sites, barra simples.
 - **Console retrô:** cores e fonte pedidas pelo dono. O verde #bef23c sobre #e6e4da tem contraste de só 1,03:1, então no tema claro ele é usado como preenchimento com texto escuro, nunca como texto. O ZyperOS é GPL-3.0: serve de inspiração, sem copiar código, ícone ou arte.
 - **Pontos:** preto, branco, cinza e um vermelho. Títulos em Doto, linhas finas.
@@ -232,9 +232,14 @@ O contrato entre as partes, com pastas, comandos, eventos e o que falta para est
 
 **Identificador conferido em 25/12/2026:**
 
-- Compilado de verdade com `io.github.nickguigui.quati`: o Tauri aceitou, o pacote saiu com esse nome e a assinatura vale. Falta instalar em um aparelho e testar o instalador do Windows com ele.
+- Compilado de verdade com o nome antigo, `io.github.nickguigui.quati`: o Tauri aceitou, o pacote saiu com esse nome e a assinatura vale. Falta instalar em um aparelho e testar o instalador do Windows com ele.
 - Livre no Google Play e no F-Droid, comparado com um app que existe. O Google só garante a reserva no cadastro.
-- O nome "Quati" sozinho não aparece em outro navegador. Existem "Quati Vantagens", "Quatis APP" e "Wild Quati", de outros assuntos. Não foi feita pesquisa de marca registrada.
+
+**Nome novo, conferido em 26/12/2026:**
+
+- `io.github.nickguigui.qoto` está livre no Google Play e no F-Droid, comparado com um app que existe. Troca só o final do anterior, que o Tauri e o Android já aceitaram. Falta compilar com ele.
+- Uma busca simples não achou navegador nem app chamado Qoto. Existe a qoto.org, um servidor do Mastodon, que é rede social, e pedidos de marca "QOTO" nos Estados Unidos para válvulas de água. Não foi feita pesquisa de marca registrada no Brasil.
+- Em português, o som lembra "coto". Contado ao dono.
 
 ## Fase 0 em detalhe
 
@@ -422,6 +427,7 @@ Vale a partir da Fase 1. Na Fase 0, a sessão principal fez a maior parte. No fi
 - 25/12/2026: as provas novas acharam três defeitos: no Android 14 o app fechava inteiro quando o motor de páginas quebrava, no Android fechar uma aba em tela cheia deixava o vídeo preso na tela, e no Windows limpar dados deixava cookies. A primeira versão da amostra do Liquid Glass foi enviada ao dono, que gostou e pediu quatro mudanças: tirar os itens de exemplo, Voltar sem fechar, versão simples no menu e mais leveza.
 - 25/12/2026: Fase 0 entregue. Android 14, Android 16 e Windows passaram, e os links foram conferidos. Fase 1 começou, com a equipe nova.
 - 25/12/2026: acréscimo do dono: equipe nova com RH, a partir da Fase 1, efeitos sonoros na Fase 2 e som ambiente na Fase 4.
+- 26/12/2026: o dono trocou o nome de Quati para Qoto. Mudaram os textos nos seis idiomas, o letreiro, os arquivos do instalador e os nomes no código. Os links da Fase 0 continuam com o nome antigo, porque os arquivos já estavam publicados.
 
 ## Fontes conferidas
 

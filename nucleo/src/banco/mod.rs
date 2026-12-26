@@ -20,7 +20,7 @@ use std::{
 const MAX_HISTORICO: u32 = 50_000;
 const MAX_BAIXAS: u32 = 1_000;
 /// Começo do nome de um banco estragado, guardado ao lado do novo.
-const ESTRAGADO: &str = "quati-estragado-";
+const ESTRAGADO: &str = "qoto-estragado-";
 
 pub struct Banco {
     con: Connection,
@@ -127,7 +127,7 @@ pub(crate) mod testes {
 
     pub fn novo() -> (Banco, TempDir) {
         let pasta = tempfile::tempdir().unwrap();
-        let (banco, refeito) = Banco::abrir(&pasta.path().join("dados/quati.db")).unwrap();
+        let (banco, refeito) = Banco::abrir(&pasta.path().join("dados/qoto.db")).unwrap();
         assert!(!refeito);
         (banco, pasta)
     }
@@ -143,7 +143,7 @@ pub(crate) mod testes {
     #[test]
     fn dados_continuam_ao_reabrir() {
         let pasta = tempfile::tempdir().unwrap();
-        let arquivo = pasta.path().join("quati.db");
+        let arquivo = pasta.path().join("qoto.db");
         let (mut b, _) = Banco::abrir(&arquivo).unwrap();
         b.config_mudar(Mudanca {
             idioma: Some(Idioma::Ru),
@@ -161,16 +161,16 @@ pub(crate) mod testes {
     #[test]
     fn arquivo_que_nao_e_banco_vai_para_o_lado() {
         let pasta = tempfile::tempdir().unwrap();
-        let arquivo = pasta.path().join("quati.db");
+        let arquivo = pasta.path().join("qoto.db");
         let lixo = b"isto nunca foi um banco de dados".repeat(200);
         fs::write(&arquivo, &lixo).unwrap();
-        fs::write(pasta.path().join("quati.db-wal"), &lixo).unwrap();
+        fs::write(pasta.path().join("qoto.db-wal"), &lixo).unwrap();
 
         let (b, refeito) = Banco::abrir(&arquivo).unwrap();
         assert!(refeito);
         b.favorito_criar("https://exemplo.com/", "").unwrap();
         assert_eq!(fs::read(&guardados(pasta.path())[0]).unwrap(), lixo);
-        let diario = fs::read(pasta.path().join("quati.db-wal")).unwrap();
+        let diario = fs::read(pasta.path().join("qoto.db-wal")).unwrap();
         assert!(
             !diario.starts_with(&lixo[..32]),
             "o diário velho não pode ficar"
@@ -191,7 +191,7 @@ pub(crate) mod testes {
     #[test]
     fn banco_com_uma_pagina_estragada_vai_para_o_lado() {
         let pasta = tempfile::tempdir().unwrap();
-        let arquivo = pasta.path().join("quati.db");
+        let arquivo = pasta.path().join("qoto.db");
         let (b, _) = Banco::abrir(&arquivo).unwrap();
         for i in 0..200 {
             b.historico_registrar(&format!("https://exemplo.com/{i}"), "título")
@@ -216,7 +216,7 @@ pub(crate) mod testes {
     fn banco_de_versao_futura_ou_de_outro_programa_vai_para_o_lado() {
         for sql in ["PRAGMA user_version = 999", "CREATE TABLE favoritos (x)"] {
             let pasta = tempfile::tempdir().unwrap();
-            let arquivo = pasta.path().join("quati.db");
+            let arquivo = pasta.path().join("qoto.db");
             Connection::open(&arquivo)
                 .unwrap()
                 .execute_batch(sql)
@@ -231,7 +231,7 @@ pub(crate) mod testes {
     fn falha_que_nao_e_estrago_nao_troca_o_banco() {
         // Uma pasta no lugar do arquivo: não abre, mas também não some com nada.
         let pasta = tempfile::tempdir().unwrap();
-        let arquivo = pasta.path().join("quati.db");
+        let arquivo = pasta.path().join("qoto.db");
         fs::create_dir(&arquivo).unwrap();
         assert!(matches!(Banco::abrir(&arquivo), Err(Erro::Banco(_))));
         assert!(arquivo.is_dir());

@@ -121,8 +121,8 @@ pub fn e_html_ou_zip(nome: &str) -> bool {
     })
 }
 
-/// O arquivo do "Abrir com", na linha de comando de um Quati: deste ou de um segundo. O caminho pode
-/// ser relativo a `pasta`, que é de onde aquele Quati foi aberto.
+/// O arquivo do "Abrir com", na linha de comando de um Qoto: deste ou de um segundo. O caminho pode
+/// ser relativo a `pasta`, que é de onde aquele Qoto foi aberto.
 pub fn arquivo_pedido<A: Into<PathBuf>>(
     argumentos: impl IntoIterator<Item = A>,
     pasta: &Path,
@@ -308,7 +308,7 @@ fn decodificar(texto: &str) -> Option<String> {
 // ---------------------------------------------------------------------- HTML local
 
 /// O final `.invalid` nunca existe na internet, então não esconde um site de verdade.
-const FINAL_LOCAL: &str = ".local.quati.invalid";
+const FINAL_LOCAL: &str = ".local.qoto.invalid";
 
 pub fn maquina_local(id: &str) -> String {
     format!("{id}{FINAL_LOCAL}")
@@ -716,18 +716,18 @@ mod testes {
 
         let inteiro = pagina.to_str().unwrap();
         assert_eq!(
-            pedir(&["quati.exe", "página 1.html"], &outra),
+            pedir(&["qoto.exe", "página 1.html"], &outra),
             Some(pagina.clone())
         );
-        assert_eq!(pedir(&["quati.exe", inteiro], &pasta), Some(pagina.clone()));
+        assert_eq!(pedir(&["qoto.exe", inteiro], &pasta), Some(pagina.clone()));
         assert_eq!(
-            pedir(&["quati.exe", "--algo", "nota.txt", inteiro], &outra),
+            pedir(&["qoto.exe", "--algo", "nota.txt", inteiro], &outra),
             Some(pagina.clone())
         );
         // Outra pasta, tipo recusado, pasta com nome de página, o próprio programa e nada.
-        assert_eq!(pedir(&["quati.exe", "página 1.html"], &pasta), None);
-        assert_eq!(pedir(&["quati.exe", "nota.txt"], &outra), None);
-        assert_eq!(pedir(&["quati.exe", "pasta.html"], &outra), None);
+        assert_eq!(pedir(&["qoto.exe", "página 1.html"], &pasta), None);
+        assert_eq!(pedir(&["qoto.exe", "nota.txt"], &outra), None);
+        assert_eq!(pedir(&["qoto.exe", "pasta.html"], &outra), None);
         assert_eq!(pedir(&[inteiro], &outra), None);
         assert_eq!(pedir(&[], &outra), None);
         fs::remove_dir_all(pasta).unwrap();
@@ -1042,8 +1042,7 @@ mod testes {
     }
 
     fn pasta_de_teste(nome: &str) -> PathBuf {
-        let pasta =
-            std::env::temp_dir().join(format!("quati-regras-{}-{nome}", std::process::id()));
+        let pasta = std::env::temp_dir().join(format!("qoto-regras-{}-{nome}", std::process::id()));
         let _ = fs::remove_dir_all(&pasta);
         fs::create_dir_all(&pasta).unwrap();
         pasta.canonicalize().unwrap()

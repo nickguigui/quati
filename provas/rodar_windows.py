@@ -24,7 +24,7 @@ from comum.roteiro import PROVAS, W  # noqa: E402
 from comum.servidor import A, Servidor  # noqa: E402
 from windows import provas  # noqa: E402
 from windows.arquivos import Arquivos  # noqa: E402
-from windows.quati import DOWNLOADS, PASTA, Quati  # noqa: E402
+from windows.qoto import DOWNLOADS, PASTA, Qoto  # noqa: E402
 
 
 def main():
@@ -36,12 +36,12 @@ def main():
 
     relatorio = Relatorio(W, a.saida)
     conferir_lista(relatorio, PROVAS[W])
-    q = Quati(A, a.instalador)
+    q = Qoto(A, a.instalador)
     q.servidor_de_provas, q.saida, q.arquivos = Servidor(a.saida), a.saida, Arquivos(a.saida)
 
     def comecar():
         if PASTA.exists():
-            raise SystemExit(f"já existe um Quati aqui, em {PASTA}: as provas apagariam os dados dele")
+            raise SystemExit(f"já existe um Qoto aqui, em {PASTA}: as provas apagariam os dados dele")
         DOWNLOADS.mkdir(exist_ok=True)
         q.antes = provas.antes_de_instalar()
         q.instalar()

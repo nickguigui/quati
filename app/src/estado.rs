@@ -1,6 +1,6 @@
 //! O que o app guarda: o banco e a pasta dos arquivos HTML. Só se usa fora da linha principal.
 
-use quati_nucleo::{
+use qoto_nucleo::{
     Erro, Resultado,
     banco::{Banco, Recente},
     html::{Acervo, Limites},
@@ -38,7 +38,7 @@ impl Estado {
 
     fn novo(pasta: &Path, copias: PathBuf) -> Self {
         Self {
-            arquivo: pasta.join("dados").join("quati.db"),
+            arquivo: pasta.join("dados").join("qoto.db"),
             banco: Mutex::new(None),
             acervo: Acervo::novo(pasta.join("html"), Limites::default()),
             avisos: Mutex::default(),

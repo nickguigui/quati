@@ -1,13 +1,13 @@
 """Android com o motor antigo: sites e interface dividiriam o processo, então nenhum site abre."""
 
-from comum.quati import esperar
+from comum.qoto import esperar
 from comum.relatorio import controle, exigir
 from comum.roteiro import prova
 from comum.servidor import A
 
 from . import aparelho
 from .aparelho import na_frente, travadas
-from .quati import APP
+from .qoto import APP
 
 M = "android-14"
 

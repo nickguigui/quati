@@ -349,7 +349,7 @@ export function aoMudarAbas({ ativa, lista }: Extract<Evento, { tipo: 'abas' }>)
   }
 }
 
-const enderecoLocal = /^https:\/\/[0-9a-f]{32}\.local\.quati\.invalid\//
+const enderecoLocal = /^https:\/\/[0-9a-f]{32}\.local\.qoto\.invalid\//
 
 export function aoMudarPagina(e: EventoPagina) {
   soltas.set(e.aba, e)

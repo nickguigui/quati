@@ -64,7 +64,7 @@ mod testes {
             "https://duckduckgo.com",
             " http://exemplo.com.br/caminho?q=1 ",
             "http://192.168.0.1:8080/",
-            "https://prova.quati.invalid/contador.html",
+            "https://prova.qoto.invalid/contador.html",
         ] {
             assert!(conferir(bom).is_ok(), "{bom}");
         }

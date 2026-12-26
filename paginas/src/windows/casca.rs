@@ -131,7 +131,7 @@ fn limpar_sobras(base: &Path, meu: &str) {
             continue;
         }
         match fs::remove_file(base.join(format!("{nome}.uso"))) {
-            // Ainda aberto por outro Quati.
+            // Ainda aberto por outro Qoto.
             Err(e) if e.kind() != io::ErrorKind::NotFound => {}
             _ => {
                 let _ = fs::remove_dir_all(base.join(nome));

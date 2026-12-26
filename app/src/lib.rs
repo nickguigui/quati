@@ -1,4 +1,4 @@
-//! Navegador Quati.
+//! Navegador Qoto.
 
 mod comandos;
 mod erro;
@@ -52,7 +52,7 @@ fn ligada<R: Runtime>(app: &AppHandle<R>, funcao: &str) -> bool {
     Estado::de(app).is_ok_and(|e| e.com_funcao(funcao, |_| Ok(())).is_ok())
 }
 
-/// Abriram o Quati de novo. Quem aparece é este, com o arquivo que o outro recebeu.
+/// Abriram o Qoto de novo. Quem aparece é este, com o arquivo que o outro recebeu.
 #[cfg(windows)]
 fn segundo<R: Runtime>(app: &AppHandle<R>, argumentos: Vec<String>, pasta: String) {
     use tauri::Manager;
@@ -68,7 +68,7 @@ fn segundo<R: Runtime>(app: &AppHandle<R>, argumentos: Vec<String>, pasta: Strin
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn executar() {
     let construtor = Builder::default();
-    // Vem antes de tudo: um segundo Quati termina aqui, sem mexer nos dados do primeiro.
+    // Vem antes de tudo: um segundo Qoto termina aqui, sem mexer nos dados do primeiro.
     #[cfg(windows)]
     let construtor = construtor.plugin(tauri_plugin_single_instance::init(segundo));
     montar(construtor)

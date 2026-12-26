@@ -1,13 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Quati Teste",
+  "productName": "Qoto Teste",
   "version": "0.1.0",
   "identifier": "app.prova.fase1",
   "build": {
     "frontendDist": "../interface/dist"
   },
   "app": {
-    "windows": [{ "label": "main", "title": "Quati Teste", "width": 1100, "height": 760 }],
+    "windows": [{ "label": "main", "title": "Qoto Teste", "width": 1100, "height": 760 }],
     "security": {
       "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src ipc: http://ipc.localhost"
     }

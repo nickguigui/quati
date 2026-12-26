@@ -7,7 +7,7 @@ qualquer app. Por isso as provas rodam no mesmo APK que é entregue.
 import json
 
 from comum.inspecao import Desligou, Sessao, alvos
-from comum.quati import App, SemAparelho, esperar
+from comum.qoto import App, SemAparelho, esperar
 
 from . import aparelho
 from .aparelho import adb, raiz, shell
@@ -17,7 +17,7 @@ TELA = f"{APP}/.MainActivity"
 PORTA = 9222
 
 
-class Quati(App):
+class Qoto(App):
     DADOS = f"/data/user/0/{APP}"
     PERDE_LATIN1 = True
     pid = ""

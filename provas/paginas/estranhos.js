@@ -33,7 +33,7 @@ function estranhos(janela) {
     const objeto = v !== null && typeof v === 'object';
     const comum = d.enumerable ? doChrome.includes(nome) : doPadrao(v, nome);
     if ((objeto && !comum) || !doMotor(v) || !doMotor(d.get) || !doMotor(d.set)) achados.push(nome);
-    else if (/tauri|wry|quati|paginas|^_+rust|^ipc$/i.test(nome)) achados.push(nome);
+    else if (/tauri|wry|qoto|paginas|^_+rust|^ipc$/i.test(nome)) achados.push(nome);
   }
   // Uma ponte também poderia vir pendurada no protótipo.
   for (const nome of ['__TAURI_INTERNALS__', '__TAURI__', '__TAURI_INVOKE_KEY__', 'ipc']) {

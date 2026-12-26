@@ -9,7 +9,7 @@ type Props = {
   children?: ReactNode
 }
 
-/** O fundo da tela inicial: o rabo do quati, que atravessa a tela e afina até a ponta. Ocupa o elemento pai. */
+/** O fundo da tela inicial: o rabo listrado, que atravessa a tela e afina até a ponta. Ocupa o elemento pai. */
 export function Faixas({ deitado, margens = { cima: 0, esquerda: 0 }, children }: Props) {
   const caixa = useRef<HTMLDivElement>(null)
   const [tela, setTela] = useState({ largura: 0, altura: 0 })

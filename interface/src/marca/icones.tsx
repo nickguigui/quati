@@ -1,4 +1,4 @@
-// Os ícones do Quati. Grade de 24, traço de 2,2 com pontas redondas, na cor do texto em volta.
+// Os ícones do Qoto. Grade de 24, traço de 2,2 com pontas redondas, na cor do texto em volta.
 // São enfeite para o leitor de tela: quem tem nome é o botão.
 
 import type { ReactNode } from 'react'
@@ -44,7 +44,7 @@ export const AbrirFora = icone(<path d="M14 4h6v6M20 4l-8.5 8.5M9.5 5.5H6.2A2.2 
 // Abas
 const QUADRO = <rect x="3.8" y="3.8" width="16.4" height="16.4" rx="5" />
 export const NovaAba = icone(<>{QUADRO}<path d="M12 8.6v6.8M8.6 12h6.8" /></>)
-/** A máscara que o quati já tem no focinho. */
+/** A máscara da aba anônima. */
 export const AbaAnonima = icone(<path d="M12 9.9C9 8 6 7.6 2.9 8.6c-.3 5.1 1.6 8.3 4.9 8.3 2 0 3.2-1.2 4.2-2.8 1 1.6 2.2 2.8 4.2 2.8 3.3 0 5.2-3.2 4.9-8.3C18 7.6 15 8 12 9.9ZM7.6 12.3h.01M16.4 12.3h.01" />)
 /** Com `total`, mostra o número de abas. É texto de verdade, então a caixa cresce com a letra. */
 export function Abas({ total, className = '' }: Props & { total?: number }) {

@@ -6,7 +6,7 @@ import struct
 import zipfile
 import zlib
 
-from .quati import esperar
+from .qoto import esperar
 from .relatorio import exigir
 from .servidor import A, PAGINAS
 
