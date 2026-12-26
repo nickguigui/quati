@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Logo do Qoto</title>
+<style>
+@font-face { font-family: Onest; font-weight: 100 900; src: url(data:font/woff2;base64,/*FONTE*/) format('woff2'); }
+:root, [data-tom=claro] {
+  --fundo: #ffe8c4; --superficie: #fff7ea; --campo: #eee5d9; --texto: #2b130b; --quieto: #74503f; --risco: #2b130b26;
+  --contorno: #2b130b2e; --sombra: #2b130b24; --color-anel: #d9571f; --color-palha: #f7c35c; --vao: var(--superficie);
+}
+[data-tema=escuro], [data-tom=escuro] {
+  --fundo: #54291a; --superficie: #2c1912; --campo: #433028; --texto: #ffeed6; --quieto: #cdb09a; --risco: #ffeed626;
+  --contorno: #ffeed633; --sombra: #0006; --color-anel: #ff9d5c; --color-palha: #8a5a12; --vao: var(--superficie);
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--superficie); color: var(--texto); -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+body { max-width: 600px; margin: 0 auto; padding: 24px 16px 64px; font: 1rem/1.45 Onest, system-ui, sans-serif; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--texto); outline-offset: 2px; }
+h1 { font-size: 1.75rem; line-height: 1.15; letter-spacing: -.02em; }
+h1 + p { margin: 8px 0 16px; color: var(--quieto); }
+#tema { min-height: 48px; padding: 0 20px; border-radius: 24px; background: var(--campo); font-weight: 600; font-size: .9375rem; }
+section { margin-top: 44px; }
+h2 { font-size: 1.25rem; line-height: 1.25; letter-spacing: -.01em; }
+h2 + p { margin: 4px 0 14px; color: var(--quieto); }
+.palco { position: relative; min-height: 330px; border-radius: 24px; background: var(--superficie); box-shadow: inset 0 0 0 1px var(--contorno); }
+.barra { display: flex; align-items: center; gap: 4px; padding: 8px 6px 8px 10px; border-bottom: 1px solid var(--risco); }
+.endereco { flex: 1; min-width: 0; min-height: 44px; padding: 11px 18px; border-radius: 22px; background: var(--campo); color: var(--quieto); line-height: 22px; }
+.pontinhos { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 24px; }
+.pontinhos:focus-visible { outline-offset: -3px; }
+svg { display: block; flex: none; overflow: visible; }
+.grande { display: block; margin: 26px auto 0; border-radius: 28px; }
+.grande svg { width: 210px; height: 210px; }
+.menu {
+  position: absolute; z-index: 1; top: 62px; right: 8px; width: 220px; padding: 6px; border-radius: 24px; background: var(--superficie);
+  box-shadow: inset 0 0 0 1px var(--contorno), 0 1px 2px var(--sombra), 0 8px 24px var(--sombra); transform-origin: calc(100% - 22px) -26px; will-change: transform, opacity;
+}
+.menu button { display: block; width: 100%; min-height: 48px; padding: 0 14px; border-radius: 18px; text-align: left; font-weight: 600; font-size: .9375rem; }
+.menu button:is(:hover, :focus-visible) { background: var(--campo); }
+.tira { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding: 14px 18px; border-radius: 24px; background: var(--superficie); color: var(--texto); box-shadow: inset 0 0 0 1px var(--contorno); }
+.icone { overflow: hidden; background: #f7c35c; color: #2b130b; --color-anel: #d9571f; --color-palha: #ffe8c4; --vao: #f7c35c; }
+.redondo { border-radius: 50%; }
+.macio { border-radius: 19px; }
+@media (prefers-reduced-motion: reduce) { .menu { transition: opacity .14s linear; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Qual logo fica com o Qoto?</h1>
+<p>Toque nos três pontinhos. A logo grande também responde ao toque.</p>
+<button id="tema" type="button">Ver no escuro</button>
+</main>
+<script>/*CODIGO*/</script>
+</body>
+</html>

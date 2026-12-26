@@ -1,0 +1,5 @@
+/* Entrada única: a interface importa só este arquivo. */
+@import 'tailwindcss';
+@import './fontes.css';
+@import './tokens.css';
+@import './base.css';

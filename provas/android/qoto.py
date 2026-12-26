@@ -1,0 +1,210 @@
+"""O app no emulador.
+
+No emulador `google_apis`, que é uma versão de teste do Android, o Chromium aceita inspeção de
+qualquer app. Por isso as provas rodam no mesmo APK que é entregue.
+"""
+
+import contextlib
+import json
+import time
+
+from comum.inspecao import Desligou, Sessao, alvos
+from comum.qoto import App, SemAparelho, esperar
+from comum.relatorio import controle, exigir
+
+from . import aparelho
+from .aparelho import adb, raiz, shell
+
+APP = "app.prova.fase1"
+TELA = f"{APP}/.MainActivity"
+PORTA = 9222
+
+# Trocar os botões de navegação muda recursos do sistema: é o caso em que o Android refaz a tela mesmo com
+# tudo tratado pelo app.
+NAVEGACAO = "cmd overlay enable-exclusive --category com.android.internal.systemui.navbar."
+BOTOES, GESTOS = NAVEGACAO + "threebutton", NAVEGACAO + "gestural"
+
+
+class Qoto(App):
+    DADOS = f"/data/user/0/{APP}"
+    PERDE_LATIN1 = True
+    # Vale só para o emulador, que não tem placa de vídeo e desenha tudo no processador: não diz nada sobre um
+    # celular. No Android 14, o mais lento, a barra levou 4,3 s na rodada 7, pelo registro do sistema. Nas rodadas
+    # 5 e 6, o app ficou parado por 6,4 e 5,1 s depois do toque, e os 40 quadros são mais 0,7 s. A folga é de 40%
+    # sobre a pior, 7,1 s.
+    TETO_DA_BARRA = 10
+    pid = ""
+
+    def processo(self):
+        return shell(f"pidof {APP}").strip().split(" ")[0]
+
+    def lancar(self, *mais):
+        """`-W` espera a primeira tela aparecer. Com o app já aberto ele pode nunca responder."""
+        espera = "" if self.processo() else "-W "
+        return shell(f"am start {espera}-n {TELA} " + " ".join(mais))
+
+    def matar(self):
+        self.soltar()
+        shell(f"am force-stop {APP}")
+        esperar(lambda: not self.processo(), 5)
+
+    def soquete(self):
+        """O ponto de inspeção do app, se o motor abriu um."""
+        self.pid = self.processo()
+        nome = f"webview_devtools_remote_{self.pid}"
+        return nome if self.pid and nome in shell("cat /proc/net/unix") else None
+
+    def conectar(self, prazo=40):
+        self.soltar()
+        nome = esperar(self.soquete, prazo, 0.3)
+        if not nome:
+            raise Desligou("o app não abriu, ou o motor dele não aceita inspeção" if self.pid else "o app não abriu")
+        adb("forward", f"tcp:{PORTA}", f"localabstract:{nome}")
+        self.entrar(prazo)
+
+    def _alvos(self):
+        try:
+            return [a for a in alvos(PORTA) if a.get("type") == "page"]
+        except Desligou:
+            return []
+
+    def _sessao(self, alvo):
+        return Sessao(f"ws://127.0.0.1:{PORTA}/devtools/page/{alvo}")
+
+    def canto(self, site):
+        """O próprio motor diz, no Android."""
+        alvo = next((a for a in self._alvos() if a["id"] == site.alvo), None)
+        if alvo and alvo.get("description"):
+            onde = json.loads(alvo["description"])
+            return onde["screenX"], onde["screenY"]
+        return None
+
+    def clicar(self, x, y):
+        aparelho.tocar(x, y)
+
+    def digitar(self, texto):
+        if texto == "\n":
+            aparelho.tecla("ENTER")
+        else:
+            shell(f"input text '{texto}'")
+
+    @contextlib.contextmanager
+    def tela_refeita(self):
+        """O Android joga fora a tela do app e faz outra, com o app aberto. No fim, desfaz a troca, e refaz de novo."""
+        def refazer(comando):
+            shell(comando)
+            time.sleep(1.5)
+            self.conectar()
+        pid = self.processo()
+        # A interface nova não tem a nossa marca.
+        self.tela.avaliar("window.__velha = true")
+        try:
+            refazer(BOTOES)
+            exigir(self.processo() == pid, "o app fechou quando o Android foi refazer a tela")
+            controle(not self.tela.avaliar("window.__velha === true"), "o Android não refez a tela")
+            yield
+        except BaseException:
+            shell(GESTOS)
+            raise
+        refazer(GESTOS)
+
+    def abrir_com(self, endereco, *mais, tipo=None):
+        """O que outro app faz em "Abrir com"."""
+        return shell(f"am start -a android.intent.action.VIEW -t {tipo or self.arquivos.tipo(endereco)} -d '{endereco}' "
+                     f"--grant-read-uri-permission -n {TELA} " + " ".join(mais))
+
+    def soma(self, nome):
+        return aparelho.soma(nome)
+
+    def em_downloads(self):
+        return aparelho.em_downloads()
+
+    def nos_dados(self, *nomes):
+        """Arquivos com estes nomes em qualquer pasta do app."""
+        return raiz(f"find {self.DADOS} " + " -o ".join(f"-name '{n}'" for n in nomes)).split()
+
+    def com_a_palavra(self, palavra):
+        """Arquivos do app em que ela aparece."""
+        return raiz(f"grep -rl {palavra} {self.DADOS} 2>/dev/null | head -5").splitlines()
+
+    def perfis(self):
+        """As pastas em que o motor guarda os dados de cada perfil."""
+        return set(raiz(f"ls -d {self.DADOS}/app_webview*/*rofile* {self.DADOS}/app_webview*/Default "
+                        f"{self.DADOS}/cache/WebView/*rofile* 2>/dev/null").splitlines())
+
+    def desobstruir(self):
+        """A tela inicial do emulador às vezes trava ainda enquanto ele liga, antes de o roteiro poder
+        desligar esses avisos. Um aviso sobre o app fica: ele é defeito, e tem de aparecer."""
+        def de_outros():
+            avisos = aparelho.avisos_por_cima()
+            return [] if any(a.startswith(APP) for a in avisos) else avisos
+
+        avisos = de_outros()
+        if not avisos:
+            return
+        print(f"fechando o aviso do Android sobre {avisos}", flush=True)
+        aparelho.tocar_na_tela(codigo="aerr_close")
+        if esperar(lambda: not de_outros(), 5, 0.3):
+            return
+        for programa in de_outros():
+            shell(f"am force-stop {programa.split(':')[0]}")
+        if not esperar(lambda: not de_outros(), 5, 0.3):
+            raise SemAparelho(f"o aviso do Android sobre {de_outros()} não sai da frente do app")
+
+    def sobre_a_anonima(self):
+        linhas = [l for l in adb("logcat", "-d", "-s", "Paginas:I").splitlines() if "anônima:" in l]
+        return f" ({linhas[-1].split('anônima:')[1].strip()})" if linhas else ""
+
+    def apagar_baixado(self, nome):
+        shell(f"rm -f {aparelho.PASTA}/{nome}")
+
+    # ------------------------------------------------------------ para o roteiro
+
+    def parada(self):
+        """E a tela do Android também: a página e a barra do sistema mudam um pouco depois."""
+        super().parada()
+        self.android_parado()
+
+    def android_parado(self):
+        antes = None
+        for _ in range(6):
+            agora = shell("screencap | md5sum")
+            if agora == antes:
+                break
+            antes = agora
+
+    def recuar(self):
+        aparelho.tecla("BACK")
+
+    def na_tela(self, texto):
+        """O que a pessoa vê, segundo o Android. Sem resposta dele, não dá para dizer que não está."""
+        visto = aparelho.arvore()
+        if not visto:
+            raise SemAparelho("o Android não descreveu a tela")
+        return texto in visto
+
+    def na_frente(self):
+        return aparelho.na_frente().startswith(APP)
+
+    def fora(self):
+        """O outro app que está na frente, se for outro."""
+        quem = aparelho.na_frente()
+        return None if quem.startswith(APP) else quem
+
+    def capturar(self, arquivo):
+        aparelho.capturar(arquivo)
+
+    def quedas(self):
+        return aparelho.quedas(APP) + aparelho.travadas(APP)
+
+    def situacao(self):
+        return {"na_frente": aparelho.na_frente(), "processo": self.processo(), "quedas": self.quedas(),
+                "tela": aparelho.arvore()[:60000]}
+
+    def do_zero(self):
+        shell("cmd uimode night no")
+        super().do_zero()
+
+    def registros(self, pasta):
+        (pasta / "logcat.txt").write_text(adb("logcat", "-d", "-b", "main,system,crash,events", prazo=120), encoding="utf-8")
+        (pasta / "fechamentos.txt").write_text(shell(f"dumpsys activity exit-info {APP}"), encoding="utf-8")

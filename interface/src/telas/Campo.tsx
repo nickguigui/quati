@@ -1,0 +1,118 @@
+import { useEffect, useRef, useState } from 'react'
+import { digitou } from '../acoes'
+import { parar, recarregar, useAbaNaTela, useAnonimo } from '../estado/abas'
+import { naBarra } from '../estado/endereco'
+import { usar } from '../estado/loja'
+import { useCamada } from '../estado/pilha'
+import { tela } from '../estado/tela'
+import * as I from '../marca/icones'
+import { BotaoIcone } from '../pecas/Botao'
+import { Dominio } from '../pecas/Dominio'
+import { useT } from '../textos'
+
+/** A barra de endereço. Parada, mostra só o domínio; com o foco, o endereço inteiro. */
+export function Campo({ solto }: { solto: boolean }) {
+  const t = useT()
+  const aba = useAbaNaTela()
+  const anonimo = useAnonimo()
+  const teclado = usar(tela, (e) => e.margens.teclado > 0)
+  const entrada = useRef<HTMLInputElement>(null)
+  /** O que está sendo digitado, ou `null` com o campo parado. */
+  const [texto, setTexto] = useState<string | null>(null)
+  const editando = texto !== null
+  /** Ganhou o foco agora, e a pessoa ainda não mexeu no texto. */
+  const recem = useRef(false)
+
+  useCamada(editando, () => entrada.current?.blur())
+  // No Android, o Voltar fecha o teclado sem passar por aqui. O campo sai junto, mas só se nada foi
+  // digitado: o teclado também some sozinho, e sair apagaria o texto.
+  const tinhaTeclado = useRef(false)
+  useEffect(() => {
+    if (tinhaTeclado.current && !teclado && entrada.current?.value === endereco) entrada.current.blur()
+    tinhaTeclado.current = teclado
+  }, [teclado])
+
+  const endereco = aba?.arquivo != null ? '' : (aba?.url ?? '')
+  const parado = aba ? naBarra(aba, t('abas.sem_titulo')) : ''
+  const Sinal = !aba || editando ? (anonimo ? I.AbaAnonima : I.Buscar) : aba.arquivo != null ? I.Arquivo : anonimo ? I.AbaAnonima : !aba.url ? I.Buscar : aba.segura && !aba.erro ? I.Cadeado : I.SemCadeado
+
+  return (
+    <form
+      role="search"
+      data-campo
+      className={`troca-cor relative flex min-h-toque min-w-0 flex-1 items-center rounded-full pl-4 has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-destaque ${solto ? 'bg-superficie shadow-barra' : 'bg-campo'}`}
+      onSubmit={(e) => {
+        e.preventDefault()
+        const digitado = texto ?? ''
+        entrada.current?.blur()
+        digitou(digitado)
+      }}
+    >
+      <span className="text-quieto">
+        <Sinal />
+        {aba && !editando && (
+          <span className="sr-only">
+            {aba.arquivo != null ? t('endereco.arquivo') : aba.segura ? t('endereco.segura') : t('endereco.insegura')}
+          </span>
+        )}
+      </span>
+      <span className="relative ml-2.5 flex min-w-0 flex-1 items-center self-stretch">
+        <input
+          ref={entrada}
+          aria-label={t('endereco.nome')}
+          placeholder={aba ? '' : t(anonimo ? 'endereco.convite_anonimo' : 'endereco.nome')}
+          value={texto ?? (aba ? endereco || parado : '')}
+          onFocus={(e) => {
+            setTexto(endereco)
+            e.target.select()
+            recem.current = true
+          }}
+          onClick={(e) => {
+            // O primeiro toque põe o cursor no meio do texto e desfaz a seleção.
+            const { selectionStart, selectionEnd } = e.currentTarget
+            if (recem.current && selectionStart === selectionEnd) e.currentTarget.select()
+            recem.current = false
+          }}
+          onBlur={() => setTexto(null)}
+          onChange={(e) => {
+            recem.current = false
+            setTexto(e.target.value)
+          }}
+          inputMode="url"
+          enterKeyHint="go"
+          autoCapitalize="off"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+          className={`absolute inset-0 w-full truncate bg-transparent font-medium outline-none placeholder:font-normal placeholder:text-quieto placeholder:opacity-100 ${editando || !aba ? '' : 'text-transparent'}`}
+        />
+        {aba && !editando && (
+          <span aria-hidden className="pointer-events-none flex min-w-0 flex-1 items-center gap-2">
+            {!aba.segura && aba.url && <span className="shrink-0 text-nota font-semibold text-perigo max-[340px]:hidden">{t('endereco.insegura')}</span>}
+            <Dominio className="min-w-0 flex-1 font-medium">{parado}</Dominio>
+          </span>
+        )}
+      </span>
+      {editando && texto ? (
+        <BotaoIcone
+          nome={t('endereco.limpar')}
+          className="text-quieto"
+          // O toque não tira o foco do campo: o teclado continua aberto.
+          onPointerDown={(e) => e.preventDefault()}
+          onClick={() => {
+            setTexto('')
+            entrada.current?.focus()
+          }}
+        >
+          <I.Fechar />
+        </BotaoIcone>
+      ) : aba && !editando ? (
+        <BotaoIcone nome={aba.carregando ? t('endereco.parar') : t('endereco.recarregar')} className="text-quieto" onClick={aba.carregando ? parar : recarregar}>
+          {aba.carregando ? <I.Parar /> : <I.Recarregar />}
+        </BotaoIcone>
+      ) : (
+        <span className="w-4" />
+      )}
+    </form>
+  )
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="paginas_tela_cheia">Страница открыта на весь экран. Чтобы выйти, используйте жест или кнопку «Назад».</string>
+    <string name="paginas_sem_endereco">Страница без адреса</string>
+    <string name="paginas_arquivo">Файл на этом устройстве</string>
+</resources>

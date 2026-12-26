@@ -1,0 +1,43 @@
+[default]
+description = "Controle dos WebViews de sites pela interface"
+permissions = [
+  "allow-ouvir",
+  "allow-abrir",
+  "allow-trocar",
+  "allow-fechar",
+  "allow-navegar",
+  "allow-voltar",
+  "allow-recarregar",
+  "allow-layout",
+  "allow-areas",
+  "allow-margens",
+  "allow-informacoes",
+  "allow-memoria",
+  "allow-quadros-iniciar",
+  "allow-quadros-parar",
+  "allow-limpar-dados",
+  "allow-sair",
+  "allow-menu-abrir",
+  "allow-menu-fechar",
+  "allow-avancar",
+  "allow-parar",
+  "allow-suspender",
+  "allow-foto",
+  "allow-responder",
+  "allow-baixa-cancelar",
+  "allow-baixa-abrir",
+  "allow-motor-atualizar",
+  "allow-barra-do-sistema",
+  "allow-esconder-miniatura",
+]
+
+[[set]]
+identifier = "prova"
+description = "Só para o app de prova da Fase 0"
+permissions = [
+  "allow-avaliar",
+  "allow-tocar",
+  "allow-girar",
+  "allow-derrubar",
+  "allow-registrar",
+]

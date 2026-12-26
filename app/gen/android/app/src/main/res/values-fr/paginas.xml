@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="paginas_tela_cheia">Cette page est en plein écran. Pour quitter, utilisez le geste ou le bouton Retour.</string>
+    <string name="paginas_sem_endereco">Page sans adresse</string>
+    <string name="paginas_arquivo">Fichier de cet appareil</string>
+</resources>

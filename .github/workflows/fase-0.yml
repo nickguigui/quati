@@ -1,0 +1,167 @@
+name: Fase 0
+
+on:
+  push:
+    branches: ["claude/**", "main"]
+    paths-ignore: ["**.md", "amostras/**", "ferramentas/**"]
+  workflow_dispatch:
+
+# Só o último envio interessa.
+concurrency:
+  group: fase-0-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  RUST: "1.97.0"
+  NDK: "29.0.14206865"
+
+jobs:
+  rust:
+    name: Testes em Rust
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: rustup toolchain install $RUST --profile minimal -c rustfmt,clippy && rustup default $RUST
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo fmt --all --check
+      - run: cargo clippy -p tauri-plugin-paginas -p qoto-prova --all-targets --locked -- -D warnings
+      - run: cargo test -p tauri-plugin-paginas -p qoto-prova --locked
+
+  apk:
+    name: APK (${{ matrix.nome }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        include:
+          - { nome: celular, alvos: "aarch64 armv7", rust: "aarch64-linux-android armv7-linux-androideabi" }
+          - { nome: emulador, alvos: "x86_64", rust: "x86_64-linux-android" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: rustup toolchain install $RUST --profile minimal && rustup default $RUST && rustup target add ${{ matrix.rust }}
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "22" }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { key: "${{ matrix.nome }}" }
+      - run: npm ci
+        working-directory: prova
+      - name: Compilar
+        working-directory: prova
+        run: |
+          export NDK_HOME="$ANDROID_HOME/ndk/$NDK"
+          npx tauri android build --ci --apk --target ${{ matrix.alvos }} \
+            --config '{"bundle":{"android":{"versionCode":${{ github.run_number }}}}}'
+          mkdir -p ../saida
+          cp src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk ../saida/qoto-prova.apk
+      - name: Conferir assinatura e versão
+        run: |
+          B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$B/apksigner" verify --verbose --print-certs saida/qoto-prova.apk | head -12
+          "$B/aapt2" dump badging saida/qoto-prova.apk | grep -E "^package|native-code|SdkVersion"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "apk-${{ matrix.nome }}", path: saida/qoto-prova.apk, if-no-files-found: error }
+
+  emulador:
+    name: Provas no Android ${{ matrix.android }}
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { android: "14", api: 34 }
+          - { android: "16", api: 36 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: apk-emulador, path: saida }
+      - name: Liberar a aceleração do emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disable-animations: false
+          script: python3 prova/ci/emulador.py saida/qoto-prova.apk provas
+      - if: always()
+        run: cat provas/resumo.md >> "$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "provas-android-${{ matrix.android }}", path: provas }
+
+  windows:
+    name: Windows
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: rustup toolchain install $env:RUST --profile minimal; rustup default $env:RUST
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "22" }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: npm ci
+        working-directory: prova
+      - run: npx tauri build --ci
+        working-directory: prova
+      - run: |
+          New-Item -ItemType Directory -Force saida | Out-Null
+          Copy-Item target/release/bundle/nsis/*-setup.exe saida/qoto-prova-windows.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: windows, path: saida/qoto-prova-windows.exe, if-no-files-found: error }
+      - name: Provas
+        shell: pwsh
+        run: ./prova/ci/windows.ps1 -Programa (Resolve-Path target/release/qoto-prova.exe) -Saida provas
+      - if: always()
+        shell: pwsh
+        run: if (Test-Path provas/resumo.md) { Get-Content provas/resumo.md >> $env:GITHUB_STEP_SUMMARY }
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: provas-windows, path: provas }
+
+  publicar:
+    name: Publicar links
+    # A Fase 0 foi entregue. O link do dono só muda se alguém mandar rodar à mão.
+    if: github.event_name == 'workflow_dispatch'
+    needs: [rust, apk, emulador, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: apk-celular, path: saida }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: windows, path: saida }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat > notas.md <<FIM
+          App de prova, feio de propósito. **Não digite senhas nele.** Desinstale no fim da Fase 0.
+
+          Compilação ${{ github.run_number }}, código ${GITHUB_SHA::7}. As provas automáticas passaram no Android 14 e 16 e no Windows.
+
+          Em Android com o componente WebView antigo (113, no teste), uma página que quebra fecha o app. Ele reabre sozinho, mas perde as abas.
+          FIM
+          gh release view fase-0 >/dev/null 2>&1 || gh release create fase-0 --prerelease --target "$GITHUB_SHA" --title "Fase 0: app de prova" --notes-file notas.md
+          gh release edit fase-0 --prerelease --notes-file notas.md
+          gh release upload fase-0 saida/qoto-prova.apk saida/qoto-prova-windows.exe --clobber

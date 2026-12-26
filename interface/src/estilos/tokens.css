@@ -1,0 +1,139 @@
+/* Os nomes e quando usar cada um estão no LEIA.md. */
+
+/* `static`: todas as variáveis existem, mesmo as usadas só no JavaScript ou no SVG. */
+@theme static {
+  /* As cores, letras, raios e sombras de fábrica saem: só existe o que está aqui. */
+  --color-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --ease-*: initial;
+  --animate-*: initial;
+
+  --font-sans: 'Onest', ui-sans-serif, system-ui, sans-serif;
+
+  /* A cor de destaque, em um lugar só. O tema escuro clareia; o resto sai dela. */
+  --color-destaque: #ad4118;
+  --color-destaque-suave: color-mix(in srgb, var(--color-destaque) 14%, var(--color-superficie));
+  --color-sobre-destaque: #fff7ea;
+
+  --color-fundo: #ffe8c4;
+  --color-superficie: #fff7ea;
+  --color-campo: #eee5d9;
+  --color-tocado: #2b130b14;
+  --color-texto: #2b130b;
+  --color-quieto: #74503f;
+  --color-apagado: #8f7364;
+  --color-risco: #2b130b26;
+  --color-contorno: #2b130b2e;
+  --color-sombra: #2b130b24;
+  --color-veu: #2b130b80;
+  --color-perigo: #a8123a;
+  --color-sobre-perigo: #fff7ea;
+
+  /* As cores do rabo listrado: só para desenho, como as faixas da tela inicial. */
+  --color-palha: #f7c35c;
+  --color-sobre-palha: #2b130b;
+  --color-ruivo: #e8743b;
+  --color-sobre-ruivo: #2b130b;
+  --color-cafe: #4a2115;
+  --color-sobre-cafe: #ffeed6;
+  --color-creme: #ffe8c4;
+  --color-sobre-creme: #2b130b;
+  /* O anel claro do rabo no logo, sobre palha. */
+  --color-anel: #d9571f;
+
+  /* Letra em rem e entrelinha sem unidade: crescem com o texto ampliado do sistema. */
+  --text-nota: 0.8125rem;
+  --text-nota--line-height: 1.4;
+  --text-botao: 0.9375rem;
+  --text-botao--line-height: 1.3;
+  --text-corpo: 1rem;
+  --text-corpo--line-height: 1.45;
+  --text-titulo: 1.25rem;
+  --text-titulo--line-height: 1.25;
+  --text-titulo--letter-spacing: -0.01em;
+  --text-cabeca: 1.75rem;
+  --text-cabeca--line-height: 1.15;
+  --text-cabeca--letter-spacing: -0.02em;
+
+  /* Espaço em px: não cresce junto com a letra, para sobrar lugar para ela. */
+  --spacing: 4px;
+  --spacing-toque: 48px;
+  --spacing-borda: 16px;
+  --container-leitura: 560px;
+  --container-barra: 1100px;
+
+  --radius-marca: 7px;
+  --radius-item: 18px;
+  --radius-painel: 24px;
+
+  --shadow-barra: inset 0 0 0 1px var(--color-contorno), 0 1px 2px var(--color-sombra), 0 8px 24px var(--color-sombra);
+  --shadow-marca: 0 0 0 1.5px var(--color-destaque), 0 1px 3px var(--color-sombra);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-destaque: #f08b4e;
+    --color-sobre-destaque: #2b130b;
+
+    --color-fundo: #54291a;
+    --color-superficie: #2c1912;
+    --color-campo: #433028;
+    --color-tocado: #ffeed61c;
+    --color-texto: #ffeed6;
+    --color-quieto: #cdb09a;
+    --color-apagado: #9a8072;
+    --color-risco: #ffeed626;
+    --color-contorno: #ffeed633;
+    --color-sombra: #0006;
+    --color-veu: #000000a6;
+    --color-perigo: #ff9aa8;
+    --color-sobre-perigo: #2b130b;
+
+    --color-palha: #8a5a12;
+    --color-sobre-palha: #fff1dc;
+    --color-ruivo: #98401a;
+    --color-sobre-ruivo: #fff1dc;
+    --color-cafe: #22100a;
+    --color-sobre-cafe: #ffe9cd;
+    --color-creme: #54291a;
+    --color-sobre-creme: #fff1dc;
+    --color-anel: #ff9d5c;
+  }
+}
+
+/* Aba anônima: a noite. Fica escura e fria nos dois temas, para ninguém confundir com a comum. */
+[data-anonima] {
+  color-scheme: dark;
+  color: var(--color-texto);
+  --color-destaque: #7fd1bd;
+  --color-destaque-suave: color-mix(in srgb, var(--color-destaque) 14%, var(--color-superficie));
+  --color-sobre-destaque: #0d1b1d;
+  --color-fundo: #0d1b1d;
+  --color-superficie: #17282b;
+  --color-campo: #2b3d40;
+  --color-tocado: #e6f1ee1c;
+  --color-texto: #e6f1ee;
+  --color-quieto: #a4bdb8;
+  --color-apagado: #7c9692;
+  --color-risco: #e6f1ee26;
+  --color-contorno: #e6f1ee33;
+  --color-sombra: #0006;
+  --color-perigo: #ff9aa8;
+  --color-sobre-perigo: #2b130b;
+}
+
+/* Tela deitada ou larga: tudo em uma linha, como na amostra. */
+@custom-variant deitado {
+  @media (orientation: landscape), (min-width: 900px) {
+    @slot;
+  }
+}
+
+/* Contorno de foco por dentro, para peça encostada na borda ou dentro de uma cápsula. */
+@utility foco-dentro {
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+}

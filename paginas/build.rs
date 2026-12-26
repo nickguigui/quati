@@ -1,0 +1,41 @@
+const COMANDOS: &[&str] = &[
+    "ouvir",
+    "abrir",
+    "trocar",
+    "fechar",
+    "navegar",
+    "voltar",
+    "recarregar",
+    "layout",
+    "areas",
+    "margens",
+    "informacoes",
+    "memoria",
+    "quadros_iniciar",
+    "quadros_parar",
+    "limpar_dados",
+    "sair",
+    "menu_abrir",
+    "menu_fechar",
+    "avancar",
+    "parar",
+    "suspender",
+    "foto",
+    "responder",
+    "baixa_cancelar",
+    "baixa_abrir",
+    "motor_atualizar",
+    "barra_do_sistema",
+    "esconder_miniatura",
+    "avaliar",
+    "tocar",
+    "girar",
+    "derrubar",
+    "registrar",
+];
+
+fn main() {
+    tauri_plugin::Builder::new(COMANDOS)
+        .android_path("android")
+        .build();
+}

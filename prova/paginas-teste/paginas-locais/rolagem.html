@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rolagem com vídeo</title>
+<style>
+  body { margin: 0; font: 16px/1.45 system-ui, sans-serif; background: #fff; color: #222; }
+  video { position: sticky; top: 0; width: 100%; display: block; z-index: 2; background: #000; }
+  article { display: grid; grid-template-columns: 72px 1fr; gap: 12px; padding: 14px; border-bottom: 1px solid #ddd; }
+  .foto { width: 72px; height: 72px; border-radius: 14px; box-shadow: 0 3px 10px #0004; }
+  h2 { font-size: 17px; margin: 0; } p { margin: 2px 0 0; color: #555; }
+</style>
+</head>
+<body>
+<video src="video.webm" muted loop autoplay playsinline></video>
+<div id="lista"></div>
+<script>
+  const lista = document.getElementById('lista');
+  lista.innerHTML = Array.from({ length: 400 }, (_, i) =>
+    `<article><div class="foto" style="background:linear-gradient(${i * 37}deg,hsl(${i * 29} 60% 55%),hsl(${i * 53} 60% 35%))"></div>
+     <div><h2>Notícia de exemplo número ${i + 1}</h2><p>Texto de tamanho parecido com o de um site comum, para a rolagem ter trabalho de verdade.</p></div></article>`).join('');
+  let desce = 1;
+  (function passo() {
+    if (scrollY + innerHeight >= document.body.scrollHeight - 4) desce = -1;
+    if (scrollY <= 0) desce = 1;
+    scrollBy(0, 9 * desce);
+    requestAnimationFrame(passo);
+  })();
+</script>
+</body>
+</html>

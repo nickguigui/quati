@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="paginas_tela_cheia">Esta página está em tela cheia. Para sair, use o gesto ou o botão Voltar.</string>
+    <string name="paginas_sem_endereco">Página sem endereço</string>
+    <string name="paginas_arquivo">Arquivo deste aparelho</string>
+</resources>

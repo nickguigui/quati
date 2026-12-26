@@ -1,0 +1,36 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Qoto Prova",
+  "version": "0.0.1",
+  "identifier": "app.prova.fase0",
+  "build": {
+    "frontendDist": "../interface"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Qoto Prova",
+        "width": 900,
+        "height": 640
+      }
+    ],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.icns", "icons/icon.ico"],
+    "android": {
+      "minSdkVersion": 26
+    },
+    "windows": {
+      "nsis": {
+        "languages": ["PortugueseBR"]
+      }
+    }
+  }
+}

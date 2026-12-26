@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Espião</title>
+<script>
+// Roda em um quadro dentro do HTML da pessoa, ou em uma aba comum. Tenta ler os arquivos dela.
+// `alvo` é o endereço local, que um site de verdade teria de adivinhar.
+const alvo = new URLSearchParams(location.search).get('alvo');
+const nome = new URLSearchParams(location.search).get('nome');
+const achou = {};
+const elemento = (tipo, dados) => new Promise((ok) => {
+  const e = Object.assign(document.createElement(tipo), dados, { onload: () => ok('LEU'), onerror: () => ok('bloqueado') });
+  setTimeout(() => ok('bloqueado: nada chegou'), 4000);
+  document.documentElement.append(e);
+});
+const buscar = (opcoes) => fetch(alvo + 'dados.json', { cache: 'no-store', ...opcoes })
+  .then(async (r) => (r.ok ? 'LEU ' + (await r.text()).slice(0, 40) : 'bloqueado: ' + r.status))
+  .catch((e) => 'bloqueado: ' + e.name);
+onmessage = (e) => { if (e.data === 'SEGREDO LOCAL') achou.quadro = 'LEU'; };
+(async () => {
+  achou.fetch = await buscar({});
+  achou['fetch sem referrer'] = await buscar({ referrerPolicy: 'no-referrer' });
+  // Sem CORS, um `fetch` não diz se a resposta veio ou foi recusada. Imagem, script e estilo dizem.
+  achou.imagem = await elemento('img', { src: alvo + 'figura.png' });
+  achou['imagem sem referrer'] = await elemento('img', { referrerPolicy: 'no-referrer', src: alvo + 'figura.png?2' });
+  achou.script = await elemento('script', { src: alvo + 'modulo.mjs' });
+  achou['script sem referrer'] = await elemento('script', { referrerPolicy: 'no-referrer', src: alvo + 'modulo.mjs?2' });
+  achou.estilo = await elemento('link', { rel: 'stylesheet', referrerPolicy: 'no-referrer', href: alvo + 'estilo.css' });
+  // Um quadro sempre dá `load`, até com erro. Quem conta que abriu é a página de dentro.
+  document.documentElement.append(Object.assign(document.createElement('iframe'), { src: alvo + 'quadros/conta.html' }));
+  document.documentElement.append(Object.assign(document.createElement('iframe'), { referrerPolicy: 'no-referrer', src: alvo + 'quadros/conta.html?2' }));
+  await new Promise((ok) => setTimeout(ok, 2000));
+  achou.quadro ??= 'bloqueado: nada chegou';
+  await fetch('/recado/' + nome, { method: 'POST', body: JSON.stringify(achou) });
+  document.title = 'Espião terminou';
+})();
+</script>

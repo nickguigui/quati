@@ -1,0 +1,28 @@
+[package]
+name = "qoto"
+version = "0.1.0"
+description = "Navegador Qoto"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "qoto_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", features = [] }
+
+[dependencies]
+qoto-nucleo = { path = "../nucleo" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2.13.1", features = [] }
+tauri-plugin-paginas = { path = "../paginas" }
+
+[target.'cfg(windows)'.dependencies]
+tauri-plugin-single-instance = "2.5.5"
+
+[dev-dependencies]
+tauri = { version = "2.13.1", features = ["test"] }
+tempfile = "3"

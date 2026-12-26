@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arquivos</title>
+</head>
+<body>
+<h1>Arquivos feitos na página</h1>
+<script>
+// Os mesmos bytes sempre, para o roteiro comparar a soma.
+function bytes(quantos) {
+  const b = new Uint8Array(quantos);
+  let n = 7;
+  for (let i = 0; i < quantos; i++) { n = (n * 1103515245 + 12345) & 0x7fffffff; b[i] = n >> 16; }
+  return b;
+}
+function baixar(href, download) {
+  const a = Object.assign(document.createElement('a'), { href, download, textContent: download });
+  document.body.append(a);
+  a.click();
+}
+const soma = async (b) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((x) => x.toString(16).padStart(2, '0')).join('');
+async function baixarBlob(quantos, nome) {
+  const b = bytes(quantos);
+  baixar(URL.createObjectURL(new Blob([b], { type: 'application/octet-stream' })), nome);
+  return soma(b);
+}
+async function baixarData(quantos, nome) {
+  const b = bytes(quantos);
+  baixar('data:application/octet-stream;base64,' + btoa(String.fromCharCode(...b)), nome);
+  return soma(b);
+}
+</script>
+</body>
+</html>
