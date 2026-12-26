@@ -181,6 +181,13 @@ def brilho():
     return sum(amostra) // (3 * max(1, len(amostra)))
 
 
+def parte_da_tela(cor):
+    """Quanto da tela tem esta cor, de 0 a 1. A folga cobre a compressão de uma foto e uma sombra leve por cima."""
+    _, pontos = imagem_crua()
+    amostra = range(0, len(pontos) - 3, 4 * 97)
+    return sum(all(abs(pontos[i + c] - cor[c]) < 60 for c in range(3)) for i in amostra) / max(1, len(amostra))
+
+
 def travadas(app):
     """Vezes em que o Android disse que o app parou de responder."""
     return [l.strip() for l in adb("logcat", "-d", "-b", "all", "-s", "ActivityManager:E").splitlines() if f"ANR in {app}" in l]

@@ -22,7 +22,7 @@ from comum.relatorio import Relatorio  # noqa: E402
 from comum.rodada import conferir_lista, rodada  # noqa: E402
 from comum.roteiro import PROVAS, W  # noqa: E402
 from comum.servidor import A, Servidor  # noqa: E402
-from windows import provas  # noqa: E402
+from windows import documentos, provas  # noqa: E402, F401
 from windows.arquivos import Arquivos  # noqa: E402
 from windows.qoto import DOWNLOADS, PASTA, Qoto  # noqa: E402
 

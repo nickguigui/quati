@@ -12,6 +12,7 @@ from ctypes import wintypes
 from comum.qoto import SemAparelho, esperar
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
+gdi32 = ctypes.WinDLL("gdi32")
 shlwapi = ctypes.WinDLL("shlwapi")
 shell32 = ctypes.WinDLL("shell32")
 ole32 = ctypes.WinDLL("ole32")
@@ -21,6 +22,9 @@ user32.VkKeyScanW.restype = ctypes.c_short
 user32.GetForegroundWindow.restype = wintypes.HWND
 user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, *[ctypes.c_int] * 4, wintypes.UINT]
 user32.SetProcessDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+user32.GetDC.argtypes, user32.GetDC.restype = [wintypes.HWND], wintypes.HDC
+user32.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HDC]
+gdi32.GetPixel.argtypes, gdi32.GetPixel.restype = [wintypes.HDC, ctypes.c_int, ctypes.c_int], wintypes.COLORREF
 shell32.SHAssocEnumHandlers.argtypes = [wintypes.LPCWSTR, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p)]
 ole32.CoTaskMemFree.argtypes = [ctypes.c_void_p]
 JANELA = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
@@ -183,6 +187,16 @@ def minimizada(janela):
 def fechar_janela(janela):
     """O mesmo que clicar no X."""
     user32.PostMessageW(janela, 0x0010, 0, 0)
+
+
+def cor(x, y):
+    """A cor de um ponto da tela, como a pessoa o vê: vermelho, verde e azul."""
+    tela = user32.GetDC(None)
+    try:
+        ponto = gdi32.GetPixel(tela, x, y)
+    finally:
+        user32.ReleaseDC(None, tela)
+    return ponto & 255, ponto >> 8 & 255, ponto >> 16 & 255
 
 
 def capturar(arquivo):

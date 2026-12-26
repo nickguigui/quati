@@ -79,13 +79,15 @@ class App:
     BAIXA_COM_OUTRO_PEDIDO = True
     #: Um endereço proibido nem tira a página do lugar. Senão, a aba tem de mostrar o erro.
     PROIBIDO_FICA = False
+    #: Quantos segundos a barra pode levar até estar pronta para digitar. `None`: não há medidas para dizer.
+    TETO_DA_BARRA = None
 
     def __init__(self, servidor):
         self.servidor = servidor
         self.tela = None
         #: Quanto a interface levou para montar a tela, na última vez que abriu.
         self.demora = 0
-        #: O máximo que a barra de endereço levou para acabar de se desenhar.
+        #: O máximo que a barra de endereço levou até estar pronta para digitar.
         self.desenhou = 0
         self.idioma = "pt-BR"
         #: O código com que este motor recusa toda aba. Só a parte do motor antigo tem um.
@@ -390,33 +392,41 @@ class App:
         time.sleep(0.7 if sim else 0)
         self.tocar("button", nome)
 
-    def esperar_desenho(self):
-        """Espera a interface passar 40 quadros seguidos sem parar.
+    def esperar_desenho(self, comeco):
+        """Espera a barra ficar pronta para digitar: 40 quadros seguidos sem parar.
 
         O emulador não tem placa de vídeo: na primeira vez que desenha algo, o processador monta cada peça,
-        e o app leva segundos nisso. Uma tecla que chega no meio faz o Android dizer que ele travou. Passados
-        20 s, segue assim mesmo, e uma trava de verdade aparece."""
-        levou = self.tela.avaliar("""new Promise((ok) => {
-          const inicio = performance.now()
-          let antes = inicio, seguidos = 0
-          const fim = setTimeout(() => ok(20), 20000)
+        e o app leva segundos nisso. Uma tecla que chega no meio faz o Android dizer que ele travou.
+
+        O tempo conta desde `comeco`, quando o roteiro foi tocar na barra: a parada pode vir antes de ela aceitar
+        o cursor, e quem contasse só a partir daí não a veria."""
+        parou = self.tela.avaliar("""new Promise((ok) => {
+          let antes = performance.now(), seguidos = 0
+          const fim = setTimeout(() => ok(false), 20000)
           requestAnimationFrame(function quadro() {
             const agora = performance.now()
             seguidos = agora - antes < 150 ? seguidos + 1 : 0
             antes = agora
             if (seguidos < 40) return requestAnimationFrame(quadro)
             clearTimeout(fim)
-            ok((agora - inicio) / 1000)
+            ok(true)
           })
         })""", 30)
+        levou = time.monotonic() - comeco
         self.desenhou = max(self.desenhou, levou)
+        if not parou:
+            raise Reprovou(f"em {levou:.1f} s, a barra de endereço não ficou pronta para digitar: ela não para de travar")
+        if self.TETO_DA_BARRA and levou > self.TETO_DA_BARRA:
+            raise Reprovou(f"a barra de endereço levou {levou:.1f} s até estar pronta para digitar, e o teto é {self.TETO_DA_BARRA} s")
 
     def digitar_endereco(self, endereco):
         """Pela barra, com o teclado, como a pessoa."""
+        comeco = time.monotonic()
         self.tocar("textbox", "endereco.nome")
-        if not esperar(lambda: self.tela.avaliar("document.hasFocus() && document.activeElement?.tagName === 'INPUT'"), 5):
+        # Onde há teto, é ele que julga a demora, com o tempo certo na mensagem.
+        if not esperar(lambda: self.tela.avaliar("document.hasFocus() && document.activeElement?.tagName === 'INPUT'"), self.TETO_DA_BARRA or 5):
             raise Reprovou("o toque na barra não pôs o cursor nela")
-        self.esperar_desenho()
+        self.esperar_desenho(comeco)
         self.digitar(endereco)
         esperar(lambda: self.tela.avaliar("document.activeElement?.value") == endereco, 8)
         self.digitar("\n")

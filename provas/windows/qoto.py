@@ -247,6 +247,12 @@ class Qoto(App):
                 pass  # fechou ou trocou de página enquanto olhávamos
         return False
 
+    def cor_da_pagina(self):
+        """A cor do meio do site da frente. `None` se a interface está no lugar dele."""
+        maquina.levantar(self.janela())
+        onde = self.pagina_na_tela()
+        return onde and maquina.cor((onde[0] + onde[2]) // 2, (onde[1] + onde[3]) // 2)
+
     def na_frente(self):
         """Aberto, e capaz de voltar para a frente se algo passou por cima."""
         return bool(self.processo() and self.janela() and maquina.levantar(self.janela()))

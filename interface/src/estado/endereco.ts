@@ -12,6 +12,19 @@ export function maquina(url: string) {
   }
 }
 
+/** Um arquivo do aparelho, ou um documento que ele montou na memória. */
+export const ehLocal = (url: string) => /^(blob:)?https:\/\/[0-9a-f]{32}\.local\.qoto\.invalid\//.test(url)
+
+/** O nome do arquivo pelo endereço. O documento da memória não tem nome. */
+export function nomeLocal(url: string) {
+  if (url.startsWith('blob:')) return ''
+  try {
+    return aparar(decodeURIComponent(new URL(url).pathname.split('/').pop()!))
+  } catch {
+    return ''
+  }
+}
+
 /** Texto de site: sem fim não cabe na tela, e letras que invertem a leitura poderiam disfarçar algo. */
 export const aparar = (texto: string, maximo = 300) =>
   (texto.length > maximo ? texto.slice(0, maximo) + '…' : texto).replace(/[\u202a-\u202e\u2066-\u2069\u200e\u200f]/g, '')
@@ -21,6 +34,8 @@ export const aparar = (texto: string, maximo = 300) =>
  * página e nunca entra aqui: uma janela em branco poderia se chamar "banco.com.br".
  */
 export const naBarra = (aba: { arquivo: string | null; url: string; titulo: string; contou: boolean }, semNome: string) =>
-  aba.arquivo || maquina(aba.url) || (aba.contou ? aparar(aba.url, 60) || semNome : aparar(aba.titulo))
+  aba.arquivo !== null
+    ? aba.arquivo || semNome
+    : maquina(aba.url) || (aba.contou ? aparar(aba.url, 60) || semNome : aparar(aba.titulo))
 
 export const semProtocolo = (url: string) => url.replace(/^https?:\/\//, '').replace(/\/$/, '')

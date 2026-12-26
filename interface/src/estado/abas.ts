@@ -11,7 +11,7 @@ import { criarFila } from './fila'
 import { funcaoLigada } from './ligadas'
 import { criarLoja, usar } from './loja'
 import { aberto } from './tela'
-import { maquina } from './endereco'
+import { ehLocal, maquina, nomeLocal } from './endereco'
 import { comoNoBanco, resumo, type Nota } from './nota'
 
 export type Aba = {
@@ -350,8 +350,6 @@ export function aoMudarAbas({ ativa, lista }: Extract<Evento, { tipo: 'abas' }>)
   }
 }
 
-const enderecoLocal = /^https:\/\/[0-9a-f]{32}\.local\.qoto\.invalid\//
-
 export function aoMudarPagina(e: EventoPagina) {
   soltas.set(e.aba, e)
   const aba = acharNativa(e.aba)
@@ -369,7 +367,7 @@ export function aoMudarPagina(e: EventoPagina) {
     anonima: e.anonima ?? aba.anonima,
     som: e.som ?? false,
     erro: e.erro ?? null,
-    arquivo: enderecoLocal.test(e.url) ? (nomes.get(e.aba) ?? aba.arquivo ?? e.titulo ?? '') : null,
+    arquivo: ehLocal(e.url) ? (nomes.get(e.aba) ?? aba.arquivo ?? nomeLocal(e.url)) : null,
     // O ícone é do site: outro endereço, outro ícone.
     icone: maquina(e.url) === maquina(aba.url) ? aba.icone : null,
   })

@@ -5,7 +5,7 @@ import re
 import secrets
 import time
 import zipfile
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from .qoto import esperar
 from .relatorio import controle, exigir
@@ -197,7 +197,6 @@ def sair_sozinha(q, site, nome, prazo):
 
 @prova(S, W, "Página local não vai sozinha para a internet")
 def local_sozinha(q):
-    s = q.servidor_de_provas
     # Em um site comum, os mesmos caminhos chegam ao servidor. Só a janela nova o motor barra sozinho.
     comum = q.abrir(A + "/nada.html")
     for nome in SAIDAS:
@@ -206,24 +205,32 @@ def local_sozinha(q):
             chegou = f"new URLSearchParams(location.search).get('sozinha') === {json.dumps(nome)}"
             controle(comum.esperar(chegou + " && document.readyState === 'complete' && !!document.body"), f"o site comum não abriu a página, por {nome}")
 
-    def abrir():
-        dona = q.abrir_local(q.arquivos.site())
+    presa(q, lambda: q.abrir_local(q.arquivos.site()), "do-arquivo")
+    return f"{len(SAIDAS)} caminhos sem toque, e nada saiu; com toque, abre"
+
+
+def presa(q, abrir, recado):
+    """A página que `abrir` devolve tenta cada caminho para a internet sem ninguém tocar, e não pode conseguir.
+    Com toque, o `#alvo` dela leva a um endereço com `veio=recado`."""
+    s = q.servidor_de_provas
+
+    def nova():
+        dona = abrir()
         return dona, dona.avaliar("location.href"), q.abas()[1]
-    (dona, casa, abas), inicio, saiu = abrir(), len(s.pedidos), []
+    (dona, casa, abas), inicio, saiu = nova(), len(s.pedidos), []
     # Um de cada vez, e cada um com o próprio nome: o último não pode esconder os outros.
     for nome in SAIDAS:
         if sair_sozinha(q, dona, nome, 1.5):
             esperar(lambda: dona.vale("location.href") != casa, 3)
         if dona.vale("location.href") != casa or q.abas()[1] != abas:
             saiu.append(nome)
-            dona, casa, abas = abrir()
+            dona, casa, abas = nova()
     dona.tocar()
-    controle(s.chegou(lambda p: p["dados"].get("veio") == "do-arquivo", 10, inicio), "nem com toque o link funciona")
+    controle(s.chegou(lambda p: p["dados"].get("veio") == recado, 10, inicio), "nem com toque o link funciona")
     # Só agora, para contar também o pedido que demorou.
     pediram = [p["dados"]["sozinha"] for p in s.pedidos[inicio:] if "sozinha" in p["dados"]]
     exigir(not pediram and not saiu, f"sem ninguém tocar, o site recebeu um pedido por: {', '.join(pediram) or 'nenhum'}; "
                                      f"e a aba do arquivo mudou de página, ou abriu outra, por: {', '.join(saiu) or 'nenhum'}")
-    return f"{len(SAIDAS)} caminhos sem toque, e nada saiu; com toque, abre"
 
 
 @prova(S, W, "Zip malicioso não abre")
@@ -364,6 +371,48 @@ def uma_janela(q):
     site.tocar()
     controle(esperar(lambda: len(q.abas()[1]) == 2, 8), "um segundo toque não abriu a janela dele")
     return "cinco pedidos no toque e um a cada 100 ms: uma janela"
+
+
+#: O nome que um golpe poria onde a pessoa procura o domínio.
+GOLPE = "banco.com.br"
+
+
+def na_barra(q):
+    """O que a barra mostra parada. O campo por baixo dela tem o endereço inteiro, para o leitor de tela."""
+    return q.tela.avaliar("document.querySelector('[data-campo] .dominio')?.textContent ?? ''")
+
+
+def barra_do_golpe(q, site, abrir):
+    """Com um toque, a página abre ao lado um documento chamado `GOLPE`. Devolve o que a barra mostra e o
+    endereço que o motor contou."""
+    site.avaliar(f"void (document.getElementById('alvo').onclick = () => {{ {abrir} }})")
+    desde = q.marca()
+    site.tocar()
+    nova = q.aviso("pagina", desde, 10, lambda a: a["aba"] != site.aba, titulo=GOLPE)
+    controle(nova, "a interface nem soube do título, e assim não o mostraria mesmo com o defeito")
+    controle(esperar(lambda: q.abas()[0] == nova["aba"], 6), "o documento não ficou na frente")
+    q.parada()
+    return na_barra(q), nova["url"]
+
+
+@prova(S, "Título de janela em branco não vira endereço")
+def janela_em_branco(q):
+    """A janela em branco não tem domínio, e a barra já mostrou o título no lugar dele."""
+    dono, vistos, ruins = urlsplit(A).netloc, [], []
+    certos = {dono, "about:blank", q.texto("abas.sem_titulo")}
+    # Com `document.write`, o motor pode passar a dizer o endereço de quem escreveu. Sem ele, fica em branco.
+    for como, escrever in (("document.write", "j.document.write('<h1>Digite a senha</h1>'); j.document.close()"),
+                           ("direto na página", "j.document.body.innerHTML = '<h1>Digite a senha</h1>'")):
+        site = q.abrir(A + "/nada.html")
+        controle(esperar(lambda: na_barra(q) == dono, 6), f"não sei ler a barra: em um site comum, li {na_barra(q)!r}")
+        # O nome chega um pouco depois, quando a aba nova já existe.
+        mostra, endereco = barra_do_golpe(q, site, f"const j = window.open(''); {escrever}; j.setTimeout(() => {{ j.document.title = '{GOLPE}' }}, 500)")
+        q.fotografar(f"janela-em-branco-{len(vistos) + 1}")
+        vistos.append(f"{como}: {mostra!r}, com o motor dizendo {endereco!r}")
+        if mostra not in certos:
+            ruins.append(como)
+    exigir(not ruins, f"a barra devia mostrar um destes, {sorted(certos)}. Mostrou, por {'; por '.join(vistos)}")
+    return f"a barra mostra, por {'; por '.join(vistos)}"
 
 
 @prova(S, W, "Função desligada também é recusada no plugin")

@@ -10,8 +10,9 @@ from comum.seguranca import link, nega
 from comum.servidor import A, PORTA
 
 from . import aparelho
-from .aparelho import na_frente, raiz, shell
+from .aparelho import arvore, na_frente, parte_da_tela, raiz, shell, tecla
 from .qoto import APP
+from .uso import botao_de_abas
 
 DADOS = f"/data/user/0/{APP}"
 
@@ -190,3 +191,68 @@ def link_intent(q):
 # ------------------------------------------------------------------ anônima e cookies
 
 
+# ------------------------------------------------------------------ apps recentes
+
+ROSA, VERDE = (255, 0, 255), (0, 220, 0)
+
+
+def nos_recentes(q, nome):
+    """Abre a lista de apps recentes de dois jeitos e devolve quanto da tela tem a cor de cada página.
+
+    Direto do app, o Android pode mostrar no cartão a própria tela, ainda ao vivo. Passando antes pela tela
+    inicial, só resta a miniatura guardada, que é a que a pessoa vê depois. As imagens ficam na saída."""
+    vistas = {}
+    for caminho in ("direto", "depois"):
+        if caminho == "depois":
+            tecla("HOME")
+            controle(esperar(lambda: (x := arvore()) and not lista_aberta(x), 15), "a tela inicial do Android não apareceu")
+        tecla("APP_SWITCH")
+        # Sem isto, uma lista que não abriu, ou sem o app, passaria por miniatura escondida.
+        controle(esperar(lambda: lista_aberta(arvore()), 20, 0.5), f"{nome}, {caminho}: não achei o app na lista de recentes")
+        q.android_parado()
+        q.capturar(q.saida / f"recentes-{nome}-{caminho}.png")
+        vistas[caminho] = {"rosa": parte_da_tela(ROSA), "verde": parte_da_tela(VERDE)}
+    q.lancar()
+    exigir(esperar(q.na_frente, 10), "não consegui voltar ao app")
+    q.android_parado()
+    return vistas
+
+
+def lista_aberta(xml):
+    """Os recentes são do mesmo programa da tela inicial. O que muda é este pedaço, e o cartão leva o nome do app."""
+    return ":id/overview_panel" in xml and "Qoto" in xml
+
+
+@prova(S, "Aba anônima não aparece nos apps recentes")
+def recentes(q):
+    def na_tela(cor, quanto):
+        return esperar(lambda: parte_da_tela(cor) > quanto, 10, 0.5)
+
+    comum = q.abrir(A + "/cor.html?cor=00dc00")
+    anonima = q.abrir(A + "/cor.html?cor=ff00ff", anonima=True)
+    controle(na_tela(ROSA, 0.3), "a página anônima não está na tela")
+    time.sleep(1)  # a foto dela para a grade é tirada um pouco depois de carregar
+    vistas = {"página anônima": nos_recentes(q, "anonima")}
+
+    q.pagina("trocar", aba=comum.aba)
+    controle(na_tela(VERDE, 0.3), "a página comum não está na tela")
+    time.sleep(1)
+    vistas["página comum"] = nos_recentes(q, "comum")
+
+    q.tocar_no(botao_de_abas(q))
+    exigir(q.achar("button", "abas.nova"), "a grade de abas não abriu")
+    controle(na_tela(ROSA, 0.01), "a grade não mostra a página anônima, então não há o que esconder")
+    vistas["grade com uma anônima"] = nos_recentes(q, "grade")
+    tecla("BACK")
+
+    q.pagina("trocar", aba=anonima.aba)
+    with q.tela_refeita():
+        controle(na_tela(ROSA, 0.3), "com a tela refeita, a página anônima não voltou")
+        vistas["anônima com a tela refeita"] = nos_recentes(q, "refeita")
+
+    contas = "; ".join(f"{cena}: " + ", ".join(f"{caminho} {v['rosa']:.1%} rosa e {v['verde']:.1%} verde" for caminho, v in dois.items())
+                       for cena, dois in vistas.items())
+    controle(all(v["verde"] > 0.03 for v in vistas["página comum"].values()), f"nem a página comum aparece nos recentes: {contas}")
+    vazou = [f"{cena} ({caminho})" for cena, dois in vistas.items() for caminho, v in dois.items() if v["rosa"] > 0.002]
+    exigir(not vazou, f"a página anônima aparece em {', '.join(vazou)}. {contas}")
+    return "escondida na página, na grade e com a tela refeita; a comum aparece"

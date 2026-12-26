@@ -12,7 +12,7 @@ from comum.uso import acabou, baixar, sobra
 
 from . import aparelho
 from .aparelho import em_downloads, na_frente, raiz, shell, soma, tecla
-from .qoto import APP
+from .qoto import APP, BOTOES, GESTOS
 
 
 def no_app():
@@ -63,9 +63,10 @@ def teclado_some(q):
         return q.tela.avaliar("[document.querySelector('[data-campo] input').value, document.activeElement?.tagName === 'INPUT']")
 
     endereco, inicio = A + "/nada.html?de=teclado", len(q.servidor_de_provas.pedidos)
+    comeco = time.monotonic()
     q.tocar("textbox", "endereco.nome")
     controle(esperar(aberto, 10), "o teclado não abriu")
-    q.esperar_desenho()
+    q.esperar_desenho(comeco)
     q.digitar(endereco[:12])
     controle(esperar(lambda: campo()[0] == endereco[:12], 8), f"o texto não chegou à barra: {campo()}")
     tecla("BACK")
@@ -508,11 +509,7 @@ MUDANCAS = {
     "tema escuro": ("cmd uimode night yes", "cmd uimode night no"),
     "letra grande": ("settings put system font_scale 1.3", "settings put system font_scale 1.0"),
     "tamanho da tela": ("wm density 480", "wm density reset"),
-    # Troca recursos do sistema: é o caso em que o Android refaz a tela mesmo com tudo tratado.
-    "botões de navegação": (
-        "cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton",
-        "cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural",
-    ),
+    "botões de navegação": (BOTOES, GESTOS),
     "não manter telas": ("settings put global always_finish_activities 1", "settings put global always_finish_activities 0"),
 }
 
@@ -562,7 +559,58 @@ def tela_refeita(q):
     tecla("BACK")
     exigir(esperar(lambda: q.abas()[0] == 0, 8), "o Voltar parou de responder")
     controle(refeitas, "nenhuma das mudanças fez o Android refazer a tela")
-    return f"{len(MUDANCAS)} mudanças; a tela foi refeita em: {', '.join(refeitas)}"
+    abas_que_dormem(q)
+    return f"{len(MUDANCAS)} mudanças; a tela foi refeita em: {', '.join(refeitas)}; as abas guardadas que nem abriram também ficam"
+
+
+def abas_que_dormem(q):
+    """Ao abrir o app, só a aba da frente vai para o motor, e as outras esperam um toque. Quem refaz a tela pelo que
+    o motor tem aberto perde essas, e ainda grava a lista menor por cima da que estava guardada."""
+    q.reabrir()
+    abertas = [q.abrir(A + caminho) for caminho in ("/nada.html", "/longa.html", "/arquivos.html")]
+    q.pagina("trocar", aba=abertas[1].aba)
+    certas = [(s.avaliar("location.href"), s is abertas[1]) for s in abertas]
+    titulos = [(s.avaliar("document.title"), s is abertas[1]) for s in abertas]
+
+    def no_banco():
+        return [(a["url"], a["ativa"]) for a in q.cmd("abas_ler")]
+
+    def cartoes():
+        """O título de cada aba e se ela é a da vez, na ordem em que a pessoa vê."""
+        return [tuple(c) for c in q.tela.avaliar("""[...document.querySelectorAll('[role=region] li')].map((li) => {
+          const cartao = li.querySelector('button')
+          return [cartao?.getAttribute('aria-label').split('. ')[0], cartao?.getAttribute('aria-current') === 'true']
+        })""")]
+
+    def na_grade():
+        q.tocar_no(botao_de_abas(q))
+        exigir(q.achar("button", "abas.nova"), "a grade de abas não abriu")
+        esperar(lambda: cartoes() == titulos, 8)
+        vistas = cartoes()
+        tecla("BACK")
+        exigir(esperar(lambda: not cartoes(), 6), "a grade de abas não fechou")
+        return vistas
+
+    def no_motor():
+        return [a["url"] for a in q._alvos() if a["url"].startswith(A)]
+
+    def reabrir_so_a_da_frente():
+        q.matar()
+        q.abrir_app()
+        return esperar(lambda: no_motor() == [certas[1][0]], 15)
+
+    controle(esperar(lambda: no_banco() == certas, 8), f"as três abas não foram guardadas: {no_banco()}")
+    controle(reabrir_so_a_da_frente(), f"ao abrir o app, o motor devia ter só a aba da frente, e tem {no_motor()}")
+    antes = na_grade()
+    controle(antes == titulos, f"só de fechar e abrir o app, a grade mudou: {antes}; eram {titulos}")
+    vistas = {}
+    with q.tela_refeita():
+        vistas["com a tela refeita"] = na_grade(), no_banco()
+        reabrir_so_a_da_frente()
+        vistas["abrindo o app de novo"] = na_grade(), no_banco()
+    erradas = [f"{quando}, na grade {grade} e no banco {banco}" for quando, (grade, banco) in vistas.items() if (grade, banco) != (titulos, certas)]
+    exigir(not erradas, f"eram {titulos}; " + "; ".join(erradas))
+    q.reabrir()  # as que dormem não estão no motor, e a arrumação entre as provas não as veria
 
 
 @prova(U, "Site que quebra não derruba o app")

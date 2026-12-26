@@ -4,10 +4,13 @@ No emulador `google_apis`, que é uma versão de teste do Android, o Chromium ac
 qualquer app. Por isso as provas rodam no mesmo APK que é entregue.
 """
 
+import contextlib
 import json
+import time
 
 from comum.inspecao import Desligou, Sessao, alvos
 from comum.qoto import App, SemAparelho, esperar
+from comum.relatorio import controle, exigir
 
 from . import aparelho
 from .aparelho import adb, raiz, shell
@@ -16,10 +19,20 @@ APP = "app.prova.fase1"
 TELA = f"{APP}/.MainActivity"
 PORTA = 9222
 
+# Trocar os botões de navegação muda recursos do sistema: é o caso em que o Android refaz a tela mesmo com
+# tudo tratado pelo app.
+NAVEGACAO = "cmd overlay enable-exclusive --category com.android.internal.systemui.navbar."
+BOTOES, GESTOS = NAVEGACAO + "threebutton", NAVEGACAO + "gestural"
+
 
 class Qoto(App):
     DADOS = f"/data/user/0/{APP}"
     PERDE_LATIN1 = True
+    # Vale só para o emulador, que não tem placa de vídeo e desenha tudo no processador: não diz nada sobre um
+    # celular. No Android 14, o mais lento, a barra levou 4,3 s na rodada 7, pelo registro do sistema. Nas rodadas
+    # 5 e 6, o app ficou parado por 6,4 e 5,1 s depois do toque, e os 40 quadros são mais 0,7 s. A folga é de 40%
+    # sobre a pior, 7,1 s.
+    TETO_DA_BARRA = 10
     pid = ""
 
     def processo(self):
@@ -74,6 +87,26 @@ class Qoto(App):
             aparelho.tecla("ENTER")
         else:
             shell(f"input text '{texto}'")
+
+    @contextlib.contextmanager
+    def tela_refeita(self):
+        """O Android joga fora a tela do app e faz outra, com o app aberto. No fim, desfaz a troca, e refaz de novo."""
+        def refazer(comando):
+            shell(comando)
+            time.sleep(1.5)
+            self.conectar()
+        pid = self.processo()
+        # A interface nova não tem a nossa marca.
+        self.tela.avaliar("window.__velha = true")
+        try:
+            refazer(BOTOES)
+            exigir(self.processo() == pid, "o app fechou quando o Android foi refazer a tela")
+            controle(not self.tela.avaliar("window.__velha === true"), "o Android não refez a tela")
+            yield
+        except BaseException:
+            shell(GESTOS)
+            raise
+        refazer(GESTOS)
 
     def abrir_com(self, endereco, *mais, tipo=None):
         """O que outro app faz em "Abrir com"."""
@@ -130,6 +163,9 @@ class Qoto(App):
     def parada(self):
         """E a tela do Android também: a página e a barra do sistema mudam um pouco depois."""
         super().parada()
+        self.android_parado()
+
+    def android_parado(self):
         antes = None
         for _ in range(6):
             agora = shell("screencap | md5sum")
