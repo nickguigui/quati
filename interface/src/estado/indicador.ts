@@ -6,4 +6,6 @@ export const indicador = criarLoja<{
   baixando: number | null
   /** As abas do motor que estão baixando algo. */
   abas: readonly number[]
-}>({ baixando: null, abas: [] })
+  /** Se a lista de downloads tem algo de uma aba anônima. */
+  anonima: boolean
+}>({ baixando: null, abas: [], anonima: false })

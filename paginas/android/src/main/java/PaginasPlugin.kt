@@ -24,6 +24,7 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.MimeTypeMap
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -93,6 +94,11 @@ class PedidoResposta {
 @InvokeArg
 class PedidoBarra {
     var escura: Boolean = false
+}
+
+@InvokeArg
+class PedidoMiniatura {
+    var sim: Boolean = false
 }
 
 @InvokeArg
@@ -166,6 +172,7 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
 
     private val relogio = Handler(Looper.getMainLooper())
     private var ultimaLimpeza: Long? = null
+    private val miniatura = Miniatura(::taparMiniatura) { relogio.postDelayed(it, 500) }
 
     /** A interface nova, se chegou antes de a tela velha acabar. */
     private var proximaTela: WebView? = null
@@ -227,6 +234,7 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         permissoes = null
         medidor.parar()
         relogio.removeCallbacks(limpar)
+        miniatura.esquecer()
         if (activity.isFinishing) {
             abas.values.forEach { it.destruir() }
             if (abas.values.any { it.anonima }) Perfis.encerrarAnonimo()
@@ -295,8 +303,8 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
             ActivityResultContracts.RequestMultiplePermissions(),
         ) { aoSistema.also { aoSistema = null }?.invoke() }
 
-        // Tela refeita: a aba que estava na frente volta.
-        ativa?.let { ativar(it) }
+        // Tela refeita: a aba que estava na frente volta. Sem aba, acerta só a miniatura.
+        ativar(ativa)
     }
 
     /** Roda no fio da tela. A ação responde ao `invoke` quando terminar. */
@@ -428,7 +436,7 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         web.layout(0, 0, sites.width, sites.height)
     }
 
-    private fun ativar(nova: Aba?) {
+    private fun ativar(nova: Aba?) = miniatura.durante(nova?.anonima == true) {
         if (nova !== ativa) pedidos.cancelar { it.aba === ativa }
         if (cheia?.dona !== nova) sairDaTelaCheia()
         nova?.let { porNaTela(it) }
@@ -436,6 +444,13 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         ativa = nova
         avisarAbas()
         nova?.let { mudou(it) }
+    }
+
+    /** No Android 13, só a miniatura some. Antes dele, a captura de tela também fica proibida. */
+    private fun taparMiniatura(sim: Boolean) {
+        if (Build.VERSION.SDK_INT >= 33) return atividade.setRecentsScreenshotEnabled(!sim)
+        val protegida = WindowManager.LayoutParams.FLAG_SECURE
+        atividade.window.setFlags(if (sim) protegida else 0, protegida)
     }
 
     private fun avisarAbas() = avisar("abas", JSObject().apply {
@@ -716,6 +731,15 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         naTela(invoke) {
             barraEscura = a.escura
             pintarBarras()
+            null
+        }
+    }
+
+    @Command
+    fun esconderMiniatura(invoke: Invoke) {
+        val a = invoke.parseArgs(PedidoMiniatura::class.java)
+        naTela(invoke) {
+            miniatura.interfaceMostra(a.sim)
             null
         }
     }

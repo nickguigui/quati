@@ -192,6 +192,8 @@ jobs:
   publicar:
     name: Publicar links
     needs: [rust, apk, emulador, windows]
+    # O link é um só: outra branch não pode trocar o arquivo dele.
+    if: contains(fromJSON('["claude/funny-franklin-4tgd4r", "main"]'), github.ref_name)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -211,6 +213,8 @@ jobs:
           Compilação ${{ github.run_number }}, código ${GITHUB_SHA::7}. As provas automáticas passaram no Android 16 e no Windows.
 
           No Android, o app precisa do Android System WebView atualizado. Com um antigo, ele abre, explica o motivo e não abre sites. No Android 14, as provas só cobriram esse caso, porque o emulador traz um WebView antigo.
+
+          As provas do Android usam uma versão para emulador. O arquivo do celular sai do mesmo código, mas aqui só foram conferidos a assinatura, o nome e a versão dele.
 
           \`\`\`
           $(cd saida && sha256sum qoto-teste.apk qoto-teste-windows.exe)

@@ -247,6 +247,7 @@ O que já se sabe que não funciona, ou funciona pela metade. Nada aqui é surpr
 
 **Android**
 
+- Um site pode baixar arquivos sem toque e sem pergunta, até 10 por minuto. O app avisa, mas o arquivo já fica em Downloads. Perguntar antes fica para depois.
 - Um download para se o sistema fechar o app. APK baixado não instala direto: a pessoa abre pelo gerenciador de arquivos.
 - Baixar de novo usa um segundo pedido ao site. Se o arquivo só existia como resposta de um formulário, vem outra coisa ou um erro.
 - Um arquivo que o próprio site monta (`blob:`) não baixa quando a regra de segurança do site proíbe. O app avisa.
@@ -264,13 +265,14 @@ O que já se sabe que não funciona, ou funciona pela metade. Nada aqui é surpr
 
 **Windows**
 
+- O mesmo vale para as baixas sem toque, com o limite de 10 por minuto em cada aba. Um programa baixado assim fica marcado como vindo da internet.
 - O filtro de sites perigosos da Microsoft (SmartScreen) fica desligado, porque ligado manda à Microsoft os endereços visitados. O dono ainda decide.
 - O motor não pergunta mais "Manter ou excluir" ao baixar um programa: essa pergunta não aparecia no app, e o download ficava parado para sempre. O arquivo continua marcado como vindo da internet, e o app não o abre direto.
 - Um site não consegue conversar com a janela que ele mesmo abriu (`window.opener`). Alguns logins em janela separada dependem disso.
 - Limpar dados não limpa uma aba anônima que esteja aberta. Senha pedida pelo servidor usa a janela do próprio motor.
 - Os atalhos de teclado só valem com o foco na interface. Em tela cheia, ninguém mostra o nome do site.
 
-**Fora das provas automáticas:** Android 9, vídeo grande, uso sem rede no Windows, e tudo o que só o celular do dono mostra: fluidez, TalkBack, câmera, gestos e login do Google.
+**Fora das provas automáticas:** o próprio arquivo do celular, porque as provas usam uma versão para emulador feita do mesmo código, Android 9, vídeo grande, uso sem rede no Windows, e tudo o que só o celular do dono mostra: fluidez, TalkBack, câmera, gestos e login do Google.
 
 ## Fase 0 em detalhe
 

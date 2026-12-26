@@ -57,6 +57,7 @@ Novos ou mudados:
 | `baixa_cancelar`, `baixa_abrir` | `id` | `{}`. `baixa_abrir` abre o arquivo pronto no programa do sistema |
 | `motor_atualizar` | | `{}`. Abre a página do WebView na Play Store |
 | `barra_do_sistema` | `escura` | `{}`. `true` quando o fundo atrás do relógio é escuro: os ícones do sistema ficam claros. Antes da primeira chamada, seguem o tema do aparelho. No Windows não faz nada |
+| `esconder_miniatura` | `sim` | `{}`. `true` enquanto a interface mostra algo anônimo que não é a página: a grade com aba anônima ou o início anônimo. A miniatura dos apps recentes fica em branco. Com página anônima na frente, o plugin já faz isso sozinho. No Windows não faz nada |
 
 Só para o Rust do `app/`, sem comando para a interface, porque levam caminho de arquivo:
 
@@ -74,7 +75,7 @@ Só para o Rust do `app/`, sem comando para a interface, porque levam caminho de
 
 ## Eventos do plugin (canal de `ouvir`, sempre com `tipo`)
 
-`ouvir` devolve as margens mais `ativa` e `lista` (números das abas). Se `lista` não vier vazia, a interface só recarregou e as abas continuam vivas: não restaure de `abas_ler`. Logo depois chega um `pagina` de cada aba.
+`ouvir` devolve as margens mais `ativa` e `lista` (números das abas, na ordem em que abriram). Se `lista` não vier vazia, a interface recomeçou e essas abas continuam vivas. As que a pessoa ainda não abriu só existem no banco: espere o `pagina` que chega de cada aba viva, junte com `abas_ler` e só então chame `abas_guardar`, que troca a lista inteira.
 
 | `tipo` | Campos |
 |---|---|

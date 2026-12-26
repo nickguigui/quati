@@ -5,6 +5,7 @@ import { abas } from '../estado/abas'
 import { avisarErro } from '../estado/avisos'
 import { maquina, semProtocolo } from '../estado/endereco'
 import type { Modulo } from '../estado/funcoes'
+import { sessao } from '../estado/sessao'
 import { aberto, abrirTela } from '../estado/tela'
 import { Apagar, Buscar, Fechar, Historico } from '../marca/icones'
 import { BotaoIcone } from '../pecas/Botao'
@@ -19,12 +20,28 @@ import { dia, hora, useT } from '../textos'
 
 /** Anota cada página que terminou de abrir. A anônima e a do aparelho ficam de fora. */
 function ligar() {
-  // As que já estavam abertas foram vistas antes de a função ligar. As que ainda vão abrir contam.
-  let vistas = new Map(abas.ler().lista.filter((a) => a.nativa && !a.carregando).map((a) => [a.id, a.url]))
+  let ligada = true
+  let parar = () => {}
+  // Se a tela foi refeita, é só pela resposta do motor que se sabe quais abas continuaram abertas.
+  void sessao.motor.catch(() => {}).then(() => ligada && (parar = anotar()))
+  return () => {
+    ligada = false
+    parar()
+  }
+}
+
+function anotar() {
+  // As que já estavam abertas foram vistas antes de a função ligar. As que ainda vão abrir contam. Com a
+  // tela refeita, a página da frente carrega de novo, mas a visita é a de antes.
+  const abertas = abas.ler().lista.filter((a) => a.nativa && (sessao.viva || !a.carregando))
+  let vistas = new Map(abertas.map((a) => [a.id, a.url]))
+  /** As que continuaram abertas, até o motor contar o endereço delas. */
+  const caladas = new Set(abertas.filter((a) => !a.contou).map((a) => a.id))
   return abas.ouvir(() => {
     const { lista } = abas.ler()
     vistas = new Map([...vistas].filter(([id]) => lista.some((a) => a.id === id)))
     for (const a of lista) {
+      if (a.contou && caladas.delete(a.id)) vistas.set(a.id, a.url)
       if (!a.nativa || a.carregando || a.anonima || a.arquivo !== null || a.erro || !/^https?:/.test(a.url) || vistas.get(a.id) === a.url) continue
       vistas.set(a.id, a.url)
       app.historicoRegistrar(a.url, a.titulo || semProtocolo(a.url)).catch(() => {})

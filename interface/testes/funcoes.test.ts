@@ -127,7 +127,7 @@ describe('ligar e desligar', () => {
 describe('histórico', () => {
   it('anota a aba da última sessão quando ela abre, e não a que já estava aberta', async () => {
     await abrir('https://antes.exemplo/')
-    const [dormindo] = app.abas.devolverAbas([{ url: 'https://ontem.exemplo/', titulo: 'Ontem' }])
+    const [dormindo] = app.abas.devolverAbas([{ url: 'https://ontem.exemplo/', titulo: 'Ontem', ativa: false }], [], null)
     await app.funcoes.ligarFuncao('historico', true)
     await assentar()
     app.abas.mostrar(dormindo!.id)
@@ -135,6 +135,62 @@ describe('histórico', () => {
     app.eventos.repartir({ tipo: 'pagina', aba: app.abas.achar(dormindo!.id)!.nativa, url: 'https://ontem.exemplo/', titulo: 'Ontem', carregando: false })
     await assentar()
     expect(motor.de('historico_registrar')).toEqual([{ url: 'https://ontem.exemplo/', titulo: 'Ontem' }])
+  })
+
+  describe('com a tela refeita', () => {
+    const contar = (aba: number, url: string, carregando = false) => app.eventos.repartir({ tipo: 'pagina', aba, url, titulo: url, carregando, progresso: carregando ? 0.3 : 1 })
+    const anotadas = () => motor.de('historico_registrar').map((d) => d.url)
+    /** O que `main.tsx` faz quando o motor responde que há abas vivas. */
+    const adotar = (sessao: { viva: boolean }) => {
+      sessao.viva = true
+      app.abas.aoMudarAbas({ tipo: 'abas', ativa: 1, lista: [1, 2, 3] })
+    }
+
+    it.each(['antes', 'depois'])('não anota de novo as abas vivas, com os endereços chegando %s de a função ligar', async (quando) => {
+      const { sessao } = await import('../src/estado/sessao')
+      adotar(sessao)
+      // O Android refaz a página da frente, e ela diz que está carregando.
+      const contarTodas = () => (contar(1, 'https://a.exemplo/', true), contar(2, 'https://b.exemplo/'), contar(3, ''))
+      if (quando === 'antes') contarTodas()
+      await app.funcoes.ligarFuncao('historico', true)
+      await assentar()
+      if (quando === 'depois') contarTodas()
+      contar(1, 'https://a.exemplo/')
+      contar(2, 'https://b.exemplo/')
+      await assentar()
+      expect(anotadas()).toEqual([])
+
+      // Visitas de verdade: um link em cada uma, voltar, uma aba nova, e a janela em branco que ganhou página.
+      contar(1, 'https://a.exemplo/2', true)
+      contar(1, 'https://a.exemplo/2')
+      contar(2, 'https://b.exemplo/2')
+      contar(1, 'https://a.exemplo/')
+      contar(3, 'https://c.exemplo/', true)
+      contar(3, 'https://c.exemplo/')
+      app.eventos.repartir({ tipo: 'abas', ativa: 1, lista: [1, 2, 3, 4] })
+      contar(4, 'https://b.exemplo/')
+      await assentar()
+      expect(anotadas()).toEqual(['https://a.exemplo/2', 'https://b.exemplo/2', 'https://a.exemplo/', 'https://c.exemplo/', 'https://b.exemplo/'])
+      // Recarregar não é outra visita.
+      contar(2, 'https://b.exemplo/2', true)
+      contar(2, 'https://b.exemplo/2')
+      await assentar()
+      expect(anotadas()).toHaveLength(5)
+    })
+
+    it('com o motor atrasado, também não anota de novo', async () => {
+      const { sessao } = await import('../src/estado/sessao')
+      let responder = () => {}
+      sessao.motor = new Promise<void>((ok) => (responder = ok)).then(() => adotar(sessao))
+      await app.funcoes.ligarFuncao('historico', true)
+      await assentar()
+      responder()
+      await assentar()
+      contar(1, 'https://a.exemplo/')
+      contar(1, 'https://a.exemplo/2')
+      await assentar()
+      expect(anotadas()).toEqual(['https://a.exemplo/2'])
+    })
   })
 })
 

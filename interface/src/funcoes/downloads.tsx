@@ -54,12 +54,13 @@ function ligar() {
   }
 }
 
-/** O que o resto da tela precisa saber: quanto falta no todo e quais abas estão ocupadas. */
+/** O que o resto da tela precisa saber: quanto falta no todo, quais abas estão ocupadas e se há algo anônimo. */
 function contar() {
-  const andando = (baixas.ler().lista ?? []).filter((b) => b.estado === 'andando')
+  const lista = baixas.ler().lista ?? []
+  const andando = lista.filter((b) => b.estado === 'andando')
   const medidas = andando.filter((b) => b.total > 0)
   const soma = (campo: 'recebido' | 'total') => medidas.reduce((s, b) => s + b[campo], 0)
-  indicador.mudar({ baixando: !andando.length ? null : medidas.length ? soma('recebido') / soma('total') : 0 })
+  indicador.mudar({ baixando: !andando.length ? null : medidas.length ? soma('recebido') / soma('total') : 0, anonima: lista.some((b) => b.anonima) })
   const abas = andando.flatMap((b) => b.aba ?? [])
   if (abas.join() !== indicador.ler().abas.join()) indicador.mudar({ abas })
 }
@@ -68,6 +69,7 @@ const abrir = (id: number) => void paginas.baixaAbrir(id).catch(avisarErro)
 const cancelar = (id: number) => void paginas.baixaCancelar(id).catch(() => {})
 function esquecer(id: number) {
   mudar((l) => l.filter((b) => b.id !== id))
+  contar()
   app.baixaEsquecer(id).catch(avisarErro)
 }
 

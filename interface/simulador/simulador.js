@@ -335,6 +335,7 @@
     'plugin:paginas|foto': ({ aba: n, largura }) => ({ foto: n === ativa ? foto(aba(n), largura) : '' }),
     'plugin:paginas|responder': (r) => void (pedidos.delete(r.pedido), sim.respostas.push(r)),
     'plugin:paginas|barra_do_sistema': () => ({}),
+    'plugin:paginas|esconder_miniatura': () => ({}),
     'plugin:paginas|layout': (b) => ((barras = b), arrumar()),
     'plugin:paginas|areas': ({ retangulos }) => void (areas = retangulos),
     'plugin:paginas|menu_abrir': ({ tecnica }) => {

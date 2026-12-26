@@ -28,6 +28,7 @@ permissions = [
   "allow-baixa-abrir",
   "allow-motor-atualizar",
   "allow-barra-do-sistema",
+  "allow-esconder-miniatura",
 ]
 
 [[set]]

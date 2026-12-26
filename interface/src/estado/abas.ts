@@ -5,18 +5,21 @@
 
 import { app } from '../ponte/app'
 import { paginas } from '../ponte/paginas'
-import type { EventoPagina, Evento } from '../ponte/tipos'
+import type { AbaGuardada, EventoPagina, Evento } from '../ponte/tipos'
 import { avisar, avisarErro } from './avisos'
 import { criarFila } from './fila'
 import { funcaoLigada } from './ligadas'
 import { criarLoja, usar } from './loja'
 import { aberto } from './tela'
 import { maquina } from './endereco'
+import { comoNoBanco, resumo, type Nota } from './nota'
 
 export type Aba = {
   id: number
   /** 0: ainda não foi aberta no motor nesta sessão, ou a página caiu. */
   nativa: number
+  /** O motor já falou dela. Uma janela em branco fala, mas não tem endereço para contar. */
+  contou: boolean
   url: string
   titulo: string
   podeVoltar: boolean
@@ -50,7 +53,7 @@ export const abas = criarLoja<Abas>({ lista: [], atual: 0, vista: 'inicio', inic
 
 let proximo = 1
 const nova = (parte: Partial<Aba>): Aba => ({
-  id: proximo++, nativa: 0, url: '', titulo: '', podeVoltar: false, podeAvancar: false, carregando: false, progresso: 0, segura: true,
+  id: proximo++, nativa: 0, contou: false, url: '', titulo: '', podeVoltar: false, podeAvancar: false, carregando: false, progresso: 0, segura: true,
   anonima: false, som: false, erro: null, caida: false, suspensa: false, arquivo: null, icone: null, usadaEm: Date.now(), ...parte,
 })
 
@@ -355,6 +358,7 @@ export function aoMudarPagina(e: EventoPagina) {
   if (!aba) return
   soltas.delete(e.aba)
   mudarAba(aba.id, {
+    contou: true,
     url: e.url || aba.url,
     titulo: e.titulo ?? (e.url === aba.url ? aba.titulo : ''),
     podeVoltar: e.podeVoltar ?? aba.podeVoltar,
@@ -410,11 +414,41 @@ export function aoCair({ aba: nativa }: Extract<Evento, { tipo: 'caiu' }>) {
   sincronizar()
 }
 
-/** As abas da última vez voltam sem abrir a página: ela só carrega quando a pessoa toca. */
-export function devolverAbas(guardadas: { url: string; titulo: string }[]) {
-  const ja = new Set(abas.ler().lista.map((a) => a.url))
-  const novas = guardadas.filter((g) => !ja.has(g.url)).map(({ url, titulo }) => nova({ url, titulo, segura: url.startsWith('https:'), usadaEm: 0 }))
-  if (novas.length) abas.mudar({ lista: [...novas, ...abas.ler().lista] })
-  return novas
-}
+export const guardavel = (a: Aba) => !a.anonima && a.arquivo === null && /^https?:/.test(a.url)
 
+/**
+ * As guardadas voltam sem abrir a página: ela só carrega quando a pessoa toca. Devolve a aba de cada uma.
+ *
+ * `eram` são as que já estavam abertas, com o primeiro endereço de cada uma. Elas tomam o lugar da guardada
+ * que lhes cabe, uma por uma: duas abas podem ter o mesmo endereço. A que a pessoa fechou no meio do caminho
+ * leva a dela junto. A nota diz qual é qual; sem ela, sobra casar pelo endereço, e o que não casa vai para o fim.
+ */
+export function devolverAbas(guardadas: readonly AbaGuardada[], eram: readonly Aba[], nota: Nota | null) {
+  const { lista, atual } = abas.ler()
+  // Uma nota de outra hora trocaria uma aba por outra.
+  const ordem = nota?.banco === resumo(guardadas) ? nota.ordem : guardadas.map(() => 0)
+  const anotada = (n: number) => eram.find((a) => a.nativa && a.nativa === n)
+  const donas = ordem.filter((n) => n >= 0).map(anotada)
+  const livres = new Set(eram.filter((a) => guardavel(a) && !ordem.some((n) => n && Math.abs(n) === a.nativa)))
+  const casar = (i: number, serve: (a: Aba) => boolean) => {
+    const dona = [...livres].find((a) => serve(a) && comoNoBanco(a.url) === comoNoBanco(guardadas[i]!.url))
+    if (donas[i] || !dona) return
+    donas[i] = dona
+    livres.delete(dona)
+  }
+  // Entre duas iguais, a que está na frente é a que o banco diz que estava.
+  guardadas.forEach((g, i) => g.ativa && casar(i, (a) => a.id === atual))
+  guardadas.forEach((_, i) => casar(i, () => true))
+
+  const agora = (era?: Aba) => era && lista.find((a) => a.id === era.id)
+  const devolvidas = guardadas.map(({ url, titulo }, i) => {
+    if (!donas[i]) return nova({ url, titulo, segura: url.startsWith('https:'), usadaEm: 0 })
+    const aba = agora(donas[i])
+    return aba && !aba.url ? { ...aba, url, titulo } : aba
+  })
+  let i = 0
+  const juntas = ordem.flatMap((n) => (n < 0 ? agora(anotada(-n)) : devolvidas[i++]) ?? [])
+  const ja = new Set(juntas.map((a) => a.id))
+  abas.mudar({ lista: [...juntas, ...lista.filter((a) => !ja.has(a.id))] })
+  return devolvidas
+}

@@ -8,6 +8,7 @@ import { avisar } from './estado/avisos'
 import { comecarConfig } from './estado/config'
 import { repartir } from './estado/eventos'
 import { comecarFuncoes } from './estado/funcoes'
+import { rasgarNota } from './estado/nota'
 import { sessao } from './estado/sessao'
 import { comecarTela, lembrarToques, mudarMargens } from './estado/tela'
 import { app } from './ponte/app'
@@ -22,15 +23,16 @@ async function comecar() {
   lembrarToques()
   ouvirTeclado()
   ouvirMotor()
+  sessao.motor = paginas.ouvir(repartir).then(({ ativa, lista, ...margens }) => {
+    mudarMargens(margens)
+    if (!lista?.length) return rasgarNota()
+    sessao.viva = true
+    aoMudarAbas({ tipo: 'abas', ativa, lista })
+  })
   await semTravar(
     Promise.all([
       comecarConfig(),
-      paginas.ouvir(repartir).then(({ ativa, lista, ...margens }) => {
-        mudarMargens(margens)
-        if (!lista?.length) return
-        sessao.viva = true
-        aoMudarAbas({ tipo: 'abas', ativa, lista })
-      }),
+      sessao.motor,
       paginas.informacoes().then((i) => (sessao.reabriu = !!i.reabriu)),
     ]),
   )

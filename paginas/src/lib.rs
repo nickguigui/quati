@@ -75,6 +75,7 @@ pub fn init<R: Runtime>(locais: Locais) -> TauriPlugin<R, serde_json::Value> {
             comandos::baixa_abrir,
             comandos::motor_atualizar,
             comandos::barra_do_sistema,
+            comandos::esconder_miniatura,
             #[cfg(feature = "prova")]
             comandos::avaliar,
             #[cfg(feature = "prova")]

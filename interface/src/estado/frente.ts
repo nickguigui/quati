@@ -12,6 +12,7 @@ import { paginas } from '../ponte/paginas'
 import type { Retangulo } from '../ponte/tipos'
 import { abaAtual, abas, estaAnonimo, motorEmDia, segurarSite, sincronizar, siteNoMotor } from './abas'
 import { soOMaisNovo } from './fila'
+import { indicador } from './indicador'
 import { criarLoja, usar } from './loja'
 import { aberto, alturaDasBarras, SITES_NA_FRENTE, tela } from './tela'
 
@@ -143,6 +144,19 @@ function acertarBarra() {
 }
 if (!SITES_NA_FRENTE) ESCURO.addEventListener('change', acertarBarra)
 
+const mandarMiniatura = soOMaisNovo((sim: boolean) => paginas.esconderMiniatura(sim))
+let ultimaMiniatura: boolean | null = null
+
+/** A lista de apps recentes guarda uma foto da tela, e o que é anônimo não pode ficar nela. */
+function acertarMiniatura() {
+  const { grade, tela } = aberto.ler()
+  const e = abas.ler()
+  const sim = estaAnonimo(e) || (grade && e.lista.some((a) => a.anonima)) || (tela === 'downloads' && indicador.ler().anonima)
+  if (sim === ultimaMiniatura) return
+  ultimaMiniatura = sim
+  void mandarMiniatura(sim)
+}
+
 const TELA_TODA: Retangulo[] = [[0, 0, 10000, 10000]]
 
 function acertar() {
@@ -163,6 +177,7 @@ function acertar() {
   }
   if (SITES_NA_FRENTE) return
   acertarBarra()
+  acertarMiniatura()
 
   const { margens: m, largura, altura } = t
   const fundo = Math.max(m.baixo, m.teclado) + barras.baixo
@@ -187,6 +202,8 @@ export function Frente() {
   usar(abas, (e) => e)
   usar(frente, (f) => f)
   usar(aberto, (a) => a.tela)
+  usar(aberto, (a) => a.grade)
+  usar(indicador, (i) => i.anonima)
   useLayoutEffect(acertar)
   return null
 }

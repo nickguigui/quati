@@ -127,6 +127,12 @@ pub async fn barra_do_sistema<R: Runtime>(app: AppHandle<R>, escura: bool) -> Re
     mandar(app, "barraDoSistema", json!({ "escura": escura })).await
 }
 
+/// A página anônima o plugin já esconde dos apps recentes. A grade e o início anônimos, só a interface vê.
+#[command]
+pub async fn esconder_miniatura<R: Runtime>(app: AppHandle<R>, sim: bool) -> Resultado<Value> {
+    mandar(app, "esconderMiniatura", json!({ "sim": sim })).await
+}
+
 #[command]
 pub async fn recarregar<R: Runtime>(app: AppHandle<R>, aba: u32) -> Resultado<Value> {
     mandar(app, "recarregar", json!({ "aba": aba })).await
