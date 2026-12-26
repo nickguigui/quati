@@ -1,6 +1,7 @@
 // Mede os quadros das animações de verdade, no aparelho da pessoa. Fica tudo na página: nada é enviado.
 
 import { motor } from './motor'
+import { nitidez } from './poupar'
 import { agora, mudar } from './preferencias'
 
 /** Uma animação é medida por este tempo, a partir do toque. */
@@ -51,15 +52,23 @@ export async function momento(nome: string, janela: number | Promise<unknown> = 
   const chave = fase === 'montando' ? nome : `${nome} (${fase})`
   const m = medidas.get(chave) ?? { vezes: 0, fps: 0, pior: 0 }
   medidas.set(chave, { vezes: m.vezes + 1, fps: (m.fps * m.vezes + fps) / (m.vezes + 1), pior: Math.max(m.pior, pior) })
-  if (fase !== 'vidro' || vidro !== 'auto' || agora().fase !== 'vidro') return
+  if (fase !== 'vidro' || agora().fase !== 'vidro') return
 
   // Ruim é a animação inteira aos trancos (menos de 60% de 60 quadros, ou 40% em tela mais rápida) ou
-  // uma parada longa. Um quadro atrasado sozinho não conta. Duas vezes ruim, sem uma boa que compense, troca.
+  // uma parada longa. Um quadro atrasado sozinho não conta. Duas vezes ruim, sem uma boa que compense, o
+  // vidro perde nitidez enquanto se mexe. Se nem assim der, troca.
   const atrasados = passos.filter((p) => p > 1700 / taxa).length
   const ruim = (atrasados >= 4 && fps < Math.max(0.6 * Math.min(taxa, 60), 0.4 * taxa)) || pior > 350
   ruins = ruim ? ruins + 1 : Math.max(0, ruins - 1)
   if (ruins < 2) return
+  if (nitidez.degrau < nitidez.ultimo) {
+    nitidez.degrau++
+    ruins = 1
+    return
+  }
   ruins = 0
+  // Quem escolheu o vidro à mão fica com ele.
+  if (vidro !== 'auto') return
   mudar({ vidro: 'nao', troca: `${nome}, ${Math.round(fps)} q/s, pior ${Math.round(pior)} ms` })
 }
 
@@ -69,11 +78,12 @@ export function relatorio() {
   const p = agora()
   const escolha = { auto: 'automático', sim: 'escolha da pessoa', nao: p.troca ? 'troca automática' : 'escolha da pessoa' }[p.vidro]
   return [
-    'Quati, amostra do vidro 3',
+    'Qoto, amostra do vidro 3',
     `Placa: ${motor.placa}`,
     `Tela: ${taxa} Hz, densidade ${devicePixelRatio.toFixed(2).replace('.', ',')}`,
     `Estilo: ${p.fase === 'vidro' ? 'vidro' : 'simples'} (${escolha}${p.semVidro ? `, sem vidro: ${p.semVidro}` : ''})`,
     `Troca: ${p.troca || 'não houve'}`,
+    `Pontos do vidro ao mexer: ${nitidez.pontos().toFixed(1).replace('.', ',')}`,
     `Tela pronta: ${segundos(marcos.tela)}. Vidro na tela: ${segundos(marcos.vidro)}. Preparo: ${segundos(motor.preparo)}`,
     'Momento: quadros por segundo, pior quadro, vezes',
     ...[...medidas].map(([nome, m]) => `${nome}: ${Math.round(m.fps)}, ${Math.round(m.pior)} ms, ${m.vezes}x`),

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import * as I from './icones'
 import { COMECO, abaAtiva, andar, paginaDaAba, type Camada, type Navegacao, type Pagina, type Passo } from './navegacao'
 import type { ItemDoMenu, Pecas } from './pecas'
@@ -45,11 +45,11 @@ export function App() {
  * As barras da tela inicial em um dos dois estilos. Enquanto o vidro é desenhado pela primeira vez, o
  * conjunto dele fica escondido, sem toque, e o vidro não enxerga as barras simples que estão no lugar.
  */
-function Conjunto({ oculto, ...barras }: Omit<PropsDasBarras, 'parte'> & { oculto?: boolean }) {
+function Conjunto({ oculto, ...barras }: Omit<PropsDasBarras, 'parte'>) {
   return (
     <div className="conjunto" data-oculto={oculto || undefined} inert={oculto || undefined} data-glass-skip={barras.P === simples ? '' : undefined}>
-      <Barras {...barras} parte="topo" />
-      {!barras.deitado && <Barras {...barras} parte="baixo" />}
+      <Barras {...barras} oculto={oculto} parte="topo" />
+      {!barras.deitado && <Barras {...barras} oculto={oculto} parte="baixo" />}
     </div>
   )
 }
@@ -101,7 +101,7 @@ function Medidas({ fechar }: { fechar: () => void }) {
 
 const medirTela = () => ({ w: document.documentElement.clientWidth, h: document.documentElement.clientHeight })
 
-/** Só o nome e o fundo: o rabo do quati, que atravessa a tela e afina até a ponta. */
+/** Só o nome e o fundo: o rabo listrado, que atravessa a tela e afina até a ponta. */
 const Inicio = memo(function Inicio({ deitado }: { deitado: boolean }) {
   const [tela, setTela] = useState(medirTela)
   useLayoutEffect(() => {
@@ -143,88 +143,119 @@ type PropsDasBarras = {
   deitado: boolean
   /** Se esta é a barra em uso: enquanto o site abre, as duas aparecem, e só uma pode abrir menus. */
   naVez: boolean
+  oculto?: boolean
   parte: 'topo' | 'baixo'
   recarregar?: () => void
 }
 
 /** Em pé: endereço em cima, botões embaixo. Deitado: tudo em uma linha, para sobrar altura. */
-function Barras({ P, nav, ir, voltar, deitado, naVez, parte, recarregar }: PropsDasBarras) {
+function Barras({ P, nav, ir, voltar, deitado, naVez, oculto, parte, recarregar }: PropsDasBarras) {
   const preferencias = usePreferencias()
+  const { abas, ativa } = nav
   const aba = abaAtiva(nav)
   const pagina = paginaDaAba(aba)
-  const noInicio = pagina === 'inicio'
   const lado = deitado ? 'bottom' : 'top'
-  const camada = (qual: Camada) => ({ aberto: naVez && nav.camada === qual, aoMudar: (aberta: boolean) => ir({ tipo: 'camada', qual, aberta }) })
+  const aberta = oculto ? preferencias.ensaio : naVez ? nav.camada : null
+  const aoAbrir = useMemo(() => {
+    // No ensaio, ninguém abriu nada: o que o menu escondido avisa não vale.
+    const abrir = (qual: Camada) => (aberta: boolean) => oculto || ir({ tipo: 'camada', qual, aberta })
+    return { abas: abrir('abas'), menu: abrir('menu'), ajustes: abrir('ajustes') }
+  }, [ir, oculto])
 
-  const botoes = (
-    <P.Botoes
-      nome="Navegação"
-      acoes={[
-        { nome: 'Voltar', icone: <I.Voltar />, aoTocar: voltar, desligada: aba.posicao === 0 },
-        { nome: 'Avançar', icone: <I.Avancar />, aoTocar: () => ir({ tipo: 'avancar' }), desligada: aba.posicao === aba.historico.length - 1 },
-        { nome: 'Início', icone: <I.Inicio />, aoTocar: () => ir({ tipo: 'inicio' }) },
-      ]}
-    />
+  // Cada peça só é refeita quando algo dela muda. Abrir o menu não passa pelo campo nem pelos botões.
+  const noFim = aba.posicao === aba.historico.length - 1
+  const noComeco = aba.posicao === 0
+  const botoes = useMemo(
+    () => (
+      <P.Botoes
+        nome="Navegação"
+        acoes={[
+          { nome: 'Voltar', icone: <I.Voltar />, aoTocar: voltar, desligada: noComeco },
+          { nome: 'Avançar', icone: <I.Avancar />, aoTocar: () => ir({ tipo: 'avancar' }), desligada: noFim },
+          { nome: 'Início', icone: <I.Inicio />, aoTocar: () => ir({ tipo: 'inicio' }) },
+        ]}
+      />
+    ),
+    [P, ir, voltar, noComeco, noFim],
+  )
+  const campo = useMemo(
+    () => <P.Campo valor={pagina === 'inicio' ? '' : siteDe(pagina).endereco} aoEnviar={(texto) => ir({ tipo: 'abrir', pagina: paginaDe(texto) })} />,
+    [P, ir, pagina],
   )
 
-  const nomeDaAba = (p: Pagina) => (p === 'inicio' ? 'Início' : siteDe(p).nome)
-  const itensDasAbas: ItemDoMenu[] = [
-    {
-      tipo: 'escolha',
-      titulo: 'Abas abertas',
-      valor: String(nav.ativa),
-      opcoes: nav.abas.map((a) => ({ valor: String(a.id), nome: nomeDaAba(paginaDaAba(a)) })),
-      aoMudar: (id) => ir({ tipo: 'trocar', id: Number(id) }),
-    },
-    { tipo: 'linha' },
-    { tipo: 'acao', nome: 'Nova aba', icone: <I.Mais />, aoEscolher: () => ir({ tipo: 'nova' }) },
-    ...(nav.abas.length > 1 ? [{ tipo: 'acao', nome: 'Fechar esta aba', icone: <I.Fechar />, aoEscolher: () => ir({ tipo: 'fechar' }) } as const] : []),
-  ]
-  const itensDoMenu: ItemDoMenu[] = [
-    { tipo: 'acao', nome: 'Nova aba', icone: <I.Mais />, aoEscolher: () => ir({ tipo: 'nova' }) },
-    ...(recarregar ? [{ tipo: 'acao', nome: 'Recarregar', icone: <I.Recarregar />, aoEscolher: recarregar } as const] : []),
-    { tipo: 'linha' },
-    { tipo: 'marca', nome: 'Tema escuro', icone: <I.Lua />, ligado: preferencias.tema === 'escuro', aoMudar: mudarTema },
-    {
-      tipo: 'marca',
-      nome: 'Versão simples',
-      icone: <I.Simples />,
-      ligado: !querVidro(preferencias),
-      desligado: soSimples(preferencias),
-      aoMudar: (simples) => {
-        // O estilo só troca com o menu já fechado.
-        camada('menu').aoMudar(false)
-        escolherVidro(!simples)
+  const abasAbertas = aberta === 'abas'
+  const menuDeAbas = useMemo(() => {
+    const itens: ItemDoMenu[] = [
+      {
+        tipo: 'escolha',
+        titulo: 'Abas abertas',
+        valor: String(ativa),
+        opcoes: abas.map((a) => {
+          const p = paginaDaAba(a)
+          return { valor: String(a.id), nome: p === 'inicio' ? 'Início' : siteDe(p).nome }
+        }),
+        aoMudar: (id) => ir({ tipo: 'trocar', id: Number(id) }),
       },
-    },
-    // Espera o menu devolver o foco ao botão dele; senão o painel fecharia ao perder o foco.
-    { tipo: 'acao', nome: 'Ajustes', icone: <I.Ajustes />, aoEscolher: () => setTimeout(() => ir({ tipo: 'camada', qual: 'ajustes', aberta: true }), 120) },
-    {
-      tipo: 'acao',
-      nome: 'Copiar medidas',
-      icone: <I.Copiar />,
-      aoEscolher: async () => {
-        if (await copiar(relatorio())) mudar({ aviso: 'Medidas copiadas.' })
-        else ir({ tipo: 'camada', qual: 'medidas', aberta: true })
-      },
-    },
-  ]
+      { tipo: 'linha' },
+      { tipo: 'acao', nome: 'Nova aba', icone: <I.Mais />, aoEscolher: () => ir({ tipo: 'nova' }) },
+      ...(abas.length > 1 ? [{ tipo: 'acao', nome: 'Fechar esta aba', icone: <I.Fechar />, aoEscolher: () => ir({ tipo: 'fechar' }) } as const] : []),
+    ]
+    return (
+      <P.Menu nome={`Abas: ${abas.length}`} lado={lado} aberto={abasAbertas} aoMudar={aoAbrir.abas} itens={itens}>
+        <span className="conta">{abas.length}</span>
+      </P.Menu>
+    )
+  }, [P, ir, lado, abas, ativa, abasAbertas, aoAbrir])
 
-  const campo = <P.Campo valor={noInicio ? '' : siteDe(pagina).endereco} aoEnviar={(texto) => ir({ tipo: 'abrir', pagina: paginaDe(texto) })} />
-  const abas = (
-    <P.Menu nome={`Abas: ${nav.abas.length}`} lado={lado} {...camada('abas')} itens={itensDasAbas}>
-      <span className="conta">{nav.abas.length}</span>
-    </P.Menu>
-  )
-  const menu = (
-    <P.Menu nome="Menu" lado={lado} {...camada('menu')} itens={itensDoMenu}>
-      <I.Menu />
-    </P.Menu>
-  )
-  const ajustes = (
-    <P.Painel nome="Ajustes" {...camada('ajustes')} icone={<I.Ajustes />}>
-      <LinhasDeAjustes />
-    </P.Painel>
+  const menuAberto = aberta === 'menu'
+  const escuro = preferencias.tema === 'escuro'
+  const semVidro = !querVidro(preferencias)
+  const presoNoSimples = soSimples(preferencias)
+  const menu = useMemo(() => {
+    const itens: ItemDoMenu[] = [
+      { tipo: 'acao', nome: 'Nova aba', icone: <I.Mais />, aoEscolher: () => ir({ tipo: 'nova' }) },
+      ...(recarregar ? [{ tipo: 'acao', nome: 'Recarregar', icone: <I.Recarregar />, aoEscolher: recarregar } as const] : []),
+      { tipo: 'linha' },
+      { tipo: 'marca', nome: 'Tema escuro', icone: <I.Lua />, ligado: escuro, aoMudar: mudarTema },
+      {
+        tipo: 'marca',
+        nome: 'Versão simples',
+        icone: <I.Simples />,
+        ligado: semVidro,
+        desligado: presoNoSimples,
+        aoMudar: (simples) => {
+          // O estilo só troca com o menu já fechado.
+          aoAbrir.menu(false)
+          escolherVidro(!simples)
+        },
+      },
+      // Espera o menu devolver o foco ao botão dele; senão o painel fecharia ao perder o foco.
+      { tipo: 'acao', nome: 'Ajustes', icone: <I.Ajustes />, aoEscolher: () => setTimeout(() => aoAbrir.ajustes(true), 120) },
+      {
+        tipo: 'acao',
+        nome: 'Copiar medidas',
+        icone: <I.Copiar />,
+        aoEscolher: async () => {
+          if (await copiar(relatorio())) mudar({ aviso: 'Medidas copiadas.' })
+          else ir({ tipo: 'camada', qual: 'medidas', aberta: true })
+        },
+      },
+    ]
+    return (
+      <P.Menu nome="Menu" lado={lado} aberto={menuAberto} aoMudar={aoAbrir.menu} itens={itens}>
+        <I.Menu />
+      </P.Menu>
+    )
+  }, [P, ir, lado, recarregar, escuro, semVidro, presoNoSimples, menuAberto, aoAbrir])
+
+  const ajustesAbertos = aberta === 'ajustes'
+  const ajustes = useMemo(
+    () => (
+      <P.Painel nome="Ajustes" aberto={ajustesAbertos} aoMudar={aoAbrir.ajustes} icone={<I.Ajustes />}>
+        <LinhasDeAjustes />
+      </P.Painel>
+    ),
+    [P, ajustesAbertos, aoAbrir],
   )
 
   if (deitado)
@@ -232,7 +263,7 @@ function Barras({ P, nav, ir, voltar, deitado, naVez, parte, recarregar }: Props
       <div className="barra barra-topo">
         {botoes}
         {campo}
-        {abas}
+        {menuDeAbas}
         {menu}
         {ajustes}
       </div>
@@ -247,7 +278,7 @@ function Barras({ P, nav, ir, voltar, deitado, naVez, parte, recarregar }: Props
   return (
     <div className="barra barra-baixo">
       {botoes}
-      {abas}
+      {menuDeAbas}
       {menu}
     </div>
   )

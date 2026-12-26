@@ -1,5 +1,6 @@
 // O conjunto de vidro. Só usa os componentes de `components/liquid-glass`, que não são alterados:
-// aqui entram apenas propriedades previstas e classes de tamanho.
+// aqui entram apenas propriedades previstas e classes de tamanho. Os menus e o painel ficam montados, fechados,
+// para o toque só ter de abrir.
 
 import { useEffect, useState } from 'react'
 import { GlassButtonGroup, GlassButtonGroupItem } from '@/components/liquid-glass/glass-button-group'
@@ -75,7 +76,7 @@ export const vidro: Pecas = {
       <GlassMenuTrigger aria-label={nome} className="w-12 px-0">
         {children}
       </GlassMenuTrigger>
-      <GlassMenuContent side={lado} align="end" className="min-w-60">
+      <GlassMenuContent keepMounted side={lado} align="end" className="min-w-60">
         {itens.map((item, i) => {
           if (item.tipo === 'linha') return <GlassMenuSeparator key={i} />
           if (item.tipo === 'escolha')
@@ -114,7 +115,7 @@ export const vidro: Pecas = {
       <GlassPopoverTrigger aria-label={nome} className="w-12 px-0">
         {icone}
       </GlassPopoverTrigger>
-      <GlassPopoverContent over="edge" align="end" className="w-[21.5rem]">
+      <GlassPopoverContent keepMounted over="edge" align="end" className="w-[21.5rem]">
         <GlassPopoverTitle>{nome}</GlassPopoverTitle>
         {children}
       </GlassPopoverContent>

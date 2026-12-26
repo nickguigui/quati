@@ -1,4 +1,4 @@
-// O desenho do rabo do quati: anéis largos, em leque, como um rabo que faz a curva.
+// O desenho do rabo listrado: anéis largos, em leque, como um rabo que faz a curva.
 
 export type Tom = 'palha' | 'cafe' | 'ruivo' | 'creme'
 /** A ordem das cores do rabo, a partir do nome. */
@@ -52,35 +52,4 @@ export function bordasDoRabo(comeco: number, fim: number, medio: number) {
   const base = (fim - comeco) / quantos
   let p = comeco
   return Array.from({ length: quantos }, (_, i) => (p += base * (1.3 - (0.6 * i) / (quantos - 1))))
-}
-
-/** O rabo do logo: sai do Q, passa por baixo de "uati" e levanta a ponta. */
-export function raboDoLogo(pontos: [number, number][], grosso: number, fino: number, quantos: number) {
-  const [p0, p1, p2, p3] = pontos
-  const em = (t: number) => {
-    const u = 1 - t
-    const peso = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]
-    const x = peso[0] * p0[0] + peso[1] * p1[0] + peso[2] * p2[0] + peso[3] * p3[0]
-    const y = peso[0] * p0[1] + peso[1] * p1[1] + peso[2] * p2[1] + peso[3] * p3[1]
-    const dx = 3 * u * u * (p1[0] - p0[0]) + 6 * u * t * (p2[0] - p1[0]) + 3 * t * t * (p3[0] - p2[0])
-    const dy = 3 * u * u * (p1[1] - p0[1]) + 6 * u * t * (p2[1] - p1[1]) + 3 * t * t * (p3[1] - p2[1])
-    const c = Math.hypot(dx, dy) || 1
-    const w = (grosso + (fino - grosso) * t) / 2
-    return { x, y, nx: -dy / c, ny: dx / c, tx: dx / c, ty: dy / c, w }
-  }
-  const lado = (t: number, s: number) => {
-    const q = em(t)
-    return `${n(q.x + q.nx * q.w * s)} ${n(q.y + q.ny * q.w * s)}`
-  }
-  const partes: string[] = []
-  for (let i = 0; i < quantos; i++) {
-    const [a, b] = [i / quantos, (i + 1) / quantos]
-    const passos = [0, 0.25, 0.5, 0.75, 1].map((k) => a + (b - a) * k)
-    const fim = em(b)
-    // Cada anel termina em arco, para o rabo parecer redondo.
-    const bico = `Q${n(fim.x + fim.tx * fim.w * 0.9)} ${n(fim.y + fim.ty * fim.w * 0.9)} ${lado(b, -1)}`
-    partes.push(`M${passos.map((t) => lado(t, 1)).join('L')}${bico}L${[...passos].reverse().map((t) => lado(t, -1)).join('L')}Z`)
-  }
-  // Do último para o primeiro: o arco de cada um cobre o começo do seguinte.
-  return partes.reverse()
 }

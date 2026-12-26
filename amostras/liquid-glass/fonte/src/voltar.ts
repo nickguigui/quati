@@ -1,10 +1,10 @@
 // O Voltar do Android. O histórico do navegador guarda um passo para cada coisa que o Voltar desfaz:
 // a camada aberta e as páginas para trás. Nunca passa endereço: em file:// e content:// isso dá erro.
 
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { passosParaTras, type Navegacao, type Passo } from './navegacao'
 
-const lido = () => (history.state as { quati?: number } | null)?.quati ?? 0
+const lido = () => (history.state as { passo?: number } | null)?.passo ?? 0
 
 /**
  * Mantém o histórico com a mesma quantidade de passos que a tela tem. Os passos entram na hora, dentro
@@ -18,7 +18,7 @@ export function useVoltar(nav: Navegacao, ir: (passo: Passo) => void) {
   const acertar = () => {
     if (eu.alvo >= 0 || !eu.funciona) return
     try {
-      while (eu.aqui < eu.quer) history.pushState({ quati: ++eu.aqui }, '')
+      while (eu.aqui < eu.quer) history.pushState({ passo: ++eu.aqui }, '')
     } catch {
       eu.funciona = false
       return
@@ -53,5 +53,5 @@ export function useVoltar(nav: Navegacao, ir: (passo: Passo) => void) {
     return () => removeEventListener('popstate', aoAndar)
   }, [])
 
-  return () => (eu.funciona && eu.aqui > 0 && eu.alvo < 0 ? history.back() : ir({ tipo: 'voltar' }))
+  return useCallback(() => (eu.funciona && eu.aqui > 0 && eu.alvo < 0 ? history.back() : ir({ tipo: 'voltar' })), [eu, ir])
 }

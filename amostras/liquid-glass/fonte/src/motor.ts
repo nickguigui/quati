@@ -4,6 +4,7 @@
 // dele muda: só a tela que ele pede ao navegador é uma que já preparamos.
 
 import { getGlassEngine } from '@/components/liquid-glass/engine'
+import { poupar } from './poupar'
 
 export type SemVidro = 'webgl2' | 'software' | 'demorou'
 
@@ -13,6 +14,7 @@ const espera = (ms: number) => new Promise<void>((f) => setTimeout(f, ms))
 
 export const motor = { placa: 'não informada', preparo: 0, aoPerder: () => {} }
 let gl: WebGL2RenderingContext | null = null
+const aliviados = new WeakSet<object>()
 let pronto: Promise<SemVidro | 'pronto'> | null = null
 
 /** Entrega `tela` no primeiro canvas que `f` criar. */
@@ -148,7 +150,14 @@ function entregarProntos(g: WebGL2RenderingContext, mornos: Map<string, WebGLPro
 export const prepararMotor = (aceitaSoftware: boolean) => (pronto ??= preparar(aceitaSoftware).then((r) => (r === 'pronto' || (pronto = null), r)))
 
 /** Cria o motor do kit. Os componentes usam este mesmo. */
-export const ligarMotor = () => !!gl && !!comTela(gl.canvas, getGlassEngine)
+export function ligarMotor() {
+  const motorDoKit = gl && comTela(gl.canvas, getGlassEngine)
+  if (motorDoKit && !aliviados.has(motorDoKit)) {
+    aliviados.add(motorDoKit)
+    poupar(motorDoKit, gl!.canvas as HTMLCanvasElement)
+  }
+  return !!motorDoKit
+}
 
 /** Devolve a memória da placa. Só com os componentes de vidro fora da tela. */
 export function soltarMotor() {

@@ -19,14 +19,15 @@ addEventListener('scroll', () => (rolou = performance.now()), { capture: true, p
 const parada = () =>
   !document.hidden &&
   performance.now() - Math.max(marcos.toque, rolou) > SOSSEGO &&
-  !document.querySelector('[role=menu], [role=dialog], input:focus') &&
-  ![...document.querySelectorAll<HTMLInputElement>('.casa input')].some((i) => i.value) &&
+  !document.querySelector('[role=menu][data-open], [role=dialog]:is([data-open], .medidas), input:focus') &&
+  ![...document.querySelectorAll<HTMLInputElement>('.casa .campo input')].some((i) => i.value) &&
   !document.getAnimations().some((a) => a.playState === 'running')
 
 let vez = 0
 async function acertar() {
   const minha = ++vez
   const vale = () => vez === minha
+  if (agora().ensaio) mudar({ ensaio: null })
   const sossego = async () => {
     while (vale() && !parada()) await espera(120)
     return vale()
@@ -57,7 +58,14 @@ async function acertar() {
     return vidros.length > 0 && [...vidros].every((v) => v.hasAttribute('data-glass-ready'))
   }
   while (vale() && !desenhadas()) await espera(60)
-  await espera(200)
+  // Abre e fecha o menu e o painel uma vez, escondidos: a primeira abertura é bem mais cara que as outras.
+  for (const ensaio of ['menu', 'ajustes'] as const) {
+    if (!(await sossego())) return
+    mudar({ ensaio })
+    await espera(90)
+    mudar({ ensaio: null })
+  }
+  await espera(450)
   if (!(await sossego())) return
   marcos.vidro ||= performance.now()
   mudar({ fase: 'vidro', aviso: '' })
@@ -69,6 +77,7 @@ export async function reger() {
   // O celular tomou o motor de volta: fica a versão simples, e o vidro é refeito uma vez só.
   let perdas = 0
   motor.aoPerder = () => {
+    if (agora().ensaio) mudar({ ensaio: null })
     if (agora().fase !== 'simples') mudar({ fase: 'simples' })
     if (++perdas > 1 && agora().vidro === 'auto') mudar({ vidro: 'nao', troca: 'a placa desligou o vidro' })
     else void acertar()

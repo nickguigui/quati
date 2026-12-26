@@ -21,7 +21,7 @@
   --font-sans: 'Onest', ui-sans-serif, system-ui, sans-serif;
 }
 
-/* ── Cores: o pelo do quati. Palha, ruivo e café. ───────────────────────── */
+/* ── Cores: palha, ruivo e café, como o rabo do logo. ───────────────────────── */
 
 :root {
   color-scheme: light;
@@ -130,6 +130,10 @@ button {
 .conjunto[data-oculto] {
   opacity: 0;
 }
+/* O menu aberto fica acima da página inteira, fora da transparência do conjunto. */
+.conjunto[data-oculto] [data-glass-popup] {
+  visibility: hidden;
+}
 .inicio {
   /* Nada do que se mexe nas barras refaz a conta do fundo. */
   contain: strict;
@@ -167,40 +171,15 @@ button {
 }
 
 .marca {
-  position: relative;
   display: block;
-  font-size: 58px;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.045em;
-  width: 2.7em;
-  height: 1.16em;
-}
-.marca svg {
-  position: absolute;
-  inset: 0 auto auto 0;
-  width: 2.68em;
+  width: 136px;
   overflow: visible;
 }
-.marca span {
-  position: absolute;
-  left: 0.755em;
-  /* A linha de base do texto na mesma altura da base do Q. */
-  top: -0.05em;
-}
-.anel-escuro {
-  fill: currentColor;
-}
-.anel-claro {
+.anel {
   fill: var(--marca-anel, #d9571f);
 }
-:root[data-theme='dark'] .anel-claro {
+:root[data-theme='dark'] .anel {
   fill: #ff9d5c;
-}
-.marca path {
-  stroke: var(--palha);
-  stroke-width: 2.6;
-  paint-order: stroke;
 }
 
 /* ── Barras ─────────────────────────────────────────────────────────────── */

@@ -12,6 +12,8 @@ export type Preferencias = {
   semVidro: SemVidro | null
   /** O que está na tela. Em `montando`, o vidro é desenhado escondido e quem aparece é a versão simples. */
   fase: 'simples' | 'montando' | 'vidro'
+  /** O que o conjunto de vidro, ainda escondido, abre e fecha uma vez, para o primeiro toque da pessoa já ser rápido. */
+  ensaio: 'menu' | 'ajustes' | null
   aviso: string
 }
 
@@ -25,7 +27,7 @@ const sistema = {
 }
 
 // Só a escolha do estilo fica guardada. Em arquivo aberto por outro aplicativo, guardar pode ser proibido.
-const GAVETA = 'quati-amostra'
+const GAVETA = 'qoto-amostra'
 function guardado(): Partial<Preferencias> {
   try {
     const { vidro, troca } = JSON.parse(localStorage.getItem(GAVETA) ?? '{}')
@@ -42,6 +44,7 @@ let atual: Preferencias = {
   troca: '',
   semVidro: null,
   fase: 'simples',
+  ensaio: null,
   aviso: '',
   ...guardado(),
 }
