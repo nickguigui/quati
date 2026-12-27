@@ -134,8 +134,9 @@ function pintar({ largura, altura, nome, deitado }: Medidas) {
   return { lado, colunas, linhas, caminhos }
 }
 
-export function Desenho({ largura, altura, nome, deitado }: Medidas) {
-  const { lado, colunas, linhas, caminhos } = useMemo(() => pintar({ largura, altura, nome, deitado }), [largura, altura, nome, deitado])
+export function Desenho(medidas: Medidas) {
+  const { largura, altura, nome, deitado } = medidas
+  const { lado, colunas, linhas, caminhos } = useMemo(() => pintar(medidas), [largura, altura, nome, deitado])
   return (
     <svg aria-hidden className="absolute top-0 left-0" width={colunas * lado} height={linhas * lado} viewBox={`0 0 ${colunas} ${linhas}`} shapeRendering="crispEdges">
       {(['sombra', 'corpo', 'anel', 'tinta', 'luz'] as const).map((c) => (

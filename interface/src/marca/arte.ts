@@ -5,13 +5,23 @@ import { useSyncExternalStore, type ComponentType } from 'react'
 import { config } from '../estado/config'
 import type { Estilo } from '../ponte/tipos'
 
-/** `nome` é onde acaba o espaço da `Marca`: a altura dele em pé, a largura deitado. */
-export type Medidas = { largura: number; altura: number; nome: number; deitado: boolean }
+/**
+ * `nome` é onde acaba o espaço da `Marca`: a altura dele em pé, a largura deitado. `marca` é a caixa dela, com
+ * a largura de fábrica.
+ */
+export type Medidas = {
+  largura: number
+  altura: number
+  nome: number
+  deitado: boolean
+  marca: { x: number; y: number; largura: number; altura: number }
+}
 export type Arte = { Desenho: ComponentType<Medidas>; pixels?: Record<string, string> }
 
 const BUSCAR: Partial<Record<Estilo, () => Promise<Arte>>> = {
   console: () => import('./console'),
   pontos: () => import('./pontos'),
+  estudio: () => import('./estudio'),
 }
 
 const guardadas = new Map<Estilo, Arte>()

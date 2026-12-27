@@ -31,15 +31,17 @@ export function Palco({ deitado, margens = { cima: 0, esquerda: 0 }, className, 
     return () => olho.disconnect()
   }, [])
 
+  const recuo = deitado ? margens.esquerda + 20 : 20
   const nome = deitado ? margens.esquerda + Math.min(300, Math.max(212, largura * 0.235)) : margens.cima + 178
 
   return (
     // A posição fica aqui, e não em classe: se o conteúdo mudasse o tamanho da caixa, a medida nunca pararia.
     <div ref={caixa} className={`overflow-hidden ${className}`} style={{ position: 'absolute', inset: 0 }}>
-      {largura > 0 && desenho({ largura, altura, nome, deitado })}
+      {largura > 0 &&
+        desenho({ largura, altura, nome, deitado, marca: { x: recuo, y: (deitado ? altura - 24 : nome - 28) - 52.6, largura: 147, altura: 52.6 } })}
       <div
-        className={`absolute top-0 left-0 flex items-end ${deitado ? 'h-full px-5 pb-6' : 'w-full px-5 pb-7'}`}
-        style={deitado ? { width: nome, paddingLeft: margens.esquerda + 20 } : { height: nome }}
+        className={`absolute top-0 left-0 flex items-end pr-5 ${deitado ? 'h-full pb-6' : 'w-full pb-7'}`}
+        style={{ paddingLeft: recuo, [deitado ? 'width' : 'height']: nome }}
       >
         {children}
       </div>
