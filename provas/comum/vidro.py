@@ -6,6 +6,7 @@ sem ter visto o vidro.
 """
 
 import contextlib
+import statistics
 import time
 
 from .aparencia import escolher, exigir_encaixe
@@ -60,11 +61,17 @@ PECAS = """(() => {
 #: Se o menu aberto é o de vidro.
 MENU_DE_VIDRO = f"!!document.querySelector('{a_vista('[role=menu]')}').closest('[data-vidro]')"
 
-#: Uma linha de pontos no alto do campo de endereço, onde não há letra nem ícone.
+#: Duas linhas de pontos no corpo do campo de endereço, acima e abaixo da letra e do ícone.
 PONTOS = f"""(() => {{
   const r = document.querySelector('{a_vista('[data-campo]')}').getBoundingClientRect();
-  return Array.from({{ length: 40 }}, (_, i) => [(r.left + r.height / 2 + (r.width - r.height) * i / 39) * devicePixelRatio, (r.top + r.height * 0.14) * devicePixelRatio]);
+  return [0.14, 0.86].flatMap((linha) => Array.from({{ length: 40 }}, (_, i) => [(r.left + r.height / 2 + (r.width - r.height) * i / 39) * devicePixelRatio, (r.top + r.height * linha) * devicePixelRatio]));
 }})()"""
+#: Esconde o que o vidro pinta, e só isso, ou o devolve. Termina com a mudança já na tela.
+PINTAR = """((sim) => {
+  window.__sem ??= document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '[data-vidro] canvas { opacity: 0 !important }' }));
+  __sem.disabled = sim;
+  return new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(true))));
+})(%s)"""
 
 
 @contextlib.contextmanager
@@ -95,15 +102,35 @@ def placa(q):
     })()""") or "desconhecida"
 
 
-def cores(q):
-    """Quantas cores há no corpo do campo, na tela de verdade. A versão simples é lisa, e no vidro aparecem as faixas de trás."""
-    q.parada()
+def no_campo(q):
     x, y = q.canto_da_interface()
-    diferentes = []
-    for cor in q.cores_na_tela([(x + a, y + b) for a, b in q.tela.avaliar(PONTOS)]):
-        if all(max(abs(a - b) for a, b in zip(cor, outra)) > 12 for outra in diferentes):
-            diferentes.append(cor)
-    return len(diferentes)
+    return q.cores_na_tela([(x + a, y + b) for a, b in q.tela.avaliar(PONTOS)])
+
+
+def distancia(uma, outra):
+    return max(abs(a - b) for a, b in zip(uma, outra))
+
+
+def varia(q):
+    """Quanto a cor muda de um ponto a outro do corpo do campo, na tela de verdade, de 0 a 255. A versão simples é lisa."""
+    q.parada()
+    cores = no_campo(q)
+    return max(distancia(a, b) for a in cores for b in cores)
+
+
+def ver_pintura(q, quando):
+    """O vidro está na tela de verdade: aparecem nele as faixas de trás, e não é só o fundo sem vidro nenhum por cima."""
+    muda = varia(q)
+    com = no_campo(q)
+    try:
+        q.tela.avaliar(PINTAR % "false")
+        sem = no_campo(q)
+    finally:
+        q.tela.avaliar(PINTAR % "true")
+    pinta = statistics.median(distancia(a, b) for a, b in zip(com, sem))
+    exigir(muda >= 20, f"{quando}: o app diz que o vidro está na tela, e o campo é liso nela: a cor muda {muda} de um ponto a outro")
+    exigir(pinta >= 12, f"{quando}: o app diz que o vidro está na tela, e ela mostra só o fundo: tirar o vidro muda a cor em {pinta}")
+    return f"a cor muda {muda} dentro do campo, e {pinta:.0f} sem o vidro"
 
 
 def ver_vidro(q, quando, prazo=PRAZO):
@@ -150,13 +177,12 @@ def so_na_inicial(q):
     try:
         q.mudar_config(estilo="vidro", vidro="simples")
         so_simples(q, "com Simples")
-        lisa = cores(q)
-        controle(lisa == 1, f"na versão simples, o campo devia ter uma cor só, e tem {lisa}")
+        lisa = varia(q)
+        controle(lisa <= 6, f"na versão simples, o campo devia ser liso, e a cor muda {lisa} de um ponto a outro")
         q.fotografar("vidro-0-simples")
         levou = por(q, vidro="ligado")
-        vidro = cores(q)
         q.fotografar("vidro-1-inicial")
-        exigir(vidro >= 3, f"o app diz que o vidro está na tela, e o campo tem só {vidro} cores nela")
+        vidro = ver_pintura(q, "na tela inicial")
 
         site = q.abrir(A + "/bordas.html")
         so_simples(q, "com um site aberto")
@@ -168,7 +194,7 @@ def so_na_inicial(q):
         q.tocar("button", "barra.inicio")
         exigir(esperar(lambda: q.abas()[0] == 0, 8), "Início não foi para a tela inicial")
         volta = ver_vidro(q, "de volta à tela inicial", 30)
-        exigir(cores(q) >= 3, "de volta à tela inicial, o vidro está sem as faixas de trás")
+        ver_pintura(q, "de volta à tela inicial")
         abrir_menu(q)
         exigir(q.tela.avaliar(MENU_DE_VIDRO), "com o vidro à vista, o menu não é de vidro")
         q.fotografar("vidro-3-menu")
@@ -180,7 +206,7 @@ def so_na_inicial(q):
         parou = nunca_faltou(q, "entre a tela inicial e os sites")["parou"] / 1000
     finally:
         q.mudar_config(vidro="auto")
-    return f"apareceu {levou:.0f} s depois de abrir, com {vidro} cores no campo, e na volta do site em {volta:.1f} s; a maior parada da tela foi de {parou:.1f} s"
+    return f"apareceu {levou:.0f} s depois de abrir, e na volta do site em {volta:.1f} s; {vidro}; a maior parada da tela foi de {parou:.1f} s"
 
 
 @prova(VIDRO, W, "Usar versão simples tira o vidro na hora, e a escolha fica")
@@ -371,7 +397,7 @@ def guardar_e_voltar(q):
         comeco = time.monotonic()
         ver_vidro(q, "depois de perder a placa")
         vezes.append(f"placa tomada, {time.monotonic() - comeco:.0f} s")
-        exigir(cores(q) >= 3, "depois de perder a placa, o vidro voltou sem as faixas de trás")
+        ver_pintura(q, "depois de perder a placa")
         nunca_faltou(q, "no fim")
     finally:
         q.mudar_config(vidro="auto")
