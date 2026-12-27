@@ -403,9 +403,10 @@ def quadro_a_quadro(q):
     largura, altura = (int(n) // quadros.FATOR for n in re.search(r"(\d+)x(\d+)\s*$", shell("wm size").strip()).groups())
     linha, x = quadros.LINHA * escala / quadros.FATOR, round(3 * escala / quadros.FATOR)
 
-    def filmar(site, sentido):
-        """O dedo desce ou sobe a tela devagar, sem parar. Devolve os quadros e o que há neles."""
-        lado, alto, larga, alta = q.lugar(site)
+    def filmar(site, sentido, onde):
+        """O dedo desce ou sobe a tela devagar, sem parar. Devolve os quadros e o que há neles. `onde` é o lugar da página
+        com a barra inteira: sem ela a página é mais alta, e o dedo andaria mais."""
+        lado, alto, larga, alta = onde
         de, ate = (0.8, 0.25) if sentido == "descer" else (0.25, 0.8)
         filme = quadros.gravar(largura, altura, arraste(round(lado + larga / 2), alto + alta * de, alto + alta * ate, 40))
         margens = q.tela.avaliar("['--m-cima', '--m-baixo'].map((n) => parseFloat(document.documentElement.style.getPropertyValue(n)) || 0)")
@@ -432,8 +433,9 @@ def quadro_a_quadro(q):
                 q.cmd("funcao_ligar", id="barra_some", ligada=ligada)
                 q.mudar_config()
             no_meio(q, site)
+            onde = q.lugar(site)
             for sentido in ("descer", "subir"):
-                filme, textos = filmar(site, sentido)
+                filme, textos = filmar(site, sentido, onde)
                 escondida = q.barra_some(4) if ligada and sentido == "descer" else False
                 controle(escondida or not ligada or sentido == "subir", "a barra não sumiu com o dedo arrastando")
                 exigir(escondida or q.barra_volta(), f"ao {sentido}, a barra ficou no meio do caminho: {q.barra()}")
@@ -459,7 +461,7 @@ def quadro_a_quadro(q):
         # E esta leitura vê mesmo os dois defeitos, quando a página os tem.
         site = q.abrir(A + "/linhas.html?estraga")
         no_meio(q, site)
-        filme, textos = filmar(site, "descer")
+        filme, textos = filmar(site, "descer", q.lugar(site))
         errados, _ = quadros.olhar(textos, linha, True)
         ditos = " ".join(errados.values())
         controle("recuou" in ditos and "faixa vazia" in ditos, f"a página que pula e some passou por boa: {errados}")
