@@ -120,6 +120,8 @@ export function montarMesa(silencioso: Silencioso) {
     if (!aberta || mudo()) return false
     previa = performance.now()
     const pedida = previa
+    // Entra no lugar da prévia anterior, que pode ser um MP3 comprido.
+    calarTudo()
     acordar()
     if (audio && audio.state !== 'running') await audio.resume().catch(() => {})
     if (!aberta || mudo() || performance.now() - pedida > PACIENCIA) return false

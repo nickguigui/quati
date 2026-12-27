@@ -226,6 +226,14 @@ describe('quando toca', () => {
     expect(tocadas()).toHaveLength(1)
   })
 
+  it('a prévia entra no lugar do que estava tocando', async () => {
+    await tocarNaTela()
+    sons.tocar('botoes')
+    await sons.ouvir('tema')
+    await sons.ouvir('menus')
+    expect(tocadas().map((f) => f.parada !== null)).toEqual([true, true, false])
+  })
+
   it('sem uso, o áudio descansa, e o toque seguinte o acorda a tempo do clique', async () => {
     await tocarNaTela()
     await passar(16_000)
