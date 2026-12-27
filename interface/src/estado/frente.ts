@@ -15,7 +15,7 @@ import { avisos } from './avisos'
 import { soOMaisNovo } from './fila'
 import { indicador } from './indicador'
 import { criarLoja, usar } from './loja'
-import { aberto, alturaDasBarras, SITES_NA_FRENTE, tela } from './tela'
+import { aberto, alturaDasBarras, barrasAVista, SITES_NA_FRENTE, tela } from './tela'
 import { estaEscuro, useEscuro } from './tema'
 
 type Frente = {
@@ -169,7 +169,7 @@ function acertar() {
   const barras = alturaDasBarras(t)
   const soltas = Object.values(pecas)
   // No computador, uma peça embaixo não tem como ficar sobre o site: ele cede o lugar.
-  const baixo = barras.baixo + (SITES_NA_FRENTE ? Math.max(0, ...soltas.map(([, y]) => t.altura - y)) : 0)
+  const baixo = Math.max(barras.baixo, ...(SITES_NA_FRENTE ? soltas.map(([, y]) => t.altura - y) : []))
 
   // No Android, a tela fica transparente para o site aparecer. É daqui que `base.css` sabe.
   document.documentElement.toggleAttribute('data-site', !SITES_NA_FRENTE && abas.ler().vista === 'pagina')
@@ -184,11 +184,13 @@ function acertar() {
   acertarMiniatura()
 
   const { margens: m, largura, altura } = t
-  const fundo = Math.max(m.baixo, m.teclado) + barras.baixo
+  const vistas = barrasAVista(t)
+  const topo = m.cima + vistas.cima
+  const fundo = Math.max(m.baixo, m.teclado) + vistas.baixo
   const retangulos: Retangulo[] =
     donos.length || !siteAVista()
       ? TELA_TODA
-      : [[0, 0, largura, m.cima + barras.cima], ...(fundo ? [[0, altura - fundo, largura, fundo] as Retangulo] : []), ...soltas]
+      : [...(topo ? [[0, 0, largura, topo] as Retangulo] : []), ...(fundo ? [[0, altura - fundo, largura, fundo] as Retangulo] : []), ...soltas]
   const areas = JSON.stringify(retangulos)
   if (areas === ultimas) return
   ultimas = areas

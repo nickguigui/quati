@@ -4,11 +4,11 @@ import { abas, useAnonimo } from '../estado/abas'
 import { config, useMovimento } from '../estado/config'
 import { useModulo } from '../estado/funcoes'
 import { usar } from '../estado/loja'
-import { tela } from '../estado/tela'
 import { Faixas } from '../marca/Faixas'
 import { AbaAnonima } from '../marca/icones'
 import { Marca } from '../marca/Marca'
 import { voo } from '../movimento/voo'
+import { useFaixas } from '../pecas/Folha'
 import { useT } from '../textos'
 
 /** Fica atrás de tudo enquanto a página cresce por cima, e só então sai. */
@@ -37,10 +37,11 @@ function Fundo() {
 }
 
 function Comum() {
-  const { deitado, margens } = usar(tela, (e) => e)
+  const { deitado, margens, barras, faixas } = useFaixas()
   return (
-    <Faixas deitado={deitado} margens={margens}>
-      <h1>
+    <Faixas {...faixas}>
+      {/* Deitado, o nome fica no pé da tela, onde pode haver uma barra. */}
+      <h1 style={{ paddingBottom: deitado && barras.baixo ? barras.baixo + margens.baixo : 0 }}>
         <Marca />
       </h1>
     </Faixas>

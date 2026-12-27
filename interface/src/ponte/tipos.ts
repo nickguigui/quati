@@ -76,6 +76,8 @@ export type Evento =
   | EventoBaixa
   | { tipo: 'arquivoRecebido' }
   | { tipo: 'voltar' }
+  /** Só quando o sentido muda. */
+  | { tipo: 'rolagem'; aba: number; sentido: 'baixo' | 'cima' | 'topo' }
   | { tipo: 'telaCheia'; ligada: boolean; dominio: string }
   | { tipo: 'caiu'; aba: number; quebrou: boolean }
 

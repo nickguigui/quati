@@ -1,17 +1,21 @@
 import { AnimatePresence, useIsPresent } from 'motion/react'
 import * as m from 'motion/react-m'
 import { Fragment, useRef, useState, type KeyboardEvent } from 'react'
-import { mudarConfig, useMovimento } from '../estado/config'
+import { inicio } from '../acoes'
+import { avancar, recarregar, useAbaNaTela } from '../estado/abas'
+import { config, mudarConfig, useMovimento } from '../estado/config'
 import { useFrente } from '../estado/frente'
 import { useModulos } from '../estado/funcoes'
 import { usar } from '../estado/loja'
 import { useCamada, useFoco } from '../estado/pilha'
 import { aberto, abrirTela, tela } from '../estado/tela'
 import { useEscuro } from '../estado/tema'
-import { Ajustes, Funcoes, Lua, Sol } from '../marca/icones'
+import { Ajustes, Avancar, Funcoes, Inicio, Lua, Recarregar, Sol } from '../marca/icones'
 import { caixaDe } from '../movimento/voo'
+import { BotaoIcone } from '../pecas/Botao'
 import { ItemDeMenu } from '../pecas/ItemDeMenu'
 import { useT } from '../textos'
+import { usePodeAvancar } from './Barras'
 
 export function Menu() {
   const sim = usar(aberto, (a) => a.menu)
@@ -23,8 +27,12 @@ const fechar = () => aberto.mudar({ menu: false })
 /** Entre riscos: o que abre aba, os favoritos sozinhos e o resto do que foi guardado. */
 const GRUPO: Partial<Record<string, number>> = { abas: 0, anonima: 0, favoritos: 1 }
 
-/** Abaixo desta altura, o menu inteiro não cabe em uma coluna. */
-const BAIXO = 500
+/** Quantas linhas cada função põe no menu, se não for uma só. */
+const LINHAS: Partial<Record<string, number>> = { favoritos: 2 }
+const LINHA = 48
+const RISCO = 9
+/** Uma coluna mais estreita que isto quebraria quase todo nome. */
+const COLUNA = 200
 
 /** Nasce do botão e volta para ele. Reaberto no meio do caminho, segue de onde está. */
 function Solto() {
@@ -32,18 +40,22 @@ function Solto() {
   const presente = useIsPresent()
   const pronta = useFrente()
   const { move, entrar, sair } = useMovimento()
-  const { largura, altura, deitado } = usar(tela, (e) => e)
+  const { largura, altura, margens } = usar(tela, (e) => e)
   const alvo = useRef<HTMLDivElement>(null)
   const modulos = useModulos()
+  const enxuta = usar(config, (c) => c.organizacao === 'enxuta')
   const escuro = useEscuro()
   useCamada(presente, fechar)
   useFoco(presente, alvo)
 
   const [botao] = useState(() => caixaDe(document.querySelector('[data-abre-menu]')) ?? { x: largura - 56, y: 0, largura: 48, altura: 48 })
   const direita = Math.max(8, largura - botao.x - botao.largura)
-  const lugar = deitado ? { top: botao.y + botao.altura + 6 } : { bottom: altura - botao.y + 6 }
-  const espaco = deitado ? altura - botao.y - botao.altura - 14 : botao.y - 14
-  const transformOrigin = `calc(100% - ${botao.largura / 2}px) ${deitado ? '-28px' : 'calc(100% + 28px)'}`
+  const fim = botao.y + botao.altura
+  // Abre para o lado em que há mais tela.
+  const paraCima = botao.y > altura - fim
+  const lugar = paraCima ? { bottom: altura - botao.y + 6 } : { top: fim + 6 }
+  const espaco = paraCima ? botao.y - margens.cima - 14 : altura - fim - Math.max(margens.baixo, margens.teclado) - 14
+  const transformOrigin = `calc(100% - ${botao.largura / 2}px) ${paraCima ? 'calc(100% + 28px)' : '-28px'}`
   const fora = { opacity: 0, transform: `scale(${move ? 0.3 : 1})` }
 
   const grupos = [
@@ -55,9 +67,21 @@ function Solto() {
       <ItemDeMenu key="ajustes" icone={<Ajustes />} nome={t('ajustes.titulo')} aoTocar={() => abrirTela('ajustes')} />,
     ],
   ].filter((g) => g.length)
-  // Com o celular deitado não cabe em pé, e o corte escondia Funções e Ajustes sem avisar.
-  const meio = espaco < BAIXO ? Math.ceil(grupos.length / 2) : grupos.length
-  const colunas = [grupos.slice(0, meio), grupos.slice(meio)].filter((c) => c.length)
+  const fila = enxuta && <Fila paraCima={paraCima} />
+  const cabe = espaco - 12 - (fila ? LINHA + RISCO : 0)
+  const maximo = Math.min(3, Math.floor((largura - 16) / COLUNA))
+  // Com o celular deitado não cabe em uma coluna, e o corte escondia Funções e Ajustes sem avisar.
+  const colunas: (typeof grupos)[] = []
+  let alto = Infinity
+  for (const grupo of grupos) {
+    const mais = RISCO + LINHA * grupo.reduce((n, { key }) => n + (LINHAS[key!] ?? 1), 0)
+    if (alto + mais - RISCO > cabe && colunas.length < Math.max(1, maximo)) {
+      colunas.push([])
+      alto = 0
+    }
+    colunas.at(-1)!.push(grupo)
+    alto += mais
+  }
 
   return (
     <>
@@ -75,6 +99,7 @@ function Solto() {
         transition={entrar}
         className={`rola fixed z-30 w-max max-w-[calc(100vw-16px)] min-w-60 rounded-painel bg-superficie p-1.5 text-texto shadow-barra outline-none ${presente ? '' : 'pointer-events-none'}`}
       >
+        {!paraCima && fila}
         <div className="flex">
           {colunas.map((coluna, c) => (
             <div key={c} className="min-w-0 flex-auto">
@@ -87,7 +112,46 @@ function Solto() {
             </div>
           ))}
         </div>
+        {paraCima && fila}
       </m.div>
+    </>
+  )
+}
+
+/** O que a barra enxuta não mostra. Fica do lado do botão, perto do dedo. */
+function Fila({ paraCima }: { paraCima: boolean }) {
+  const t = useT()
+  const aba = useAbaNaTela()
+  const podeAvancar = usePodeAvancar()
+  if (!aba && !podeAvancar) return null
+  const itens = [
+    { nome: t('barra.avancar'), icone: <Avancar />, pode: podeAvancar, aoTocar: avancar },
+    { nome: t('endereco.recarregar'), icone: <Recarregar />, pode: !!aba, aoTocar: recarregar },
+    { nome: t('barra.inicio'), icone: <Inicio />, pode: !!aba, aoTocar: inicio },
+  ]
+  return (
+    <>
+      {paraCima && <Risco />}
+      <div role="group" className="flex justify-around">
+        {itens.map(({ nome, icone, pode, aoTocar }) => (
+          <BotaoIcone
+            key={nome}
+            nome={nome}
+            role="menuitem"
+            tabIndex={-1}
+            aria-disabled={!pode}
+            className="outline-none hover:bg-tocado focus:bg-tocado active:bg-tocado"
+            onClick={() => {
+              if (!pode) return
+              fechar()
+              aoTocar()
+            }}
+          >
+            {icone}
+          </BotaoIcone>
+        ))}
+      </div>
+      {!paraCima && <Risco />}
     </>
   )
 }
