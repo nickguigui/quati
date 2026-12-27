@@ -55,7 +55,7 @@ def main():
             q.do_zero()
 
     try:
-        passou = rodada(q, relatorio, PROVAS[W], comecar, a.so, limite=35 * 60)
+        passou = rodada(q, relatorio, PROVAS[W], comecar, a.so, limite=45 * 60)
     finally:
         q.matar()
         if q.programa:

@@ -57,6 +57,9 @@ PECAS = """(() => {
   return [pecas.length, pecas.filter(vazia).length];
 })()"""
 
+#: Se o menu aberto é o de vidro.
+MENU_DE_VIDRO = f"!!document.querySelector('{a_vista('[role=menu]')}').closest('[data-vidro]')"
+
 #: Uma linha de pontos no alto do campo de endereço, onde não há letra nem ícone.
 PONTOS = f"""(() => {{
   const r = document.querySelector('{a_vista('[data-campo]')}').getBoundingClientRect();
@@ -120,14 +123,20 @@ def por(q, prazo=PRAZO, **escolhas):
     return next(quando for nome, quando in q.tela.avaliar("__olho.fases") if nome == "vidro") / 1000
 
 
+#: Se cada barra à vista é de vidro, e se o vidro guardado deixou alguma peça aparecendo.
+QUAIS = f"""[[...document.querySelectorAll('{a_vista('[data-barra]')}')].map((e) => !!e.closest('[data-vidro]')),
+  [...document.querySelectorAll('[data-vidro][data-guardado] [data-glass-host]')].some((e) => e.checkVisibility({{ checkOpacity: true, checkVisibilityCSS: true }}))]"""
+
+
 def so_simples(q, quando, prazo=8):
     """As barras à vista são as simples, e há barra."""
     visto = [None]
 
     def certo():
-        visto[0] = fase(q), q.tela.avaliar(f"[...document.querySelectorAll('{a_vista('[data-barra]')}')].map((e) => !!e.closest('[data-vidro]'))")
-        return visto[0][0] != "vidro" and visto[0][1] and not any(visto[0][1])
-    exigir(esperar(certo, prazo), f"{quando}: devia haver só a versão simples, e há {visto[0]} (fase, se cada barra é de vidro)")
+        visto[0] = [fase(q), *q.tela.avaliar(QUAIS)]
+        agora, de_vidro, vazou = visto[0]
+        return agora != "vidro" and de_vidro and not any(de_vidro) and not vazou
+    exigir(esperar(certo, prazo), f"{quando}: devia haver só a versão simples, e há {visto[0]} (onde está o vidro, se cada barra é dele, se o guardado aparece)")
 
 
 def nunca_faltou(q, quando):
@@ -153,7 +162,7 @@ def so_na_inicial(q):
         so_simples(q, "com um site aberto")
         exigir_encaixe(q, site, "com o vidro ligado e um site aberto")
         abrir_menu(q)
-        exigir(q.tela.avaliar("!document.querySelector('[role=menu]').closest('[data-vidro]')"), "sobre um site, o menu é de vidro")
+        exigir(not q.tela.avaliar(MENU_DE_VIDRO), "sobre um site, o menu é de vidro")
         q.fotografar("vidro-2-site")
         fechar_menu(q)
         q.tocar("button", "barra.inicio")
@@ -161,7 +170,7 @@ def so_na_inicial(q):
         volta = ver_vidro(q, "de volta à tela inicial", 30)
         exigir(cores(q) >= 3, "de volta à tela inicial, o vidro está sem as faixas de trás")
         abrir_menu(q)
-        exigir(q.tela.avaliar("!!document.querySelector('[role=menu]').closest('[data-vidro]')"), "com o vidro à vista, o menu não é de vidro")
+        exigir(q.tela.avaliar(MENU_DE_VIDRO), "com o vidro à vista, o menu não é de vidro")
         q.fotografar("vidro-3-menu")
         fechar_menu(q)
 
@@ -197,7 +206,7 @@ def tirar_e_por(q):
         fechar_e_abrir()
         exigir(q.achar("button", "barra.menu"), "depois de reabrir, a tela inicial não apareceu")
         # Se o vidro fosse voltar, já teria começado a ser montado.
-        voltou = esperar(lambda: fase(q) != "fora", 5)
+        voltou = esperar(lambda: fase(q) in ("montando", "vidro"), 5)
         exigir(not voltou, "o vidro voltou depois de fechar e abrir o app")
         q.menu("vidro.usar")
         guardado("ligado", "de volta, pelo menu")
@@ -308,7 +317,7 @@ def trava(q):
         # Ele se lembra, e não tenta de novo na próxima abertura, nem com a placa de prova.
         with antes_da_interface(q, PLACA_BOA):
             q.mudar_config()
-        voltou = esperar(lambda: fase(q) != "fora", 5)
+        voltou = esperar(lambda: fase(q) in ("montando", "vidro"), 5)
         exigir(not voltou, "o app esqueceu que o vidro travava, e montou de novo")
         nota("vidro.lento")
     finally:
@@ -380,7 +389,8 @@ def na_primeira(q):
         levou = ver_vidro(q, "no passo das barras")
         q.fotografar("vidro-4-primeira")
         junta = q.tela.avaliar("matchMedia('(orientation: landscape), (min-width: 900px)').matches")
-        for barra, lados in (("cima", ["cima"]), ("baixo", ["baixo"]), ("dividida", ["cima"] if junta else ["baixo", "cima"])):
+        # Duas voltas, sem parar entre uma troca e outra: as peças novas têm de se desenhar com as velhas ainda saindo.
+        for barra, lados in (("cima", ["cima"]), ("baixo", ["baixo"]), ("dividida", ["cima"] if junta else ["baixo", "cima"])) * 2:
             q.tocar("radio", "aparencia." + barra)
             exigir(esperar(lambda: [lado for lado, _ in q.tela.avaliar(BARRAS)] == lados, 6), f"escolhi {barra}, e as barras à vista são {q.tela.avaliar(BARRAS)}")
             ver_vidro(q, f"com a barra em {barra}", 10)
@@ -389,4 +399,4 @@ def na_primeira(q):
         exigir(esperar(lambda: not q.tela.avaliar(BARRAS), 5), f"as barras continuaram na frente depois do passo delas: {q.tela.avaliar(BARRAS)}")
     finally:
         q.mudar_config(vidro="auto", primeiraVez=False)
-    return f"apareceu {levou:.0f} s depois de chegar ao passo, e acompanhou as três posições"
+    return f"apareceu {levou:.0f} s depois de chegar ao passo, e acompanhou seis trocas de posição"

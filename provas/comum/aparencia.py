@@ -3,19 +3,19 @@
 import json
 
 from .qoto import PADRAO, a_vista, esperar
-from .relatorio import Reprovou, controle, exigir
+from .relatorio import controle, exigir
 from .roteiro import APARENCIA, BARRA, W, contar_sons, esperar_saida, prova, saida_de_som, sons
 from .servidor import A, PAGINAS
 from .uso import abrir_menu, fechar_menu, sobra
 
 ESCURO = "matchMedia('(prefers-color-scheme: dark)').matches"
 #: Marca a página para saber se ela é a mesma, e conta as trocas de tema que ela viu.
-VIGIAR = f"""(() => {{
+VIGIAR = """(() => {
   window.trocas = 0;
   window.tema = matchMedia('(prefers-color-scheme: dark)');
   tema.addEventListener('change', () => trocas++);
   return window.viva = Math.random();
-}})()"""
+})()"""
 
 
 def escolher(q, *opcoes, janela=None):
@@ -142,20 +142,21 @@ def tema_no_site(q):
 ESTILOS = ("vidro", "console", "pontos", "estudio")
 IDIOMAS = ("pt-BR", "en", "es", "fr", "de", "ru")
 #: O que muda de um estilo para o outro no menu e na barra.
-JEITO = """(() => {
-  const menu = getComputedStyle(document.querySelector('[role=menu]')), raiz = getComputedStyle(document.documentElement);
+JEITO = """((menus) => {
+  const menu = getComputedStyle(document.querySelector(menus)), raiz = getComputedStyle(document.documentElement);
   return [menu.fontFamily.split(',')[0], menu.borderRadius, menu.backgroundColor, raiz.getPropertyValue('--color-destaque').trim()].join(' ');
-})()"""
+})(""" + json.dumps(a_vista("[role=menu]")) + ")"
 
 
 @prova(APARENCIA, W, "Quatro estilos no claro, no escuro e na anônima")
 def estilos(q):
     abas, marcas = abrir_as_duas(q)
+    q.tela.avaliar("window.__mesma = true")
     vistos, fora = {}, {}
     try:
         for estilo in ESTILOS:
             for tema in ("claro", "escuro"):
-                q.mudar_config(estilo=estilo, tema=tema)
+                escolher(q, "estilo." + estilo, "tema." + tema)
                 exigir(esperar(lambda: q.tela.avaliar("[document.documentElement.dataset.estilo, document.documentElement.dataset.tema].join()") == f"{estilo},{tema}", 5),
                        f"o app não passou para o estilo {estilo} no {tema}")
                 for nome, site in abas.items():
@@ -170,6 +171,7 @@ def estilos(q):
                         fora[onde] = ruim
                     fechar_menu(q)
         seguem_vivas(abas, marcas, "depois de trocar de estilo")
+        exigir(q.tela.avaliar("window.__mesma === true"), "trocar de estilo refez a tela do app")
     finally:
         q.mudar_config(estilo="vidro", tema="sistema")
     exigir(not fora, f"não cabe na largura: {fora}")
