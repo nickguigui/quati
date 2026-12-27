@@ -9,8 +9,8 @@ const ESTILO = join(import.meta.dirname, '../src')
 const montado = existsSync(join(DIST, 'assets'))
 
 describe('leve', () => {
-  it('nada anima fora de transform e opacity, nem usa vidro', () => {
-    for (const a of readdirSync(ESTILO, { recursive: true, encoding: 'utf8' }).filter((a) => /\.(css|tsx?)$/.test(a))) {
+  it('nada anima fora de transform e opacity, nem usa vidro do CSS', () => {
+    for (const a of readdirSync(ESTILO, { recursive: true, encoding: 'utf8' }).filter((a) => /\.(css|tsx?)$/.test(a) && !a.replaceAll('\\', '/').startsWith('vidro/components/'))) {
       const c = readFileSync(join(ESTILO, a), 'utf8')
       expect(c, a).not.toMatch(/backdrop-filter|backdrop-blur|\bfilter:|transition-all|@keyframes/)
     }

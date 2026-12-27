@@ -12,7 +12,7 @@ import { Grupo, Opcoes, Parte, Pilulas, Porta } from '../pecas/Escolhas'
 import { Dialogo, TelaInteira } from '../pecas/Janela'
 import { paginas } from '../ponte/paginas'
 import { IDIOMAS, idiomaDoSistema, nomeDoIdioma, useT, type Chave } from '../textos'
-import { BarraEBotoes, EscolhaDeEstilo, EscolhaDeTema } from './Aparencia'
+import { BarraEBotoes, EscolhaDeEstilo, EscolhaDeTema, EscolhaDeVidro } from './Aparencia'
 import { LimparDados } from './LimparDados'
 
 const Sons = lazy(() => import('./Sons'))
@@ -42,11 +42,12 @@ export function Ajustes() {
   const [titulo, Dentro] = escolha ? JANELAS[escolha] : []
 
   return (
-    <TelaInteira titulo={t('ajustes.titulo')} aoVoltar={() => aberto.mudar({ tela: null })}>
+    <TelaInteira emVidro titulo={t('ajustes.titulo')} aoVoltar={() => aberto.mudar({ tela: null })}>
       <Grupo titulo={t('aparencia.titulo')}>
         <Parte titulo={t('aparencia.estilo')}>
           <EscolhaDeEstilo />
         </Parte>
+        <EscolhaDeVidro />
         <Parte titulo={t('tema.titulo')}>
           <EscolhaDeTema />
         </Parte>

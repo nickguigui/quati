@@ -11,8 +11,13 @@ export function useFaixas() {
   return { ...t, barras, faixas: { deitado: t.deitado, margens: { ...t.margens, cima: t.margens.cima + barras.cima - 64 } } }
 }
 
-/** As faixas da tela inicial com uma folha por cima. `alta` cobre o lugar da barra de endereço. `semNome` dá lugar ao que passa na frente. */
-export function Folha({ alta, semNome, children }: { alta?: boolean; semNome?: boolean; children: ReactNode }) {
+type PropsDaFolha = { alta?: boolean; semNome?: boolean; solta?: string; children: ReactNode }
+
+/**
+ * As faixas da tela inicial com uma folha por cima. `alta` cobre o lugar da barra de endereço. `semNome` dá lugar ao
+ * que passa na frente. `solta` é a altura em que a folha acaba, para as faixas aparecerem embaixo dela.
+ */
+export function Folha({ alta, semNome, solta, children }: PropsDaFolha) {
   const { deitado, margens, largura, barras, faixas } = useFaixas()
   // As faixas põem o nome a 178 do topo, e a folha começa logo depois dele. Sem a barra, as duas sobem.
   const cima = alta ? margens.cima - 52 : faixas.margens.cima
@@ -25,8 +30,8 @@ export function Folha({ alta, semNome, children }: { alta?: boolean; semNome?: b
         </Fundo>
       </div>
       <div
-        className={`absolute bottom-0 bg-superficie shadow-barra ${deitado ? 'right-0 rounded-l-painel' : 'inset-x-0 mx-auto max-w-leitura rounded-t-painel'}`}
-        style={deitado ? { left: nome, top: alta ? 0 : margens.cima + barras.cima + 8, paddingTop: alta ? margens.cima : 0, paddingRight: margens.direita } : { top: cima + 184 }}
+        className={`absolute isolate bg-superficie shadow-barra ${deitado ? 'right-0 rounded-l-painel' : `inset-x-0 mx-auto max-w-leitura ${solta ? 'rounded-painel' : 'rounded-t-painel'}`}`}
+        style={deitado ? { bottom: solta ?? 0, left: nome, top: alta ? 0 : margens.cima + barras.cima + 8, paddingTop: alta ? margens.cima : 0, paddingRight: margens.direita } : { top: cima + 184, bottom: solta ?? 0 }}
       >
         {children}
       </div>

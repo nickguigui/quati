@@ -17,6 +17,7 @@ import { comecarTema } from './estado/tema'
 import { artePronta } from './marca/arte'
 import { app } from './ponte/app'
 import { paginas } from './ponte/paginas'
+import { comecarVidro } from './vidro/encaixe'
 
 /** Se algo não responder, a tela abre assim mesmo, e o resto chega depois. */
 const PACIENCIA = 2000
@@ -48,6 +49,7 @@ async function comecar() {
   )
   await semTravar(comecarFuncoes())
   createRoot(document.getElementById('raiz')!).render(<App />)
+  comecarVidro(() => avisar('aviso.vidro_lento'))
   const avisos = await app.avisosLer().catch((): string[] => [])
   if (avisos.includes('banco_refeito')) avisar('aviso.banco_refeito', { fica: true })
 }

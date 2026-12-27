@@ -63,6 +63,7 @@ function NoAr({ aba, de, foto }: TipoVoo) {
     <m.div
       aria-hidden
       data-voo
+      data-glass-skip=""
       className="pointer-events-none fixed z-15 origin-top-left overflow-hidden rounded-b-item will-change-transform"
       style={{ ...lugar(area), transform: fora }}
       exit={{ opacity: 0, transition: sair }}

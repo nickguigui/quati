@@ -7,7 +7,7 @@ vi.mock('../src/estado/config', () => ({ movimento: () => ({ move: app.move }), 
 vi.mock('../src/marca/arte', () => ({ artePronta: () => app.arte }))
 vi.mock('react-dom', () => ({ flushSync: (f: () => void) => f() }))
 
-const { trocarVisual } = await import('../src/movimento/troca')
+const { trocarTela, trocarVisual } = await import('../src/movimento/troca')
 
 /** Guarda o que o motor receberia. Cada troca só termina quando o teste manda. */
 let trocas: { atualizar: () => Promise<void>; falhar: (e: Error) => void; pulou: boolean }[]
@@ -23,7 +23,8 @@ const comApi = () => ({
     const fim = new Promise<void>((_, nao) => (falhar = nao))
     const troca = { atualizar, falhar, pulou: false }
     trocas.push(troca)
-    return { ready: fim, finished: fim, skipTransition: () => ((troca.pulou = true), falhar(new Error('AbortError'))) }
+    const mudada = new Promise<void>((ok) => (troca.atualizar = () => atualizar().then(ok)))
+    return { ready: fim, finished: fim, updateCallbackDone: mudada, skipTransition: () => ((troca.pulou = true), falhar(new Error('AbortError'))) }
   },
 })
 
@@ -77,6 +78,14 @@ it('espera o desenho do estilo, mas não para sempre', async () => {
   void trocas[1]!.atualizar().then(() => (pronta = true))
   await vi.advanceTimersByTimeAsync(200)
   expect(pronta).toBe(true)
+})
+
+it('quem espera a troca só segue com a tela já mudada', async () => {
+  let mudou = false
+  const fim = trocarTela(() => (mudou = true)).then(() => mudou)
+  expect(mudou).toBe(false)
+  await trocas[0]!.atualizar()
+  expect(await fim).toBe(true)
 })
 
 it('o toque no meio da troca chega ao que está embaixo do dedo, e só enquanto ela dura', async () => {

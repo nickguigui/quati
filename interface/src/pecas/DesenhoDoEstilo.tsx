@@ -17,6 +17,8 @@ export function DesenhoDoEstilo({ estilo }: { estilo: Estilo }) {
   const escuro = useEscuro()
   const escolhida = usar(config, (c) => c.destaque)
   const cores = CORES[estilo][escuro ? 'escuro' : 'claro']
+  // Sem ser por escolha da pessoa, o desenho é o do vidro: é o que o estilo mostra quando o aparelho dá conta.
+  const simples = usar(config, (c) => c.vidro === 'simples')
   // A cor da pessoa vale em todos, com a claridade acertada para os fundos de cada um.
   const destaque = escolhida === 'padrao' ? cores.destaque : legivel(escolhida, [cores.superficie, cores.campo, cores.fundo])
   const { Motivo, Letra, Peca } = PARTES[estilo]
@@ -31,7 +33,7 @@ export function DesenhoDoEstilo({ estilo }: { estilo: Estilo }) {
         <g transform="translate(10 32)">
           <Letra cor={cores.texto} />
         </g>
-        <Peca {...cores} x={8} largura={98} />
+        <Peca {...cores} x={8} largura={98} translucida={!simples} />
         <Peca {...cores} x={112} largura={28} superficie={destaque} campo={destaque} contorno={estilo === 'console' && !escuro ? cores.texto : destaque} />
       </g>
       <rect x={0.5} y={0.5} width={LARGURA - 1} height={ALTURA - 1} rx={9.5} fill="none" className="stroke-contorno" />
@@ -39,7 +41,7 @@ export function DesenhoDoEstilo({ estilo }: { estilo: Estilo }) {
   )
 }
 
-type PropsDaPeca = Cores & { x: number; largura: number }
+type PropsDaPeca = Cores & { x: number; largura: number; translucida?: boolean }
 type Partes = { Motivo: (c: Cores) => ReactNode; Letra: (p: { cor: string }) => ReactNode; Peca: (p: PropsDaPeca) => ReactNode }
 
 /** Onde fica a barra do desenho. */
@@ -99,6 +101,21 @@ const AA_LEXEND = 'M0 0 7.7 -19.6H11.8L19.5 0H14.7L10.9 -10Q10.7 -10.5 10.5 -11.
 
 const Onest = ({ cor }: { cor: string }) => <path fill={cor} d={AA_ONEST} />
 
+/** As faixas aparecem através dela, e a luz pega a borda em cima e embaixo. */
+function Vidro({ x, largura, cor }: { x: number; largura: number; cor: string }) {
+  const luz = useId()
+  return (
+    <>
+      <linearGradient id={luz} x2="0" y2="1">
+        <stop offset="0" stopColor="#fff" stopOpacity="0.95" />
+        <stop offset="0.5" stopColor="#fff" stopOpacity="0.25" />
+        <stop offset="1" stopColor="#fff" stopOpacity="0.7" />
+      </linearGradient>
+      <rect x={x + 0.5} y={Y + 0.5} width={largura - 1} height={ALTO - 1} rx={7.5} fill={cor} fillOpacity={0.5} stroke={`url(#${luz})`} />
+    </>
+  )
+}
+
 /** Por onde passa o rabo do Estúdio. */
 const CURVA = 'M152 8C112 4 70 8 72 24S128 24 128 44S104 56 92 56'
 
@@ -113,12 +130,15 @@ const PARTES: Record<Estilo, Partes> = {
       </>
     ),
     Letra: Onest,
-    Peca: ({ x, largura, superficie, texto, contorno }) => (
-      <>
-        <rect x={x} y={Y + 2} width={largura} height={ALTO} rx={8} fill={texto} opacity={0.14} />
-        <rect x={x + 0.5} y={Y + 0.5} width={largura - 1} height={ALTO - 1} rx={7.5} fill={superficie} stroke={contorno} />
-      </>
-    ),
+    Peca: ({ x, largura, superficie, texto, contorno, translucida }) =>
+      translucida ? (
+        <Vidro x={x} largura={largura} cor={superficie} />
+      ) : (
+        <>
+          <rect x={x} y={Y + 2} width={largura} height={ALTO} rx={8} fill={texto} opacity={0.14} />
+          <rect x={x + 0.5} y={Y + 0.5} width={largura - 1} height={ALTO - 1} rx={7.5} fill={superficie} stroke={contorno} />
+        </>
+      ),
   },
   console: {
     Motivo: ({ cafe, palha, ruivo, anel }) => (

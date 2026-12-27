@@ -20,7 +20,7 @@ export function Aviso() {
   const atual = usar(avisos, (a) => a.atual)
   // A região existe sempre: o leitor de tela só fala o que muda dentro dela.
   return (
-    <div role="status">
+    <div role="status" data-glass-skip="">
       <AnimatePresence>{atual && <Tira key={atual.id} aviso={atual} />}</AnimatePresence>
     </div>
   )

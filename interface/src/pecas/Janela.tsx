@@ -12,6 +12,7 @@ import { useCamada, useFoco } from '../estado/pilha'
 import { ultimoToque } from '../estado/tela'
 import { Voltar } from '../marca/icones'
 import { useT } from '../textos'
+import { usePainelDeVidro } from '../vidro/encaixe'
 import { BotaoIcone } from './Botao'
 
 function useJanela(aoFechar: () => void) {
@@ -25,11 +26,14 @@ function useJanela(aoFechar: () => void) {
   return { alvo, aviso, pronta, parada: atras || !presente, ...movimento }
 }
 
-type PropsDaTela = { titulo: string; aoVoltar: () => void; acao?: ReactNode; children: ReactNode }
+const NO_VIDRO = 'inset-x-0 top-[calc(var(--m-cima)+8px)] bottom-[calc(var(--m-fundo)+8px)] mx-auto w-[calc(100%-16px-var(--m-esq)-var(--m-dir))] max-w-[576px] rounded-painel'
 
-/** Ocupa tudo e nasce de onde foi o toque. */
-export function TelaInteira({ titulo, aoVoltar, acao, children }: PropsDaTela) {
+type PropsDaTela = { titulo: string; aoVoltar: () => void; acao?: ReactNode; emVidro?: boolean; children: ReactNode }
+
+/** Ocupa tudo e nasce de onde foi o toque. `emVidro`: sobre a tela inicial de vidro, é um painel dele, com o conteúdo em uma placa lisa. */
+export function TelaInteira({ titulo, aoVoltar, acao, emVidro = false, children }: PropsDaTela) {
   const t = useT()
+  const pecas = usePainelDeVidro(emVidro)
   const { alvo, aviso, pronta, parada, move, entrar, sair } = useJanela(aoVoltar)
   // A moldura responde ao toque no primeiro quadro. O conteúdo entra em pedaços, enquanto ela ainda aparece.
   const cheia = useDeferredValue(true, false)
@@ -38,6 +42,7 @@ export function TelaInteira({ titulo, aoVoltar, acao, children }: PropsDaTela) {
   return (
     <m.div
       ref={alvo}
+      data-glass-skip=""
       role="dialog"
       aria-modal
       aria-label={titulo}
@@ -48,17 +53,18 @@ export function TelaInteira({ titulo, aoVoltar, acao, children }: PropsDaTela) {
       animate={pronta ? { opacity: 1, transform: 'scale(1)' } : fora}
       exit={{ ...fora, transition: sair }}
       transition={entrar}
-      className="fixed inset-0 z-40 flex flex-col bg-superficie pt-(--m-cima) pr-(--m-dir) pl-(--m-esq) text-texto outline-none"
+      className={`fixed z-40 flex flex-col text-texto outline-none ${pecas ? NO_VIDRO : 'inset-0 bg-superficie pt-(--m-cima) pr-(--m-dir) pl-(--m-esq)'}`}
     >
-      <header className="mx-auto flex w-full max-w-leitura items-center gap-1 px-1 pt-1">
+      {pecas && <pecas.Fundo />}
+      <header className="relative mx-auto flex w-full max-w-leitura items-center gap-1 px-1 pt-1">
         <BotaoIcone nome={t('geral.voltar')} onClick={aoVoltar}>
           <Voltar />
         </BotaoIcone>
         <h1 className="min-w-0 flex-1 truncate text-titulo font-semibold">{titulo}</h1>
         {acao}
       </header>
-      <div className="rola min-h-0 flex-1">
-        <div className="mx-auto w-full max-w-leitura pt-1 pb-[calc(var(--m-fundo)+24px)]">{cheia && children}</div>
+      <div className={`rola relative min-h-0 flex-1 ${pecas ? 'mx-2 mb-2 rounded-[20px] bg-superficie' : ''}`}>
+        <div className={`mx-auto w-full max-w-leitura pt-1 ${pecas ? 'pb-6' : 'pb-[calc(var(--m-fundo)+24px)]'}`}>{cheia && children}</div>
       </div>
     </m.div>
   )
@@ -72,7 +78,7 @@ export function Dialogo({ titulo, aoFechar, children, botoes, urgente }: PropsDo
   const fora = { opacity: 0, transform: `scale(${move ? 0.86 : 1})` }
   // Fora da tela que o abriu: ela fica `inert`, e o diálogo não pode ficar junto.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center pt-[calc(var(--m-cima)+12px)] pr-[calc(var(--m-dir)+16px)] pb-[calc(var(--m-fundo)+12px)] pl-[calc(var(--m-esq)+16px)]">
+    <div data-glass-skip="" className="fixed inset-0 z-50 flex items-center justify-center pt-[calc(var(--m-cima)+12px)] pr-[calc(var(--m-dir)+16px)] pb-[calc(var(--m-fundo)+12px)] pl-[calc(var(--m-esq)+16px)]">
       <m.div aria-hidden className="absolute inset-0 bg-veu" initial={{ opacity: 0 }} animate={{ opacity: pronta ? 1 : 0 }} exit={{ opacity: 0 }} transition={sair} onClick={aoFechar} />
       <m.div
         ref={alvo}
