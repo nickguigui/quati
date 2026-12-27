@@ -375,9 +375,14 @@ pub async fn sons_listar<R: Runtime>(app: AppHandle<R>) -> Resultado<Vec<Som>> {
     fora(&app, |e| Ok(e.sons.listar())).await
 }
 
+/// `recusado`: a interface não aceitou o que acabou de entrar, e o de antes volta.
 #[command]
-pub async fn som_remover<R: Runtime>(app: AppHandle<R>, tipo: Tipo) -> Resultado<Vec<Som>> {
-    fora(&app, move |e| e.sons.remover(tipo)).await
+pub async fn som_remover<R: Runtime>(
+    app: AppHandle<R>,
+    tipo: Tipo,
+    recusado: Option<bool>,
+) -> Resultado<Vec<Som>> {
+    fora(&app, move |e| e.sons.remover(tipo, recusado == Some(true))).await
 }
 
 #[command]
