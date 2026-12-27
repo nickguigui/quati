@@ -65,12 +65,30 @@ fn segundo<R: Runtime>(app: &AppHandle<R>, argumentos: Vec<String>, pasta: Strin
     }
 }
 
+/// O Windows deixa em Downloads o pedaço do que estava baixando quando o app fechou.
+#[cfg(windows)]
+fn apagar_sobras<R: Runtime>(app: AppHandle<R>) {
+    use tauri::{Manager, async_runtime::spawn_blocking};
+    spawn_blocking(move || {
+        let Ok(estado) = Estado::de(&app) else { return };
+        if let Ok(interrompidas) = estado.com_banco(|b| Ok(b.baixas_interrompidas())) {
+            app.state::<tauri_plugin_paginas::Paginas<R>>()
+                .apagar_sobras(&interrompidas);
+        }
+    });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn executar() {
     let construtor = Builder::default();
     // Vem antes de tudo: um segundo Qoto termina aqui, sem mexer nos dados do primeiro.
     #[cfg(windows)]
-    let construtor = construtor.plugin(tauri_plugin_single_instance::init(segundo));
+    let construtor = construtor
+        .plugin(tauri_plugin_single_instance::init(segundo))
+        .setup(|app| {
+            apagar_sobras(app.handle().clone());
+            Ok(())
+        });
     montar(construtor)
         .run(tauri::generate_context!())
         .expect("falha ao abrir o app");

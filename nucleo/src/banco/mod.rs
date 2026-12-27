@@ -24,6 +24,7 @@ const ESTRAGADO: &str = "qoto-estragado-";
 
 pub struct Banco {
     con: Connection,
+    interrompidas: Vec<u32>,
 }
 
 impl Banco {
@@ -52,7 +53,10 @@ impl Banco {
         esquema::conferir(&con)?;
         esquema::migrar(&mut con, esquema::MIGRACOES)?;
         esquema::conferir_tabelas(&con)?;
-        let banco = Self { con };
+        let mut banco = Self {
+            con,
+            interrompidas: Vec::new(),
+        };
         match banco.arrumar() {
             Err(e @ Erro::BancoEstragado(_)) => Err(e),
             // Com o disco cheio não dá para arrumar, mas ainda dá para ler.
@@ -61,11 +65,12 @@ impl Banco {
     }
 
     /// Só ao abrir: nenhum download sobrevive ao fim do app, e as listas não crescem para sempre.
-    fn arrumar(&self) -> Resultado<()> {
-        self.con.execute(
-            "UPDATE baixas SET estado = 'falhou' WHERE estado = 'andando'",
-            [],
-        )?;
+    fn arrumar(&mut self) -> Resultado<()> {
+        self.interrompidas = self
+            .con
+            .prepare("UPDATE baixas SET estado = 'falhou' WHERE estado = 'andando' RETURNING id")?
+            .query_map([], |l| l.get(0))?
+            .collect::<Result<_, _>>()?;
         self.con.execute(
             "DELETE FROM historico WHERE quando <=
                 (SELECT quando FROM historico ORDER BY quando DESC LIMIT 1 OFFSET ?1)",
@@ -77,6 +82,11 @@ impl Banco {
             [MAX_BAIXAS],
         )?;
         Ok(())
+    }
+
+    /// As baixas que o app deixou no meio quando fechou. Entrega uma vez só.
+    pub fn baixas_interrompidas(&mut self) -> Vec<u32> {
+        std::mem::take(&mut self.interrompidas)
     }
 
     /// O banco guardado ao lado ainda tem o histórico antigo.

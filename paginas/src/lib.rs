@@ -13,6 +13,10 @@ mod erro;
 #[cfg_attr(not(windows), allow(dead_code))]
 #[path = "windows/regras.rs"]
 mod regras;
+#[cfg(any(windows, test))]
+#[cfg_attr(not(windows), allow(dead_code))]
+#[path = "windows/sobras.rs"]
+mod sobras;
 
 #[cfg(target_os = "android")]
 #[path = "android.rs"]

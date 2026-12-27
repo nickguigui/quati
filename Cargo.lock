@@ -3299,6 +3299,7 @@ dependencies = [
  "serde_json",
  "tauri",
  "tauri-plugin",
+ "tempfile",
  "thiserror 2.0.24",
  "url",
  "webview2-com",

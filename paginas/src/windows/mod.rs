@@ -8,7 +8,7 @@ mod eventos;
 mod local;
 mod pedidos;
 
-use crate::{Erro, Locais, Resultado, regras};
+use crate::{Erro, Locais, Resultado, regras, sobras::Caderno};
 use base64::{Engine, prelude::BASE64_STANDARD};
 use casca::Temporario;
 use eventos::Visita;
@@ -74,6 +74,8 @@ struct Casa<R: Runtime> {
     locais: Locais,
     dados: PathBuf,
     temporario: Temporario,
+    /// O que está baixando agora, para achar a sobra se o app fechar no meio.
+    caderno: Caderno,
     /// Chegou pelo "Abrir com" e a interface ainda não buscou.
     recebido: Mutex<Option<PathBuf>>,
     /// Quem cria WebView e quem apaga a pasta dos dados não podem andar juntos.
@@ -179,6 +181,7 @@ impl<R: Runtime> Paginas<R> {
             // Pasta separada da interface: outro perfil e outro conjunto de processos.
             dados: pasta.join("sites"),
             temporario: Temporario::novo(pasta.join("temporario")),
+            caderno: Caderno::novo(pasta.join("andando.json")),
             recebido: Mutex::new(casca::do_abrir_com()),
             vez: async_runtime::Mutex::default(),
         })))
@@ -200,6 +203,14 @@ impl<R: Runtime> Paginas<R> {
         });
     }
 
+    /// Ao abrir, apaga o que um fechamento deixou pela metade. `interrompidas`: as baixas que o banco tinha
+    /// como em andamento. Só o Rust do app chama, e fora do fio da janela.
+    pub fn apagar_sobras(&self, interrompidas: &[u32]) {
+        if let Ok(pasta) = self.0.app.path().download_dir() {
+            self.0.caderno.apagar_sobras(interrompidas, &pasta);
+        }
+    }
+
     fn janela(&self) -> Resultado<WebviewWindow<R>> {
         self.0
             .app
@@ -219,6 +230,9 @@ impl<R: Runtime> Paginas<R> {
             let janela = self.janela()?;
             let outra = janela.clone();
             janela.on_window_event(move |e| {
+                if let WindowEvent::CloseRequested { .. } = e {
+                    baixas::fechar_o_app();
+                }
                 if let WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } = e {
                     // Se o palco estiver ocupado, quem o ocupa reposiciona ao terminar.
                     PALCO.with(|p| {
