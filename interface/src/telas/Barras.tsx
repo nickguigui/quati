@@ -7,7 +7,7 @@ import { useMovimento } from '../estado/config'
 import { useModulo } from '../estado/funcoes'
 import { indicador } from '../estado/indicador'
 import { usar } from '../estado/loja'
-import { aberto, tamanhoDasBarras, tela, umaLinha, type Tela } from '../estado/tela'
+import { aberto, alturaDasBarras, tamanhoDasBarras, tela, umaLinha, type Tela } from '../estado/tela'
 import * as I from '../marca/icones'
 import { emQuadros, MOLAS } from '../movimento/molas'
 import { BotaoIcone } from '../pecas/Botao'
@@ -124,20 +124,19 @@ function useSubir(alvo: RefObject<HTMLElement | null>, embaixo: boolean) {
 
 /**
  * O que o site não alcança: o recorte da câmera, o relógio e a faixa dos gestos. Sem isto, ali apareceria
- * o fundo do sistema. O lugar das barras também fica pintado até a página crescer sobre ele.
+ * o fundo do sistema. O lugar das barras também é pintado, para quando elas trocam de lado.
  */
 function Beiradas() {
   const t = usar(tela, (e) => e)
-  const barras = tamanhoDasBarras(t)
+  const barras = alturaDasBarras(t)
   if (!useAbaNaTela()) return null
-  const vaga = `troca-cor inset-x-0 z-10 ${t.recolhida ? 'opacity-0' : ''}`
   return (
     <div aria-hidden className="pointer-events-none *:fixed *:bg-superficie">
       <div className="inset-y-0 left-0 z-10 w-(--m-esq)" />
       <div className="inset-y-0 right-0 z-10 w-(--m-dir)" />
       <div className="inset-x-0 bottom-0 z-10 h-(--m-fundo)" />
-      <div className={`${vaga} top-(--m-cima)`} style={{ height: barras.cima }} />
-      <div className={`${vaga} bottom-(--m-fundo)`} style={{ height: barras.baixo }} />
+      <div className="inset-x-0 top-(--m-cima) z-10" style={{ height: barras.cima }} />
+      <div className="inset-x-0 bottom-(--m-fundo) z-10" style={{ height: barras.baixo }} />
       {/* Por cima da barra: ela some por trás do relógio e dos gestos. */}
       <div className="inset-x-0 top-0 z-21 h-(--m-cima)" />
       <div className="inset-x-0 bottom-0 z-21 h-(--m-baixo)" />

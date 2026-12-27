@@ -16,7 +16,7 @@ export type Tela = Arranjo & {
   deitado: boolean
   /** A barra saiu da frente da página, ou está saindo. Quem decide é a função `barra_some`. */
   escondida: boolean
-  /** A página já ocupa o lugar dela. Só muda no fim do movimento, para a página não mudar de tamanho a cada quadro. */
+  /** A página já ocupa o lugar dela: desde antes de a barra sair, até a barra voltar inteira. A página não muda de tamanho a cada quadro. */
   recolhida: boolean
 }
 export type Caixa = { x: number; y: number; largura: number; altura: number }
