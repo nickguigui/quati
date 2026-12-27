@@ -238,6 +238,15 @@ def exigir_encaixe(q, site, onde, prazo=6):
     exigir(esperar(certo, prazo), f"{onde}: {problema[0]}")
 
 
+def em_cima(q, x, y):
+    """O que a interface tem naquele ponto da tela, para a reprovação dizer quem ficou com o toque."""
+    x0, y0 = q.canto_da_interface()
+    return q.tela.avaliar(f"""(() => {{
+      const e = document.elementFromPoint({x - x0} / devicePixelRatio, {y - y0} / devicePixelRatio);
+      return e ? e.outerHTML.slice(0, 160) : 'nada';
+    }})()""")
+
+
 def tocar_nas_bordas(q, site, onde):
     """O dedo a poucos pontos da fronteira cai na página, e no botão do menu, só no app."""
     x, y, largura, altura = q.lugar(site)
@@ -245,7 +254,8 @@ def tocar_nas_bordas(q, site, onde):
     for alvo, ponto in (("alto", y + 6 * escala), ("baixo", y + altura - 6 * escala)):
         site.avaliar("toques.length = 0")
         q.clicar(x + largura / 2, ponto)
-        exigir(site.esperar("toques.length > 0", 4), f"{onde}: o toque na ponta “{alvo}” da página não chegou a ela")
+        exigir(site.esperar("toques.length > 0", 4), f"{onde}: o toque na ponta “{alvo}” da página não chegou a ela; toquei em {round(x + largura / 2)}, {round(ponto)}, "
+                                                     f"a página vai de {round(y)} a {round(y + altura)}, e ali a interface tem {em_cima(q, x + largura / 2, ponto)}")
         exigir(site.avaliar("toques") == [alvo], f"{onde}: o toque na ponta “{alvo}” foi parar em {site.avaliar('toques')}")
     site.avaliar("toques.length = 0")
     abrir_menu(q)

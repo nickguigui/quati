@@ -31,15 +31,17 @@ FUNCOES = ["favoritos", "historico", "downloads", "anonima", "player_html", "sus
 NASCEM_DESLIGADAS = {"efeitos_sonoros"}
 
 
-#: O estilo e o tema em uso e o que a pessoa vê mudar com eles no botão principal: letra, canto e cor.
+#: O estilo e o tema em uso e o que a pessoa vê mudar com eles: a letra e a cor da pergunta, e o botão principal.
 VISUAL = """(() => {
-  const { estilo, tema } = document.documentElement.dataset, b = getComputedStyle([...document.querySelectorAll('[role=dialog] footer button')].at(-1));
-  return [estilo, tema, [b.fontFamily.split(',')[0], b.borderRadius, b.backgroundColor, b.color].join(' ')];
+  const { estilo, tema } = document.documentElement.dataset, folha = document.querySelector('[role=dialog]');
+  const h = getComputedStyle(folha.querySelector('h1')), b = getComputedStyle([...folha.querySelectorAll('footer button')].at(-1));
+  return [estilo, tema, [h.fontFamily.split(',')[0], h.color, b.borderRadius, b.backgroundColor].join(' ')];
 })()"""
-#: As barras à vista e na frente de tudo, com quantos botões cada uma tem.
+#: As barras à vista, com quantos botões cada uma tem. Na frente da folha, mas sem toque: ali elas só mostram a escolha.
 BARRAS = """[...document.querySelectorAll('[data-barra]')].map((e) => {
-  const botoes = [...e.querySelectorAll('button')], r = botoes[0]?.getBoundingClientRect();
-  return r && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('[data-barra]') === e && [e.dataset.barra, botoes.length];
+  const botoes = [...e.querySelectorAll('button')], r = (e.querySelector('[data-campo]') ?? botoes[0])?.getBoundingClientRect();
+  const folha = document.querySelector('[role=dialog]'), altura = (x) => +getComputedStyle(x).zIndex;
+  return r && r.top >= 0 && r.bottom <= innerHeight && (!folha || altura(e) > altura(folha)) && [e.dataset.barra, botoes.length];
 }).filter(Boolean).sort()"""
 
 
