@@ -34,8 +34,9 @@ use webview2_com::{
     ClearBrowsingDataCompletedHandler, ExecuteScriptCompletedHandler,
     Microsoft::Web::WebView2::Win32::{
         COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_JPEG,
-        COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC, ICoreWebView2, ICoreWebView2_3,
-        ICoreWebView2_13, ICoreWebView2_14, ICoreWebView2Profile2,
+        COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC, COREWEBVIEW2_PREFERRED_COLOR_SCHEME_AUTO,
+        COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK, COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT,
+        ICoreWebView2, ICoreWebView2_3, ICoreWebView2_13, ICoreWebView2_14, ICoreWebView2Profile2,
     },
     TrySuspendCompletedHandler, take_pwstr,
 };
@@ -109,6 +110,8 @@ struct Palco {
     coberto: bool,
     minimizada: bool,
     sobreposto: Option<WebView>,
+    /// O tema que os sites veem. Falta quando seguem o Windows.
+    escuro: Option<bool>,
     /// De abas que fecharam no meio de uma baixa. Saem quando ela termina.
     presos: Vec<(WebView, Rc<Visita>)>,
     /// Perfil das abas anônimas abertas. Uma pasta nova a cada vez que a última fecha.
@@ -365,6 +368,20 @@ fn ir(web: &ICoreWebView2, url: &str) -> Resultado<()> {
     unsafe { web.Navigate(&HSTRING::from(url)) }.map_err(interno)
 }
 
+/// O tema é do perfil, e o das abas anônimas é outro. Por isso cada WebView recebe o seu, antes de
+/// navegar: a página já nasce na cor certa.
+fn vestir(web: &ICoreWebView2, escuro: Option<bool>) -> windows::core::Result<()> {
+    let tema = match escuro {
+        Some(true) => COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK,
+        Some(false) => COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT,
+        None => COREWEBVIEW2_PREFERRED_COLOR_SCHEME_AUTO,
+    };
+    unsafe {
+        let perfil = web.cast::<ICoreWebView2_13>()?.Profile()?;
+        perfil.SetPreferredColorScheme(tema)
+    }
+}
+
 /// Como uma aba nasce.
 #[derive(Default)]
 struct Nova {
@@ -524,6 +541,17 @@ impl<R: Runtime> Tarefa<R> {
             // No Windows o site fica por cima; quem divide o clique é o próprio sistema.
             "areas" | "barraDoSistema" | "esconderMiniatura" | "girar" | "quadrosIniciar"
             | "quadrosParar" => nada,
+            "tema" => {
+                let escuro = dados["escuro"].as_bool();
+                let webs: Vec<_> = palco(|p| {
+                    p.escuro = escuro;
+                    p.vivas().filter_map(Aba::nucleo).collect()
+                });
+                for web in webs {
+                    vestir(&web, escuro).map_err(interno)?;
+                }
+                nada
+            }
             "margens" => Ok(Some(margens())),
             "informacoes" => Ok(Some(self.informacoes())),
             // A memória dos processos do WebView2 é medida de fora, pelo GitHub.
@@ -683,6 +711,8 @@ impl<R: Runtime> Tarefa<R> {
         self.ouvir_eventos(&nucleo, visita).map_err(interno)?;
         self.ouvir_queda(visita.id, &nucleo).map_err(interno)?;
         self.servir(&web, visita).map_err(interno)?;
+        // Sem o tema certo, a aba ainda serve.
+        let _ = vestir(&nucleo, palco(|p| p.escuro));
         ir(&nucleo, url)?;
         Ok((web, processo))
     }

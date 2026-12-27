@@ -25,6 +25,7 @@ mod sistema;
 mod sistema;
 
 pub use arquivo::Arquivo;
+pub use comandos::conferir_escutas;
 pub use erro::{Erro, Resultado};
 pub use sistema::Paginas;
 
@@ -76,6 +77,7 @@ pub fn init<R: Runtime>(locais: Locais) -> TauriPlugin<R, serde_json::Value> {
             comandos::motor_atualizar,
             comandos::barra_do_sistema,
             comandos::esconder_miniatura,
+            comandos::tema,
             #[cfg(feature = "prova")]
             comandos::avaliar,
             #[cfg(feature = "prova")]

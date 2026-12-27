@@ -5,6 +5,7 @@ import android.app.Activity
 import android.graphics.Canvas
 import android.graphics.Path
 import android.graphics.RectF
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -53,12 +54,19 @@ class Palco(atividade: Activity, private val tela: View, private val aoMudarMarg
     var ultimoToque = 0L
         private set
 
+    /** O que a pessoa faz para rolar a página. */
+    val gesto = Gesto(PASSO * resources.displayMetrics.density)
+
     private var barraCima = 0
     private var barraBaixo = 0
     private var camada = Camada.CHEIA
     private var areas: List<RectF> = emptyList()
     private val recorte = Path()
     private var dono: View? = null
+
+    /** Onde a área do dono começava no primeiro toque. */
+    private var origemX = 0f
+    private var origemY = 0f
     private var explorado: View? = null
 
     init {
@@ -129,20 +137,52 @@ class Palco(atividade: Activity, private val tela: View, private val aoMudarMarg
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
         ultimoToque = e.eventTime
         if (e.actionMasked == MotionEvent.ACTION_DOWN) {
-            dono = if (daInterface(e.x, e.y)) tela else sites
-            if (dono === sites) toques++
+            val novo = if (daInterface(e.x, e.y)) tela else sites
+            if (novo === sites) toques++
+            dono = novo
+            origemX = novo.left.toFloat()
+            origemY = novo.top.toFloat()
         }
         val alvo = dono ?: return false
-        val tratou = entregar(e, alvo) { v, ev -> v.dispatchTouchEvent(ev) }
+        if (alvo === sites) seguir(e)
+        // A barra pode sumir no meio do gesto, e a área dos sites sobe. Para a página, o dedo não pulou.
+        val tratou = entregar(e, alvo, origemX, origemY) { v, ev -> v.dispatchTouchEvent(ev) }
         if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
             dono = null
         }
         return tratou
     }
 
+    /** Dois dedos ampliam, e o mouse apertado seleciona texto: nenhum dos dois rola. */
+    private fun seguir(e: MotionEvent) {
+        val agora = SystemClock.uptimeMillis()
+        val rola = e.pointerCount == 1 && e.getToolType(0) != MotionEvent.TOOL_TYPE_MOUSE
+        when (e.actionMasked) {
+            MotionEvent.ACTION_MOVE -> if (rola) gesto.arrastou(e.y, agora) else gesto.tocou(e.y)
+            MotionEvent.ACTION_UP -> gesto.soltou(agora)
+            MotionEvent.ACTION_CANCEL -> gesto.esquecer()
+            // Com um dedo a mais ou a menos, a conta recomeça de onde ficou o primeiro.
+            else -> gesto.tocou(e.getY(if (e.actionMasked == MotionEvent.ACTION_POINTER_UP && e.actionIndex == 0) 1 else 0))
+        }
+    }
+
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && sites.hasFocus()) toques++
+        if (e.action == KeyEvent.ACTION_DOWN && sites.hasFocus()) {
+            if (e.repeatCount == 0) toques++
+            // Em um campo de texto, as mesmas teclas andam pelo texto.
+            val para = sentidoDaTecla(e)
+            if (para != 0 && sites.findFocus()?.onCheckIsTextEditor() != true) {
+                gesto.impulso(para, SystemClock.uptimeMillis())
+            }
+        }
         return super.dispatchKeyEvent(e)
+    }
+
+    private fun sentidoDaTecla(e: KeyEvent): Int = when (e.keyCode) {
+        KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_MOVE_END -> DESCE
+        KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_MOVE_HOME -> SOBE
+        KeyEvent.KEYCODE_SPACE -> if (e.isShiftPressed) SOBE else DESCE
+        else -> 0
     }
 
     /**
@@ -170,16 +210,22 @@ class Palco(atividade: Activity, private val tela: View, private val aoMudarMarg
     override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean {
         if (e.actionMasked != MotionEvent.ACTION_SCROLL) return super.dispatchGenericMotionEvent(e)
         val alvo = if (daInterface(e.x, e.y)) tela else sites
+        val roda = e.getAxisValue(MotionEvent.AXIS_VSCROLL)
+        if (alvo === sites && roda != 0f) {
+            gesto.impulso(if (roda < 0) DESCE else SOBE, SystemClock.uptimeMillis())
+        }
         return entregar(e, alvo) { v, ev -> v.dispatchGenericMotionEvent(ev) }
     }
 
     private inline fun entregar(
         e: MotionEvent,
         alvo: View,
+        x: Float = alvo.left.toFloat(),
+        y: Float = alvo.top.toFloat(),
         como: (View, MotionEvent) -> Boolean,
     ): Boolean {
         val copia = MotionEvent.obtain(e)
-        copia.offsetLocation(-alvo.left.toFloat(), -alvo.top.toFloat())
+        copia.offsetLocation(-x, -y)
         try {
             return como(alvo, copia)
         } finally {
@@ -196,5 +242,10 @@ class Palco(atividade: Activity, private val tela: View, private val aoMudarMarg
         val r = super.drawChild(canvas, child, drawingTime)
         canvas.restoreToCount(antes)
         return r
+    }
+
+    private companion object {
+        /** Em pontos da tela, que não mudam com a resolução. */
+        const val PASSO = 16
     }
 }

@@ -16,7 +16,7 @@ use qoto_nucleo::{
 };
 use serde::Serialize;
 use tauri::{AppHandle, Manager, Runtime, async_runtime::spawn_blocking, command};
-use tauri_plugin_paginas::{Arquivo, Erro as ErroPaginas, Paginas};
+use tauri_plugin_paginas::{Arquivo, Erro as ErroPaginas, Paginas, conferir_escutas};
 
 /// A resposta de quem não tem o que devolver: `{}`.
 #[derive(Serialize)]
@@ -105,13 +105,15 @@ pub async fn funcao_ligar<R: Runtime>(
     id: String,
     ligada: bool,
 ) -> Resultado<Vec<Funcao>> {
-    no_banco(&app, move |b| {
+    let lista = no_banco(&app, move |b| {
         let mut escolhas = b.escolhas()?;
         escolhas.mudar(&id, ligada)?;
         b.escolhas_guardar(&escolhas)?;
         Ok(escolhas.listar())
     })
-    .await
+    .await?;
+    conferir_escutas(&app).await;
+    Ok(lista)
 }
 
 #[command]
@@ -131,11 +133,13 @@ async fn trocar_escolhas<R: Runtime>(
     app: &AppHandle<R>,
     escolhas: Escolhas,
 ) -> Resultado<Vec<Funcao>> {
-    no_banco(app, move |b| {
+    let lista = no_banco(app, move |b| {
         b.escolhas_guardar(&escolhas)?;
         Ok(escolhas.listar())
     })
-    .await
+    .await?;
+    conferir_escutas(app).await;
+    Ok(lista)
 }
 
 /// Abrir páginas é sempre ligado: sem banco, vale o buscador padrão.

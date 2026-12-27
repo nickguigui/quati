@@ -47,6 +47,11 @@ interface Dono {
 
     /** Quantas vezes a pessoa tocou em uma página. */
     val toques: Int
+
+    /** Se a barra some ao rolar. Sem isso, ninguém escuta a rolagem. */
+    val ouveRolagem: Boolean
+    fun rolou(aba: Aba, de: Int, para: Int)
+    fun paginaNova(aba: Aba)
     fun mudou(aba: Aba)
     fun icone(aba: Aba, imagem: Bitmap)
     fun novaJanela(de: Aba): WebView?
@@ -139,6 +144,7 @@ class Aba(
         Perfis.para(anonima)?.let { WebViewCompat.setProfile(novo, it) }
         configurar(novo)
         web = novo
+        if (dono.ouveRolagem) ouvirRolagem(true)
         val guardado = estado
         estado = null
         val voltou = guardado != null && novo.restoreState(guardado) != null
@@ -166,6 +172,21 @@ class Aba(
         }
         if (cabe && !chegou) w.scrollTo(x, y)
         w.postDelayed({ rolar(alvo, toques, vezes - 1) }, 100)
+    }
+
+    fun ouvirRolagem(sim: Boolean) {
+        web?.setOnScrollChangeListener(
+            if (sim) View.OnScrollChangeListener { _, _, para, _, de -> dono.rolou(this, de, para) } else null
+        )
+    }
+
+    /** Quanto a página ainda desce, na medida da tela. */
+    @Suppress("DEPRECATION")
+    fun resto(): Int {
+        val w = web ?: return 0
+        // A altura que o motor conta vem arredondada: só o "não desce mais" é exato.
+        if (!w.canScrollVertically(1)) return 0
+        return ((w.contentHeight * w.scale).toInt() - w.height - w.scrollY).coerceAtLeast(1)
     }
 
     /** Solta a memória. Ficam endereço, histórico e rolagem. */
@@ -423,6 +444,7 @@ class Aba(
             volta = null
             altura = null
             carregando = true
+            dono.paginaNova(this@Aba)
             dono.mudou(this@Aba)
         }
 
