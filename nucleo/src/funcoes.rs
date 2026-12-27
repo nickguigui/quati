@@ -59,9 +59,9 @@ const LISTA: &[Regra] = &[
     regra("limitadores", false, &[], NENHUM),
     regra("suspender_abas", true, &["abas"], TODOS),
     regra("ia", false, &[], NENHUM),
-    regra("efeitos_sonoros", false, &[], NENHUM),
+    regra("efeitos_sonoros", true, &[], NENHUM),
     regra("vibracao", true, &[], TODOS),
-    regra("barra_some", false, &[], TODOS),
+    regra("barra_some", true, &[], TODOS),
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -164,7 +164,7 @@ mod testes {
         lista.iter().filter(|f| f.ligada).map(|f| f.id).collect()
     }
 
-    const DESTA_FASE: [&str; 8] = [
+    const EXISTEM: [&str; 10] = [
         "abas",
         "favoritos",
         "historico",
@@ -172,7 +172,9 @@ mod testes {
         "anonima",
         "player_html",
         "suspender_abas",
+        "efeitos_sonoros",
         "vibracao",
+        "barra_some",
     ];
 
     #[test]
@@ -192,7 +194,7 @@ mod testes {
             .filter(|r| r.disponivel)
             .map(|r| r.id)
             .collect();
-        assert_eq!(existem, DESTA_FASE);
+        assert_eq!(existem, EXISTEM);
     }
 
     #[test]
@@ -202,7 +204,10 @@ mod testes {
             padrao.listar(),
             Escolhas::do_pacote(Pacote::Simples).listar()
         );
-        assert_eq!(ligadas(&padrao), DESTA_FASE);
+        // Som, só quando a pessoa pede.
+        let mut esperadas = EXISTEM.to_vec();
+        esperadas.retain(|id| *id != "efeitos_sonoros");
+        assert_eq!(ligadas(&padrao), esperadas);
     }
 
     #[test]
@@ -237,7 +242,7 @@ mod testes {
 
     #[test]
     fn cada_funcao_liga_e_desliga() {
-        for id in DESTA_FASE {
+        for id in EXISTEM {
             let mut e = Escolhas::default();
             e.mudar(id, false).unwrap();
             assert!(matches!(e.exigir(id), Err(Erro::FuncaoDesligada)), "{id}");
