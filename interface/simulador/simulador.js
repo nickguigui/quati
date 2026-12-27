@@ -238,7 +238,7 @@
   }
   let numeroDeItem = 1000
   const guardado = {
-    config: { idioma: 'pt-BR', busca: 'duckduckgo', animacoes: 'completas', modo: 'navegador', primeiraVez: false, ...inicio.config },
+    config: { idioma: 'pt-BR', busca: 'duckduckgo', animacoes: 'completas', modo: 'navegador', tema: 'sistema', noite: { de: 1140, ate: 420 }, estilo: 'vidro', vidro: 'auto', destaque: 'padrao', barra: 'dividida', organizacao: 'classica', sons: { volume: 60, abas: true, menus: true, botoes: true, chaves: true, tema: true }, primeiraVez: false, ...inicio.config },
     favoritos: inicio.favoritos ?? [],
     historico: inicio.historico ?? [],
     baixas: inicio.baixas ?? [],

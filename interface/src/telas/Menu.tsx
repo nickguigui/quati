@@ -1,13 +1,14 @@
 import { AnimatePresence, useIsPresent } from 'motion/react'
 import * as m from 'motion/react-m'
 import { Fragment, useRef, useState, type KeyboardEvent } from 'react'
-import { useMovimento } from '../estado/config'
+import { mudarConfig, useMovimento } from '../estado/config'
 import { useFrente } from '../estado/frente'
 import { useModulos } from '../estado/funcoes'
 import { usar } from '../estado/loja'
 import { useCamada, useFoco } from '../estado/pilha'
 import { aberto, abrirTela, tela } from '../estado/tela'
-import { Ajustes, Funcoes } from '../marca/icones'
+import { useEscuro } from '../estado/tema'
+import { Ajustes, Funcoes, Lua, Sol } from '../marca/icones'
 import { caixaDe } from '../movimento/voo'
 import { ItemDeMenu } from '../pecas/ItemDeMenu'
 import { useT } from '../textos'
@@ -23,7 +24,7 @@ const fechar = () => aberto.mudar({ menu: false })
 const GRUPO: Partial<Record<string, number>> = { abas: 0, anonima: 0, favoritos: 1 }
 
 /** Abaixo desta altura, o menu inteiro não cabe em uma coluna. */
-const BAIXO = 480
+const BAIXO = 500
 
 /** Nasce do botão e volta para ele. Reaberto no meio do caminho, segue de onde está. */
 function Solto() {
@@ -34,6 +35,7 @@ function Solto() {
   const { largura, altura, deitado } = usar(tela, (e) => e)
   const alvo = useRef<HTMLDivElement>(null)
   const modulos = useModulos()
+  const escuro = useEscuro()
   useCamada(presente, fechar)
   useFoco(presente, alvo)
 
@@ -46,6 +48,8 @@ function Solto() {
 
   const grupos = [
     ...[0, 1, 2].map((n) => modulos.filter(({ id }) => (GRUPO[id] ?? 2) === n).flatMap(({ id, NoMenu }) => (NoMenu ? [<NoMenu key={id} />] : []))),
+    // Diz para onde vai, e não onde está: assim não precisa de marca de ligado.
+    [<ItemDeMenu key="tema" icone={escuro ? <Sol /> : <Lua />} nome={t(escuro ? 'tema.usar_claro' : 'tema.usar_escuro')} aoTocar={() => void mudarConfig({ tema: escuro ? 'claro' : 'escuro' })} />],
     [
       <ItemDeMenu key="funcoes" icone={<Funcoes />} nome={t('funcoes.titulo')} aoTocar={() => abrirTela('funcoes')} />,
       <ItemDeMenu key="ajustes" icone={<Ajustes />} nome={t('ajustes.titulo')} aoTocar={() => abrirTela('ajustes')} />,

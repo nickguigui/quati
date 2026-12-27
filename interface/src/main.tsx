@@ -11,6 +11,7 @@ import { comecarFuncoes } from './estado/funcoes'
 import { rasgarNota } from './estado/nota'
 import { sessao } from './estado/sessao'
 import { comecarTela, lembrarToques, mudarMargens } from './estado/tela'
+import { comecarTema } from './estado/tema'
 import { app } from './ponte/app'
 import { paginas } from './ponte/paginas'
 
@@ -19,6 +20,7 @@ const PACIENCIA = 2000
 const semTravar = (p: Promise<unknown>) => Promise.race([p.catch(() => {}), new Promise((ok) => setTimeout(ok, PACIENCIA))])
 
 async function comecar() {
+  comecarTema()
   comecarTela()
   lembrarToques()
   ouvirTeclado()

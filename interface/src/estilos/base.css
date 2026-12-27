@@ -2,6 +2,12 @@
   :root {
     color-scheme: light dark;
   }
+  :root[data-tema='claro'] {
+    color-scheme: light;
+  }
+  :root[data-tema='escuro'] {
+    color-scheme: dark;
+  }
   html {
     background: var(--color-fundo);
     -webkit-text-size-adjust: 100%;

@@ -16,6 +16,14 @@ impl Banco {
             busca: ler(c, "busca")?.unwrap_or(padrao.busca),
             animacoes: ler(c, "animacoes")?.unwrap_or(padrao.animacoes),
             modo: ler(c, "modo")?.unwrap_or(padrao.modo),
+            tema: ler(c, "tema")?.unwrap_or(padrao.tema),
+            noite: ler(c, "noite")?.unwrap_or(padrao.noite),
+            estilo: ler(c, "estilo")?.unwrap_or(padrao.estilo),
+            vidro: ler(c, "vidro")?.unwrap_or(padrao.vidro),
+            destaque: ler(c, "destaque")?.unwrap_or(padrao.destaque),
+            barra: ler(c, "barra")?.unwrap_or(padrao.barra),
+            organizacao: ler(c, "organizacao")?.unwrap_or(padrao.organizacao),
+            sons: ler(c, "sons")?.unwrap_or(padrao.sons),
             primeira_vez: ler(c, "primeiraVez")?.unwrap_or(padrao.primeira_vez),
         })
     }
@@ -26,6 +34,14 @@ impl Banco {
         gravar(&tx, "busca", m.busca)?;
         gravar(&tx, "animacoes", m.animacoes)?;
         gravar(&tx, "modo", m.modo)?;
+        gravar(&tx, "tema", m.tema)?;
+        gravar(&tx, "noite", m.noite)?;
+        gravar(&tx, "estilo", m.estilo)?;
+        gravar(&tx, "vidro", m.vidro)?;
+        gravar(&tx, "destaque", m.destaque)?;
+        gravar(&tx, "barra", m.barra)?;
+        gravar(&tx, "organizacao", m.organizacao)?;
+        gravar(&tx, "sons", m.sons)?;
         gravar(&tx, "primeiraVez", m.primeira_vez)?;
         tx.commit()?;
         self.config()
@@ -77,7 +93,7 @@ mod testes {
     use super::super::testes::novo;
     use super::*;
     use crate::{
-        config::{Busca, Idioma, Modo},
+        config::{Busca, Destaque, Estilo, Idioma, Minuto, Modo, Noite, Tema, Volume},
         funcoes::Pacote,
     };
 
@@ -103,15 +119,57 @@ mod testes {
     }
 
     #[test]
+    fn tema_e_horario_vao_e_voltam() {
+        let (mut b, _pasta) = novo();
+        let minuto = |m: u16| Minuto::try_from(m).unwrap();
+        let noite = Noite {
+            de: minuto(0),
+            ate: minuto(1439),
+        };
+        let c = b
+            .config_mudar(Mudanca {
+                tema: Some(Tema::Horario),
+                noite: Some(noite),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!((c.tema, c.noite), (Tema::Horario, noite));
+        assert_eq!(b.config().unwrap(), c);
+        assert!(Minuto::try_from(1440).is_err());
+    }
+
+    #[test]
+    fn visual_vai_e_volta() {
+        let (mut b, _pasta) = novo();
+        let destaque = Destaque::try_from("#BEF23C".to_string()).unwrap();
+        let c = b
+            .config_mudar(Mudanca {
+                estilo: Some(Estilo::Console),
+                destaque: Some(destaque.clone()),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!((c.estilo, &c.destaque), (Estilo::Console, &destaque));
+        assert_eq!(String::from(destaque), "#bef23c");
+        assert_eq!(b.config().unwrap(), c);
+        for ruim in ["", "#fff", "#12345g", "red", "#1234567", "url(x)"] {
+            assert!(Destaque::try_from(ruim.to_string()).is_err(), "{ruim}");
+        }
+        assert!(Volume::try_from(101).is_err());
+    }
+
+    #[test]
     fn valor_desconhecido_vira_o_padrao() {
         let (b, _pasta) = novo();
         b.con
             .execute_batch(
-                "INSERT INTO configuracoes VALUES ('idioma', '\"klingon\"'), ('modo', '{')",
+                "INSERT INTO configuracoes VALUES ('idioma', '\"klingon\"'), ('modo', '{'),
+                    ('tema', '\"roxo\"'), ('noite', '{\"de\":1440,\"ate\":0}')",
             )
             .unwrap();
         let c = b.config().unwrap();
         assert_eq!((c.idioma, c.modo), (Idioma::Sistema, Modo::Navegador));
+        assert_eq!((c.tema, c.noite), (Tema::Sistema, Noite::default()));
     }
 
     #[test]

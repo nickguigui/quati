@@ -72,8 +72,19 @@
   --shadow-marca: 0 0 0 1.5px var(--color-destaque), 0 1px 3px var(--color-sombra);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+/* Escuro. `estado/tema.ts` escreve `data-tema`; antes disso, vale o aparelho, para a tela não piscar ao abrir. */
+@custom-variant escuro {
+  &[data-tema='escuro'] {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:not([data-tema]) {
+      @slot;
+    }
+  }
+}
+:root {
+  @variant escuro {
     --color-destaque: #f08b4e;
     --color-sobre-destaque: #2b130b;
 

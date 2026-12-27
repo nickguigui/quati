@@ -16,6 +16,7 @@ import { soOMaisNovo } from './fila'
 import { indicador } from './indicador'
 import { criarLoja, usar } from './loja'
 import { aberto, alturaDasBarras, SITES_NA_FRENTE, tela } from './tela'
+import { estaEscuro, useEscuro } from './tema'
 
 type Frente = {
   /** O que está aberto por cima da página. */
@@ -62,6 +63,8 @@ const cobrir = soOMaisNovo(async (quer: boolean) => {
   } else {
     // Primeiro a aba certa; depois o motor a mostra. Ao contrário, a anterior piscaria.
     await motorEmDia()
+    // Algo abriu nesse meio tempo: o site nem chega a voltar.
+    if (frente.ler().donos.length) return
     // Antes de o site voltar: o que abrir daqui em diante espera ele se esconder de novo, e não aparece por baixo dele.
     frente.mudar({ pronta: false })
     await paginas.menuFechar().catch(() => {})
@@ -133,19 +136,17 @@ export function siteAVista() {
   return abas.ler().vista === 'pagina' && !!aba && !aba.erro && !aba.caida
 }
 
-const ESCURO = matchMedia('(prefers-color-scheme: dark)')
 const mandarBarra = soOMaisNovo((escura: boolean) => paginas.barraDoSistema(escura))
 let ultimaBarra: boolean | null = null
 
 /** O relógio do Android fica por cima da interface, e só ela sabe a cor que está atrás dele. */
 function acertarBarra() {
-  // A aba anônima é escura nos dois temas. As telas inteiras a cobrem, e seguem o tema do aparelho.
-  const escura = ESCURO.matches || (estaAnonimo(abas.ler()) && !aberto.ler().tela)
+  // A aba anônima é escura nos dois temas. As telas inteiras a cobrem, e seguem o tema do app.
+  const escura = estaEscuro() || (estaAnonimo(abas.ler()) && !aberto.ler().tela)
   if (escura === ultimaBarra) return
   ultimaBarra = escura
   void mandarBarra(escura)
 }
-if (!SITES_NA_FRENTE) ESCURO.addEventListener('change', acertarBarra)
 
 const mandarMiniatura = soOMaisNovo((sim: boolean) => paginas.esconderMiniatura(sim))
 let ultimaMiniatura: boolean | null = null
@@ -207,6 +208,7 @@ export function Frente() {
   usar(aberto, (a) => a.tela)
   usar(aberto, (a) => a.grade)
   usar(indicador, (i) => i.anonima)
+  useEscuro()
   usar(avisos, (a) => !!a.atual?.anonimo)
   useLayoutEffect(acertar)
   return null
