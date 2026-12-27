@@ -114,6 +114,21 @@ describe('ligar e desligar', () => {
     expect(conta().janela).toBe(antes.janela + 1)
   })
 
+  it('no computador, o que é só do celular nem é buscado', async () => {
+    const buscados: string[] = []
+    for (const [userAgent, esperado] of [['Windows NT 10.0', ['downloads']], ['Android', ['barraSome', 'downloads', 'vibracao']]] as const) {
+      vi.resetModules()
+      vi.stubGlobal('navigator', { userAgent, languages: ['pt-BR'], vibrate: () => true })
+      buscados.length = 0
+      for (const nome of ['barraSome', 'vibracao', 'downloads']) vi.doMock(`../src/funcoes/${nome}`, () => (buscados.push(nome), { default: {} }))
+      const { comecarFuncoes, ligarFuncao } = await import('../src/estado/funcoes')
+      await comecarFuncoes()
+      for (const id of ['barra_some', 'vibracao', 'downloads']) await ligarFuncao(id, true)
+      await assentar()
+      expect(buscados.sort(), userAgent).toEqual(esperado)
+    }
+  })
+
   it('desligar enquanto o código chega não liga depois', async () => {
     const antes = conta()
     const ligando = app.funcoes.ligarFuncao('downloads', true)

@@ -112,6 +112,13 @@ class Sentido(private val folga: Int) {
     val escondeu: Boolean
         get() = dito == BAIXO
 
+    /**
+     * A interface está sem barra, diga `dito` o que disser. Um aviso de sumir pode cruzar com o pedido de
+     * altura da barra que voltava: aí `layout` esquece que ela sumiu, e ninguém mais a traria.
+     */
+    private val semBarra: Boolean
+        get() = escondeu || cima + baixo == 0
+
     /** Outra página, outra aba ou a barra de volta. Recomeça de onde a página está. */
     fun esquecer(onde: Int) {
         dito = null
@@ -126,7 +133,7 @@ class Sentido(private val folga: Int) {
      */
     fun mostrar(): String? {
         andado = 0
-        return if (escondeu) dizer(CIMA) else null
+        return if (semBarra) dizer(CIMA) else null
     }
 
     /**
@@ -147,7 +154,7 @@ class Sentido(private val folga: Int) {
         if (passo.sign != andado.sign) andado = 0
         andado += passo
         if (abs(andado) < folga) return null
-        if (andado < 0) return if (escondeu) dizer(CIMA) else null
+        if (andado < 0) return if (semBarra) dizer(CIMA) else null
         // Perto do topo ou do fim não daria para tirar a barra sem o texto pular.
         val cabe = novo >= cima + folga && resto >= baixo
         return if (podeSumir && cabe) dizer(BAIXO) else null

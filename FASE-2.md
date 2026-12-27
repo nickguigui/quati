@@ -71,6 +71,7 @@ sons: { volume: number; abas: boolean; menus: boolean; botoes: boolean; chaves: 
 4. O motor esquece o último sentido quando a página muda, a aba muda ou as barras voltam, para a barra poder sumir de novo.
 5. Quando `layout` muda `cima` por causa da barra que some, o texto não pula na tela.
 6. Puxar a página para baixo, girar a roda para cima ou apertar a tecla de subir traz a barra de volta, mesmo que a página não role. Senão o site trocaria a página por uma caixa que rola por dentro, com uma barra falsa no alto, e a de verdade nunca mais voltaria.
+7. O último `layout` vale mais que o último sentido enviado: se ele deixou a tela sem barra nenhuma, puxar ou subir envia `cima`. Um `baixo` pode cruzar com o `layout` da barra que voltava, e um site provoca isso com `pushState` e um script.
 
 Do lado da interface, `cima` e `topo` sempre mostram a barra. `baixo` só esconde se vier da aba da frente, sem nada aberto, sem erro, sem pergunta e sem teclado.
 

@@ -158,7 +158,7 @@ fn apagar(caminho: &Path) -> io::Result<()> {
 /// confere o resto.
 fn e_mp3(dados: &[u8]) -> bool {
     let depois_da_etiqueta = || {
-        let mut som = dados.get(tamanho_da_etiqueta(dados)..)?;
+        let mut som = dados.get(tamanho_da_etiqueta(dados)?..)?;
         while let [0, resto @ ..] = som {
             som = resto;
         }
@@ -168,16 +168,20 @@ fn e_mp3(dados: &[u8]) -> bool {
     depois_da_etiqueta().is_some()
 }
 
-/// A etiqueta ID3, que guarda o tamanho em quatro bytes de sete bits.
-fn tamanho_da_etiqueta(dados: &[u8]) -> usize {
-    let [b'I', b'D', b'3', _, _, marcas, a, b, c, d, ..] = *dados else {
-        return 0;
+/// A etiqueta ID3, que guarda o tamanho em quatro bytes de sete bits. `None` se estiver fora da norma: o
+/// navegador não a pularia, e abriria um áudio bem maior do que o conferido.
+fn tamanho_da_etiqueta(dados: &[u8]) -> Option<usize> {
+    let [b'I', b'D', b'3', versao, revisao, marcas, a, b, c, d, ..] = *dados else {
+        return Some(0);
     };
+    if versao == 0xFF || revisao == 0xFF || (a | b | c | d) > 0x7F {
+        return None;
+    }
     let tamanho = [a, b, c, d]
         .iter()
-        .fold(0, |soma, x| soma << 7 | usize::from(x & 0x7F));
+        .fold(0, |soma, x| soma << 7 | usize::from(*x));
     let rodape = if marcas & 0x10 != 0 { 10 } else { 0 };
-    10 + tamanho + rodape
+    Some(10 + tamanho + rodape)
 }
 
 /// Quantos bytes tem o quadro que começa aqui. `None` se não for um quadro de MP3.
@@ -281,6 +285,11 @@ mod testes {
         c.guardar(Tipo::Chaves, &quadros(2), "foto.png").unwrap();
         let mut wav = b"RIFF\x24\x08\x00\x00WAVEfmt ".to_vec();
         wav.extend([0; 2000]);
+        let trocado = |onde: usize, valor: u8| {
+            let mut dados = com_etiqueta(&quadros(3));
+            dados[onde] = valor;
+            dados
+        };
         for (nome, ruim) in [
             ("vazio", Vec::new()),
             ("um byte", vec![0xFF]),
@@ -294,6 +303,8 @@ mod testes {
                 "etiqueta maior que o arquivo",
                 b"ID3\x04\x00\x00\x7F\x7F\x7F\x7F".to_vec(),
             ),
+            ("tamanho da etiqueta fora da norma", trocado(8, 0x82)),
+            ("versão da etiqueta fora da norma", trocado(3, 0xFF)),
             (
                 "camada II",
                 quadros(3)

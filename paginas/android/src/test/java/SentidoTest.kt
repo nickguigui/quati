@@ -159,6 +159,44 @@ class SentidoTest {
         assertEquals("depois, some como sempre", listOf(BAIXO), rolar(1200))
     }
 
+    /** O site chama a barra com `pushState` e a esconde logo em seguida, com o dedo da pessoa ainda rolando. */
+    private fun cruzar() {
+        rolar(1000)
+        layout(0, 0)
+        assertEquals(CIMA, s.mostrar())
+        assertEquals("some antes de a altura dela chegar", listOf(BAIXO), rolar(1200))
+        layout(50, 40)
+        assertFalse("o motor esqueceu", s.escondeu)
+        layout(0, 0)
+    }
+
+    @Test
+    fun oAvisoQueCruzaComAAlturaNaoPrendeABarra() {
+        cruzar()
+        assertEquals("puxar traz", CIMA, s.mostrar())
+        layout(50, 40)
+        assertNull("já está à vista", s.mostrar())
+        assertEquals("depois, some como sempre", listOf(BAIXO), rolar(1400))
+    }
+
+    @Test
+    fun oAvisoQueCruzaComAAlturaNaoImpedeSubir() {
+        cruzar()
+        assertEquals("subir traz", listOf(CIMA), rolar(1000))
+    }
+
+    @Test
+    fun oSiteNaoPrendeABarraRepetindo() {
+        cruzar()
+        repeat(5) {
+            assertEquals("vez $it", CIMA, s.mostrar())
+            assertEquals(listOf(BAIXO), rolar(y + 100))
+            layout(50, 40)
+            layout(0, 0)
+        }
+        assertEquals(CIMA, s.mostrar())
+    }
+
     @Test
     fun semBarraEscondidaNaoHaOQueMostrar() {
         assertNull(s.mostrar())

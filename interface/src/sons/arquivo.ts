@@ -19,7 +19,10 @@ const HERTZ = [44_100, 48_000, 32_000]
 export function duracaoDoMp3(dados: ArrayBuffer) {
   const b = new Uint8Array(dados)
   // A etiqueta com nome, artista e capa vem antes do som.
-  const etiqueta = b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33 ? 10 + ((b[6]! << 21) | (b[7]! << 14) | (b[8]! << 7) | b[9]!) : 0
+  const temEtiqueta = b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33
+  // Fora da norma, o navegador não a pula, e abriria um áudio bem maior do que o medido aqui.
+  if (temEtiqueta && (b[3] === 0xff || b[4] === 0xff || (b[6]! | b[7]! | b[8]! | b[9]!) > 0x7f)) return 0
+  const etiqueta = temEtiqueta ? 10 + ((b[6]! << 21) | (b[7]! << 14) | (b[8]! << 7) | b[9]!) : 0
   let segundos = 0
   for (let i = etiqueta; i + 4 <= b.length; ) {
     const versao = (b[i + 1]! >> 3) & 3

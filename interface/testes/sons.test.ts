@@ -431,6 +431,16 @@ describe('o MP3 da pessoa', () => {
     capa.set(new Uint8Array(mp3(10 * (1152 / 44_100))), 2010)
     expect(duracaoDoMp3(capa.buffer)).toBeCloseTo(0.261, 2)
   })
+
+  // Com elas o navegador não pula a etiqueta, e abriria o áudio inteiro que está dentro dela.
+  it.each([[3, 0xff], [4, 0xff], [6, 0x80], [7, 0x80], [8, 0x8f], [9, 0xff]])('recusa a etiqueta fora da norma: byte %i em %i', (onde, valor) => {
+    const som = new Uint8Array(10 + 417 * 10)
+    som.set([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0])
+    som.set(new Uint8Array(mp3(10 * (1152 / 44_100))), 10)
+    expect(duracaoDoMp3(som.buffer)).toBeGreaterThan(0.2)
+    som[onde] = valor
+    expect(duracaoDoMp3(som.buffer)).toBe(0)
+  })
 })
 
 describe('as ondas', () => {
