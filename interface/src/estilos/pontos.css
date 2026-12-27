@@ -1,0 +1,108 @@
+/* Pontos: preto, branco, cinza e um vermelho só. Linha de 1 px, nada de sombra, e a letra e o desenho feitos de pontos. */
+
+:root[data-estilo='pontos'] {
+  --radius-marca: 6px;
+
+  --color-destaque: #0a0a0a;
+  --color-sobre-destaque: #ffffff;
+
+  --color-fundo: #efefef;
+  --color-superficie: #ffffff;
+  --color-campo: #e8e8e8;
+  --color-tocado: #0a0a0a14;
+  --color-texto: #0a0a0a;
+  --color-quieto: #565656;
+  --color-apagado: #808080;
+  --color-risco: #0a0a0a1f;
+  --color-contorno: #0a0a0a40;
+  --color-sombra: #0000;
+  --color-veu: #0a0a0aa6;
+  --color-perigo: #b4102a;
+  --color-sobre-perigo: #ffffff;
+
+  /* No desenho: os pontos do fundo, os do rabo e o vermelho. */
+  --color-palha: #cfcfcf;
+  --color-sobre-palha: #0a0a0a;
+  --color-ruivo: #0a0a0a;
+  --color-sobre-ruivo: #ffffff;
+  --color-cafe: #0a0a0a;
+  --color-sobre-cafe: #ffffff;
+  --color-creme: #efefef;
+  --color-sobre-creme: #0a0a0a;
+  --color-anel: #b4102a;
+
+  @variant escuro {
+    --color-destaque: #ffffff;
+    --color-sobre-destaque: #0a0a0a;
+
+    --color-fundo: #000000;
+    --color-superficie: #121212;
+    --color-campo: #242424;
+    --color-tocado: #ffffff1f;
+    --color-texto: #f5f5f5;
+    --color-quieto: #b0b0b0;
+    --color-apagado: #7e7e7e;
+    --color-risco: #ffffff24;
+    --color-contorno: #ffffff4d;
+    --color-veu: #000000b3;
+    --color-perigo: #ff8a90;
+    --color-sobre-perigo: #0a0a0a;
+
+    --color-palha: #2e2e2e;
+    --color-sobre-palha: #f5f5f5;
+    --color-ruivo: #f5f5f5;
+    --color-sobre-ruivo: #0a0a0a;
+    --color-cafe: #f5f5f5;
+    --color-sobre-cafe: #0a0a0a;
+    --color-creme: #000000;
+    --color-sobre-creme: #f5f5f5;
+    --color-anel: #ff4a55;
+  }
+}
+
+/* A sala escura: a tela preta com a luz vermelha acesa. Não se confunde com o tema escuro. */
+[data-estilo='pontos'] [data-anonima] {
+  --color-destaque: #ff7a80;
+  --color-sobre-destaque: #1a0003;
+  --color-fundo: #0d0304;
+  --color-superficie: #1c090b;
+  --color-campo: #331317;
+  --color-tocado: #ffdcde1f;
+  --color-texto: #ffecec;
+  --color-quieto: #d3abae;
+  --color-apagado: #a2686d;
+  --color-risco: #ff7a8033;
+  --color-contorno: #ff7a8080;
+  --color-perigo: #ff9ea2;
+  --color-sobre-perigo: #1a0003;
+  --color-anel: #ff7a80;
+}
+
+:root[data-estilo='pontos'],
+[data-estilo='pontos'] [data-anonima] {
+  --sombra-barra: inset 0 0 0 1px var(--color-contorno);
+  --sombra-marca: inset 0 0 0 1.5px var(--traco);
+  --mistura: 9%;
+}
+
+[data-estilo='pontos'] {
+  /* Só os títulos de tela: em letra pequena, ou em um endereço, os pontos atrapalham a leitura. */
+  & h1 {
+    font-family: 'Doto', 'Handjet', var(--font-sans);
+    font-weight: 900;
+    letter-spacing: -0.02em;
+  }
+  & h1.text-titulo {
+    font-size: 1.5rem;
+  }
+  & h1.text-cabeca {
+    font-size: 2rem;
+  }
+  /* Texto e destaque são a mesma cor aqui: a carga e os anéis do pacote ganham o vermelho e o cinza. */
+  & .aneis {
+    background: radial-gradient(circle, var(--color-anel) 1.5px, #0000 2px) 0 50% / 6px 100% repeat-x;
+  }
+  & i.bg-destaque {
+    background: var(--color-apagado);
+  }
+}

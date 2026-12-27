@@ -11,6 +11,7 @@ export type Arte = { Desenho: ComponentType<Medidas>; pixels?: Record<string, st
 
 const BUSCAR: Partial<Record<Estilo, () => Promise<Arte>>> = {
   console: () => import('./console'),
+  pontos: () => import('./pontos'),
 }
 
 const guardadas = new Map<Estilo, Arte>()
