@@ -73,7 +73,7 @@ function Controles() {
       <p className="px-borda pt-4 pb-1 text-nota text-quieto">{t('sons.mp3_nota')}</p>
       <ul>
         {GRUPOS.map(([chave, tipos]) => (
-          <li key={chave} className="border-b border-risco pb-2 last:border-0">
+          <li key={chave} className="border-b border-risco py-1 last:border-0">
             <Chave nome={t(`sons.${chave}`)} nota={t(`sons.${chave}_nota`)} ligada={sons[chave]} aoMudar={(sim) => void mudarSons({ [chave]: sim })} />
             {tipos.map((tipo) => (
               <Som key={tipo} tipo={tipo} comNome={tipos.length > 1} escolhendo={escolhendo} aoEscolher={() => escolher(tipo)} />
@@ -91,16 +91,20 @@ function Som({ tipo, comNome, escolhendo, aoEscolher }: { tipo: TipoDeSom; comNo
   const som = t(`sons.${tipo}`)
   // São seis botões iguais: para quem ouve a tela, cada um diz de que som é.
   const botao = (acao: string) => ({ children: acao, 'aria-label': t('sons.qual', { acao, som }) })
+  // O texto deles se alinha com o de cima, e o toque vai até a borda da tela.
+  const solto = 'foco-dentro px-borda! text-destaque!'
   return (
-    <div className="px-borda pb-1">
-      <p className="truncate text-nota text-quieto">
-        {comNome && <span className="mr-2 text-botao font-semibold text-texto">{som}</span>}
-        {meu ? <bdi>{aparar(meu, 80)}</bdi> : t('sons.do_app')}
-      </p>
-      <div className="flex flex-wrap gap-2 pt-1">
+    <div className="px-borda">
+      <div className="flex items-center gap-4">
+        <p className="min-w-0 flex-1 text-nota text-quieto">
+          {comNome && <span className="block text-botao font-semibold text-texto">{som}</span>}
+          <bdi className="block truncate">{meu ? aparar(meu, 80) : t('sons.do_app')}</bdi>
+        </p>
         <Botao {...botao(t('sons.ouvir'))} onClick={() => void ouvir(tipo)} />
-        <Botao tipo="leve" {...botao(t('sons.usar_mp3'))} disabled={escolhendo} onClick={aoEscolher} />
-        {meu && <Botao tipo="leve" {...botao(t('sons.original'))} onClick={() => void voltarAoOriginal(tipo)} />}
+      </div>
+      <div className="-ml-4 flex flex-wrap">
+        <Botao tipo="leve" className={solto} {...botao(t('sons.usar_mp3'))} disabled={escolhendo} onClick={aoEscolher} />
+        {meu && <Botao tipo="leve" className={solto} {...botao(t('sons.original'))} onClick={() => void voltarAoOriginal(tipo)} />}
       </div>
     </div>
   )
