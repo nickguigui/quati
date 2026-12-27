@@ -59,7 +59,7 @@ const LISTA: &[Regra] = &[
     regra("limitadores", false, &[], NENHUM),
     regra("suspender_abas", true, &["abas"], TODOS),
     regra("ia", false, &[], NENHUM),
-    regra("efeitos_sonoros", false, &[], NENHUM),
+    regra("efeitos_sonoros", true, &[], NENHUM),
     regra("vibracao", true, &[], TODOS),
     regra("barra_some", false, &[], TODOS),
 ];
@@ -164,7 +164,7 @@ mod testes {
         lista.iter().filter(|f| f.ligada).map(|f| f.id).collect()
     }
 
-    const DESTA_FASE: [&str; 8] = [
+    const JA_EXISTEM: [&str; 9] = [
         "abas",
         "favoritos",
         "historico",
@@ -172,8 +172,10 @@ mod testes {
         "anonima",
         "player_html",
         "suspender_abas",
+        "efeitos_sonoros",
         "vibracao",
     ];
+    const SO_QUANDO_PEDE: &str = "efeitos_sonoros";
 
     #[test]
     fn lista_coerente() {
@@ -192,7 +194,7 @@ mod testes {
             .filter(|r| r.disponivel)
             .map(|r| r.id)
             .collect();
-        assert_eq!(existem, DESTA_FASE);
+        assert_eq!(existem, JA_EXISTEM);
     }
 
     #[test]
@@ -202,7 +204,9 @@ mod testes {
             padrao.listar(),
             Escolhas::do_pacote(Pacote::Simples).listar()
         );
-        assert_eq!(ligadas(&padrao), DESTA_FASE);
+        let mut de_fabrica = JA_EXISTEM.to_vec();
+        de_fabrica.retain(|id| *id != SO_QUANDO_PEDE);
+        assert_eq!(ligadas(&padrao), de_fabrica);
     }
 
     #[test]
@@ -237,7 +241,7 @@ mod testes {
 
     #[test]
     fn cada_funcao_liga_e_desliga() {
-        for id in DESTA_FASE {
+        for id in JA_EXISTEM {
             let mut e = Escolhas::default();
             e.mudar(id, false).unwrap();
             assert!(matches!(e.exigir(id), Err(Erro::FuncaoDesligada)), "{id}");

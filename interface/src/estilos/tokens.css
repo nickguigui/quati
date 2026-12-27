@@ -1,4 +1,4 @@
-/* Os nomes e quando usar cada um estão no LEIA.md. */
+/* Os nomes, quando usar cada um e o estilo Vidro. Os outros estilos trocam os valores: veja o LEIA.md. */
 
 /* `static`: todas as variáveis existem, mesmo as usadas só no JavaScript ou no SVG. */
 @theme static {
@@ -14,7 +14,7 @@
 
   /* A cor de destaque, em um lugar só. O tema escuro clareia; o resto sai dela. */
   --color-destaque: #ad4118;
-  --color-destaque-suave: color-mix(in srgb, var(--color-destaque) 14%, var(--color-superficie));
+  --color-destaque-suave: color-mix(in srgb, var(--color-destaque) var(--mistura), var(--color-superficie));
   --color-sobre-destaque: #fff7ea;
 
   --color-fundo: #ffe8c4;
@@ -68,8 +68,39 @@
   --radius-item: 18px;
   --radius-painel: 24px;
 
-  --shadow-barra: inset 0 0 0 1px var(--color-contorno), 0 1px 2px var(--color-sombra), 0 8px 24px var(--color-sombra);
-  --shadow-marca: 0 0 0 1.5px var(--color-destaque), 0 1px 3px var(--color-sombra);
+  --shadow-barra: var(--sombra-barra);
+  --shadow-marca: var(--sombra-marca);
+}
+
+/* `inline`: a classe aponta direto para a variável, que muda na aba anônima. */
+@theme inline {
+  --text-color-destaque: var(--traco);
+  --border-color-destaque: var(--traco);
+  --outline-color-destaque: var(--traco);
+}
+
+/* O que sai de outras cores. Repetido na aba anônima, para sair das cores de lá. */
+:root,
+[data-anonima] {
+  --mistura: 14%;
+  --color-destaque-suave: color-mix(in srgb, var(--color-destaque) var(--mistura), var(--color-superficie));
+  /* O destaque em letra, ícone e contorno. Só difere quando o preenchimento é claro demais para isso. */
+  --traco: var(--color-destaque);
+  --sombra-barra: inset 0 0 0 1px var(--color-contorno), 0 1px 2px var(--color-sombra), 0 8px 24px var(--color-sombra);
+  --sombra-marca: 0 0 0 1.5px var(--traco), 0 1px 3px var(--color-sombra);
+  /* Em volta do que é cheio de destaque, e do item escolhido. */
+  --sombra-destaque: none;
+  --sombra-escolhido: none;
+  --pintura-escolhido: none;
+}
+
+/* Somam-se às classes de fábrica: assim um estilo muda a forma sem mexer nas peças. */
+@utility bg-destaque {
+  box-shadow: var(--sombra-destaque);
+}
+@utility bg-destaque-suave {
+  background-image: var(--pintura-escolhido);
+  box-shadow: var(--sombra-escolhido);
 }
 
 /* Escuro. `estado/tema.ts` escreve `data-tema`; antes disso, vale o aparelho, para a tela não piscar ao abrir. */
@@ -119,7 +150,6 @@
   color-scheme: dark;
   color: var(--color-texto);
   --color-destaque: #7fd1bd;
-  --color-destaque-suave: color-mix(in srgb, var(--color-destaque) 14%, var(--color-superficie));
   --color-sobre-destaque: #0d1b1d;
   --color-fundo: #0d1b1d;
   --color-superficie: #17282b;

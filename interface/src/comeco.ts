@@ -8,6 +8,7 @@ import { ligarFuncao } from './estado/funcoes'
 import { funcaoLigada } from './estado/ligadas'
 import { aoPedir, tirarPedido } from './estado/pedidos'
 import { fecharDeCima } from './estado/pilha'
+import { silencioso } from './estado/silencioso'
 import { mudarMargens } from './estado/tela'
 import { paginas } from './ponte/paginas'
 
@@ -20,6 +21,7 @@ export function ouvirMotor() {
   aoChegar('pedido', aoPedir)
   aoChegar('pedidoCancelado', (e) => tirarPedido(e.pedido))
   aoChegar('voltar', () => void voltar())
+  aoChegar('silencioso', ({ ligado }) => silencioso.mudar({ ligado }))
 
   // O motor não sabe o que está desligado. Quem recusa é a interface, e conta para a pessoa.
   const recusadas = new Set<number>()

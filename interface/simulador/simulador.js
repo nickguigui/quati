@@ -235,10 +235,13 @@
   const REGRAS = [
     ['abas', 1, 'scz'], ['favoritos', 1, 'scz'], ['historico', 1, 'scz'], ['downloads', 1, 'scz'], ['anonima', 1, 'scz', ['abas']], ['player_html', 1, 'scz'],
     ['sugestoes', 0, 'c'], ['grupos_abas', 0, 'c', ['abas']], ['barra_lateral', 0, 'cz'], ['importacao', 0, 'scz'], ['zen', 0, 'cz'], ['som_ambiente', 0, ''], ['lembretes', 0, ''],
-    ['painel_desempenho', 0, 'c'], ['limitadores', 0, ''], ['suspender_abas', 1, 'scz', ['abas']], ['ia', 0, ''], ['efeitos_sonoros', 0, ''], ['vibracao', 1, 'scz'], ['barra_some', 1, 'scz'],
+    ['painel_desempenho', 0, 'c'], ['limitadores', 0, ''], ['suspender_abas', 1, 'scz', ['abas']], ['ia', 0, ''], ['efeitos_sonoros', 1, ''], ['vibracao', 1, 'scz'], ['barra_some', 1, 'scz'],
   ]
   const PACOTES = { s: 'simples', c: 'completo', z: 'zen' }
-  const desligadas = new Set(inicio.desligadas ?? [])
+  /** As que nenhum pacote traz só ligam quando a pessoa pede. */
+  const SO_A_PEDIDO = REGRAS.filter((r) => !r[2]).map((r) => r[0])
+  const desligadas = new Set(inicio.desligadas ?? SO_A_PEDIDO)
+  const aoPacote = () => (desligadas.clear(), SO_A_PEDIDO.forEach((id) => desligadas.add(id)), listar())
   const listar = () =>
     REGRAS.map(([id, existe, p, depende = []]) => ({
       id, disponivel: !!existe, depende, pacotes: [...p].map((l) => PACOTES[l]),
@@ -248,6 +251,10 @@
     if (!listar().find((f) => f.id === id).ligada) throw 'funcao_desligada'
   }
   let numeroDeItem = 1000
+  /** Um toque de um terço de segundo. */
+  const MP3 = Uint8Array.from(atob('//MoxAAKwALNv0EQAq6iApdtgOAD4Pg+D58QAgCDlh9QIAmD9PBA5g+f5yjz/KO4f5T39H///+gT4RrwiwkvhPQCV9PYwcCO//MoxBAROPKMAY3YACVuaJAc0Jsko4EGVO4EFkilTREHCcJ74OEYP57+v7NRqNf//////VpaXLKt+CoSBpv5UJA0//////////MoxAYNyJo4Ad7YAP/+sBb1bJgEACtEAoFRgvguGBWDEYkI8J4bgVmP2K0eR4mJQpkxYAhIw0GYtdf2zq1VpJG/LIUnBCAa//MoxAkOKJI0AAe4iAQCQwCQTzAuDWMMt3k1TVCjCLDFMylE5IITcwCFh+lA1N5IvSAn//+v////////ev/Uy+zWVBUFgUAK//MoxAsOAI4wAAe2bGAiAIYFgD5g7g/GNouCeuBTBizAKmMPRxjgdQkmIhiAVhzsxoTBv//9n///6X//qJsgBPjkBb+BiMB1//MoxA4PEJYsAJ+4wOmBkCEYPYWZjZJwHlQjiYrQaxnpOHA0safHZhACI/tcf+MU9sM///n////0//uqylr/MqVVQRCIA0Gg//MoxAwLWI40AAe2iFRgIBFmDqpwaUpgZg3gsGGBJSnHOhgYMqxOrFp0ez//85X/3coZqLNAS7DgCAUBuYJwBBiXibHKiMIY//MoxBkMII4wAAe0bHuCebPCcaqFUyT7YJLQVwwa///f///+leUctfVTpDmIgDASBWYBgQxg3oqmYqa4YDIPJloudwqiYYVh//MoxCMMIJYoAAe2iGuF85NfsYf//zv///6V3WlMOv0yVNYHAGmBOBEYVRwpr0BHmFkAYBjnQbWBxiYYiGVJoxSW7f/////z//MoxC0MSTYkAAeoiJ////Sq5vEDwFTVXcLrgwHBcJmYKCf6zZmInAAMGRSABgW8kiilPAgnRu//rd///+////62Ve+TFOic//MoxDYMCIogAAD4SJAoFjIUEwoNMAMK0Jrjpo3wIlmDXg6gClyYt6ch6U2avKwOkSTe7/hICs///+LqTEFNRTMuMTAwqqqq//MoxEAM2J30AAG0LKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq'), (c) => c.charCodeAt(0)).buffer
+  /** O que o seletor devolve: `sim.mp3 = { nome, dados }`, ou `null` para a pessoa desistir. */
+  sim.mp3 = { nome: 'Sininho da vó.mp3', dados: MP3 }
   const guardado = {
     config: { idioma: 'pt-BR', busca: 'duckduckgo', animacoes: 'completas', modo: 'navegador', tema: 'sistema', noite: { de: 1140, ate: 420 }, estilo: 'vidro', vidro: 'auto', destaque: 'padrao', barra: 'dividida', organizacao: 'classica', sons: { volume: 60, abas: true, menus: true, botoes: true, chaves: true, tema: true }, primeiraVez: false, ...inicio.config },
     favoritos: inicio.favoritos ?? [],
@@ -255,6 +262,7 @@
     baixas: inicio.baixas ?? [],
     abas: inicio.abas ?? [],
     recentes: inicio.recentes ?? [],
+    sons: new Map((inicio.sons ?? []).map((s) => [s.tipo, { ...s, dados: MP3 }])),
   }
   sim.guardado = guardado
   let arquivo = inicio.pendente ?? null
@@ -373,8 +381,8 @@
       else REGRAS.filter((r) => r[0] === id || depende[r[0]].includes(id)).forEach((r) => desligadas.add(r[0]))
       return listar()
     },
-    pacote_aplicar: () => (desligadas.clear(), listar()),
-    funcoes_padrao: () => (desligadas.clear(), listar()),
+    pacote_aplicar: aoPacote,
+    funcoes_padrao: aoPacote,
     destino: ({ texto }) =>
       /^\S+\.\S+$|^https?:/.test(texto)
         ? { tipo: 'abrir', url: /^https?:/.test(texto) ? texto : `https://${texto}/` }
@@ -421,6 +429,20 @@
     recentes_listar: () => (exigir('player_html'), guardado.recentes),
     recente_abrir: ({ id }) => ({ aba: abrirLocal(guardado.recentes.find((r) => r.id === id)) }),
     recente_remover: ({ id }) => (guardado.recentes = guardado.recentes.filter((r) => r.id !== id)),
+    sons_listar: () => (exigir('efeitos_sonoros'), [...guardado.sons.values()].map(({ tipo, nome }) => ({ tipo, nome }))),
+    som_escolher: ({ tipo }) => {
+      exigir('efeitos_sonoros')
+      if (!sim.mp3) return null
+      if (sim.mp3.dados.byteLength > 1024 * 1024) throw 'arquivo_grande'
+      guardado.sons.set(tipo, { tipo, ...sim.mp3 })
+      return { tipo, nome: sim.mp3.nome }
+    },
+    som_ler: ({ tipo }) => {
+      exigir('efeitos_sonoros')
+      if (!guardado.sons.has(tipo)) throw 'nao_encontrado'
+      return guardado.sons.get(tipo).dados.slice(0)
+    },
+    som_remover: ({ tipo }) => (guardado.sons.delete(tipo), [...guardado.sons.values()].map(({ tipo, nome }) => ({ tipo, nome }))),
   }
 
   let resposta = 1
@@ -440,7 +462,9 @@
           try {
             if (sim.falhas[comando]) throw sim.falhas[comando]
             if (!comandos[comando]) throw `falha_interna: ${comando} não existe`
-            ok(JSON.parse(JSON.stringify(comandos[comando](dados) ?? {})))
+            const r = comandos[comando](dados)
+            // `null` é resposta: a pessoa desistiu. Bytes não passam por JSON.
+            ok(r instanceof ArrayBuffer || r === null ? r : JSON.parse(JSON.stringify(r ?? {})))
           } catch (e) {
             if (typeof e !== 'string') console.error(e)
             erro(typeof e === 'string' ? e : `falha_interna: ${e}`)

@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const REGRAS: [string, string[]][] = [
-  ['abas', []], ['anonima', ['abas']], ['favoritos', []], ['historico', []], ['downloads', []], ['player_html', []], ['suspender_abas', ['abas']], ['vibracao', []], ['barra_some', []],
+  ['abas', []], ['anonima', ['abas']], ['favoritos', []], ['historico', []], ['downloads', []], ['player_html', []], ['suspender_abas', ['abas']], ['vibracao', []], ['efeitos_sonoros', []], ['barra_some', []],
 ]
 
 function navegador() {
@@ -47,7 +47,7 @@ function rust() {
       case 'plugin:paginas|foto': return { foto: '' }
       case 'destino': return { tipo: 'abrir', url: `https://${d.texto}/` }
       case 'html_pendente': return null
-      case 'abas_ler': case 'favoritos_listar': case 'baixas_listar': case 'recentes_listar': case 'historico_listar': return []
+      case 'abas_ler': case 'favoritos_listar': case 'baixas_listar': case 'recentes_listar': case 'historico_listar': case 'sons_listar': return []
       default: return {}
     }
   }

@@ -4,7 +4,7 @@ import { abas, useAnonimo } from '../estado/abas'
 import { config, useMovimento } from '../estado/config'
 import { useModulo } from '../estado/funcoes'
 import { usar } from '../estado/loja'
-import { Faixas } from '../marca/Faixas'
+import { Fundo } from '../marca/Fundo'
 import { AbaAnonima } from '../marca/icones'
 import { Marca } from '../marca/Marca'
 import { voo } from '../movimento/voo'
@@ -15,10 +15,10 @@ import { useT } from '../textos'
 export function Inicio() {
   const noInicio = usar(abas, (e) => e.vista === 'inicio')
   const nasceuDaqui = usar(voo, (v) => !!v.voo?.doInicio && v.voo.subindo)
-  return <AnimatePresence initial={false}>{(noInicio || nasceuDaqui) && <Fundo />}</AnimatePresence>
+  return <AnimatePresence initial={false}>{(noInicio || nasceuDaqui) && <Camada />}</AnimatePresence>
 }
 
-function Fundo() {
+function Camada() {
   const anonimo = useAnonimo()
   const modo = usar(config, (c) => c.modo)
   const Player = useModulo('player_html')?.Inicio
@@ -39,12 +39,12 @@ function Fundo() {
 function Comum() {
   const { deitado, margens, barras, faixas } = useFaixas()
   return (
-    <Faixas {...faixas}>
+    <Fundo {...faixas}>
       {/* Deitado, o nome fica no pé da tela, onde pode haver uma barra. */}
       <h1 style={{ paddingBottom: deitado && barras.baixo ? barras.baixo + margens.baixo : 0 }}>
         <Marca />
       </h1>
-    </Faixas>
+    </Fundo>
   )
 }
 

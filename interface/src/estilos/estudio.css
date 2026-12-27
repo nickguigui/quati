@@ -1,0 +1,139 @@
+/* Estúdio: uma mesa de trabalho. Grafite sem matiz, linha fina, e o escolhido é o mais claro, com um fio de luz em cima. */
+
+:root[data-estilo='estudio'] {
+  --radius-marca: 5px;
+  --radius-item: 10px;
+  --radius-painel: 15px;
+
+  --color-destaque: #191919;
+  --color-sobre-destaque: #ffffff;
+
+  --color-fundo: #e5e5e5;
+  --color-superficie: #fbfbfb;
+  --color-campo: #e8e8e8;
+  --color-tocado: #19191914;
+  --color-texto: #191919;
+  --color-quieto: #545454;
+  --color-apagado: #7a7a7a;
+  --color-risco: #d6d6d6;
+  --color-contorno: #c4c4c4;
+  --color-sombra: #0000001f;
+  --color-veu: #191919a6;
+  --color-perigo: #a8211a;
+  --color-sobre-perigo: #ffffff;
+
+  /* No desenho: os pontos da mesa, as guias, o traço e o papel. */
+  --color-palha: #bdbdbd;
+  --color-sobre-palha: #191919;
+  --color-ruivo: #c6c6c6;
+  --color-sobre-ruivo: #191919;
+  --color-cafe: #6f6f6f;
+  --color-sobre-cafe: #ffffff;
+  --color-creme: #e5e5e5;
+  --color-sobre-creme: #191919;
+  --color-anel: #b8532a;
+
+  @variant escuro {
+    --color-destaque: #ededed;
+    --color-sobre-destaque: #191919;
+
+    --color-fundo: #191919;
+    --color-superficie: #212121;
+    --color-campo: #2d2d2d;
+    --color-tocado: #ededed1a;
+    --color-texto: #ededed;
+    --color-quieto: #b2b2b2;
+    --color-apagado: #838383;
+    --color-risco: #343434;
+    --color-contorno: #3e3e3e;
+    --color-sombra: #00000080;
+    --color-veu: #000000b3;
+    --color-perigo: #ff9a8a;
+    --color-sobre-perigo: #191919;
+
+    --color-palha: #3a3a3a;
+    --color-sobre-palha: #ededed;
+    --color-ruivo: #363636;
+    --color-sobre-ruivo: #ededed;
+    --color-cafe: #8a8a8a;
+    --color-sobre-cafe: #191919;
+    --color-creme: #191919;
+    --color-sobre-creme: #ededed;
+    --color-anel: #e8875a;
+  }
+}
+
+/* O negativo do filme: âmbar escuro. */
+[data-estilo='estudio'] [data-anonima] {
+  --color-destaque: #f2bd6b;
+  --color-sobre-destaque: #1a1207;
+  --color-fundo: #161009;
+  --color-superficie: #221a10;
+  --color-campo: #33281a;
+  --color-tocado: #f7ecdc1a;
+  --color-texto: #f7ecdc;
+  --color-quieto: #c9b498;
+  --color-apagado: #94805f;
+  --color-risco: #f2bd6b2e;
+  --color-contorno: #5e4a2d;
+  --color-sombra: #00000080;
+  --color-perigo: #ff9a8a;
+  --color-sobre-perigo: #1a1207;
+  --color-anel: #f2bd6b;
+}
+
+:root[data-estilo='estudio'],
+[data-estilo='estudio'] [data-anonima] {
+  --fio: #ffffff;
+  --beira: #757575;
+  --mistura: 9%;
+  --sombra-barra: inset 0 0 0 1px var(--color-contorno), inset 0 2px 0 var(--fio), 0 2px 6px var(--color-sombra), 0 12px 32px -10px var(--color-sombra);
+  --sombra-marca: inset 0 0 0 1px var(--beira), inset 0 2px 0 var(--fio);
+  --sombra-escolhido: inset 0 0 0 1px var(--color-contorno), inset 0 2px 0 var(--fio);
+  --pintura-escolhido: linear-gradient(#ffffff80, #ffffff00);
+}
+:root[data-estilo='estudio'] {
+  @variant escuro {
+    --fio: #ffffff2e;
+    --beira: #858585;
+    --mistura: 12%;
+    --pintura-escolhido: linear-gradient(#ffffff08, #00000014);
+  }
+}
+[data-estilo='estudio'] [data-anonima] {
+  --fio: #ffffff2e;
+  --beira: #a08555;
+  --mistura: 12%;
+  --pintura-escolhido: linear-gradient(#ffffff08, #00000014);
+}
+
+[data-estilo='estudio'] {
+  & .rounded-full {
+    border-radius: 12px;
+  }
+  & .rounded-r-full {
+    border-radius: 0;
+  }
+  & .rounded-full .rounded-full {
+    border-radius: 8px;
+  }
+  & label[class*='rounded-['] {
+    border-radius: 11px;
+  }
+  & i[class*='rounded-['] {
+    border-radius: 3px;
+  }
+  & [type='radio'] {
+    border-radius: 50%;
+  }
+  & svg[stroke-width='2.2'] {
+    stroke-width: 1.8;
+  }
+  /* Texto e destaque são quase a mesma cor aqui: um dos dois anéis vai em cinza. */
+  & .aneis {
+    background: repeating-linear-gradient(90deg, var(--color-destaque) 0 28px, var(--color-apagado) 28px 56px);
+  }
+  & i.bg-destaque {
+    background: var(--color-apagado);
+  }
+}

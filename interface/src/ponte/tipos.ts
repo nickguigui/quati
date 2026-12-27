@@ -1,5 +1,7 @@
 // O que o Rust manda e recebe. Os nomes seguem o FASE-1.md.
 
+import type { TipoDeSom } from '../sons/conjuntos'
+
 export type Idioma = 'pt-BR' | 'en' | 'es' | 'fr' | 'de' | 'ru'
 export type Animacoes = 'completas' | 'reduzidas' | 'desligadas'
 export type Busca = 'duckduckgo' | 'google'
@@ -41,6 +43,8 @@ export type Visita = { id: number; url: string; titulo: string; quando: number }
 export type EstadoDaBaixa = 'andando' | 'pronta' | 'falhou' | 'cancelada'
 export type Baixa = { id: number; nome: string; url: string; recebido: number; total: number; estado: EstadoDaBaixa; quando: number }
 export type Recente = { id: string; nome: string; aberto: number; aba?: number }
+/** O MP3 da pessoa no lugar de um som. `nome` é o do arquivo, e pode vir vazio. */
+export type SomMeu = { tipo: TipoDeSom; nome: string }
 export type AbaGuardada = { url: string; titulo: string; ativa: boolean }
 
 export type Margens = { cima: number; baixo: number; esquerda: number; direita: number; teclado: number }
@@ -78,7 +82,8 @@ export type Evento =
   | { tipo: 'voltar' }
   /** Só quando o sentido muda. */
   | { tipo: 'rolagem'; aba: number; sentido: 'baixo' | 'cima' | 'topo' }
+  | { tipo: 'silencioso'; ligado: boolean }
   | { tipo: 'telaCheia'; ligada: boolean; dominio: string }
   | { tipo: 'caiu'; aba: number; quebrou: boolean }
 
-export type Informacoes = { sistema?: string; aparelho?: string; motor?: string; reabriu?: boolean }
+export type Informacoes = { sistema?: string; aparelho?: string; motor?: string; reabriu?: boolean; silencioso?: boolean }

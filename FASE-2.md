@@ -57,7 +57,19 @@ sons: { volume: number; abas: boolean; menus: boolean; botoes: boolean; chaves: 
 | plugin | `tema` | `escuro`: `true`, `false` ou `null` (segue o aparelho) | os sites veem o mesmo tema do app em `prefers-color-scheme` |
 | plugin | evento `rolagem` | `aba`, `sentido`: `baixo`, `cima` ou `topo` | a barra que some. Só quando o sentido muda, nunca a cada quadro |
 | plugin | campo `silencioso` em `informacoes`, e evento `silencioso` | `ligado` | efeito sonoro não toca com o celular no silencioso ou só vibrando |
-| app | `som_escolher`, `som_remover`, `sons_listar` | `tipo` | o MP3 da pessoa no lugar de um som do app: até 1 MB e 5 segundos |
+| app | `som_escolher`, `som_ler`, `som_remover`, `sons_listar` | `tipo` | o MP3 da pessoa no lugar de um som do app: até 1 MB e 5 segundos. `som_ler` devolve os bytes, e a interface confere a duração |
+
+`tipo` é um dos seis sons: `abas_abrir`, `abas_fechar`, `menus`, `botoes`, `chaves`, `tema`. Nos Ajustes são cinco chaves, porque abrir e fechar aba ficam juntos.
+
+**Regras do evento `rolagem`,** que só o motor consegue garantir:
+
+1. Só conta a rolagem que a pessoa fez, com dedo, roda ou teclado, e o embalo dela. A de um script do site não conta: senão ele esconderia a barra e desenharia uma falsa no lugar.
+2. Com a exploração por toque do leitor de tela ligada, `baixo` nunca é enviado.
+3. Mudança de posição causada por `layout` não é sentido.
+4. O motor esquece o último sentido quando a página muda, a aba muda ou as barras voltam, para a barra poder sumir de novo.
+5. Quando `layout` muda `cima` por causa da barra que some, o texto não pula na tela.
+
+Do lado da interface, `cima` e `topo` sempre mostram a barra. `baixo` só esconde se vier da aba da frente, sem nada aberto, sem erro, sem pergunta e sem teclado.
 
 Ao abrir no Windows, o app apaga os pedaços de download que um fechamento deixou pela metade. Só apaga o que ele mesmo anotou no banco como em andamento, e só se o tamanho ainda for o que foi gravado.
 

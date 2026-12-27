@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { usar } from '../estado/loja'
 import { alturaDasBarras, tela } from '../estado/tela'
-import { Faixas } from '../marca/Faixas'
+import { Fundo } from '../marca/Fundo'
 import { Marca } from '../marca/Marca'
 
 /** `Faixas` conta com uma barra de 64 em cima. Com outra, o nome acompanha. */
@@ -20,9 +20,9 @@ export function Folha({ alta, children }: { alta?: boolean; children: ReactNode 
   return (
     <div className="relative size-full overflow-hidden text-texto">
       <div className="absolute inset-x-0 bottom-0" style={{ top: alta && !deitado ? -52 : 0 }}>
-        <Faixas {...(alta ? { deitado, margens } : faixas)}>
+        <Fundo {...(alta ? { deitado, margens } : faixas)}>
           <Marca />
-        </Faixas>
+        </Fundo>
       </div>
       <div
         className={`absolute bottom-0 bg-superficie shadow-barra ${deitado ? 'right-0 rounded-l-painel' : 'inset-x-0 mx-auto max-w-leitura rounded-t-painel'}`}

@@ -1,7 +1,8 @@
 // Os comandos do app: configurações, funções e o que fica guardado.
 
 import { invoke } from '@tauri-apps/api/core'
-import type { AbaGuardada, Baixa, Config, EventoBaixa, Favorito, Funcao, Pacote, Recente, Visita } from './tipos'
+import type { TipoDeSom } from '../sons/conjuntos'
+import type { AbaGuardada, Baixa, Config, EventoBaixa, Favorito, Funcao, Pacote, Recente, SomMeu, Visita } from './tipos'
 
 export const app = {
   configLer: () => invoke<Config>('config_ler'),
@@ -37,6 +38,12 @@ export const app = {
   recentesListar: () => invoke<Recente[]>('recentes_listar'),
   recenteAbrir: (id: string) => invoke<{ aba: number }>('recente_abrir', { id }),
   recenteRemover: (id: string) => invoke<Recente[]>('recente_remover', { id }),
+
+  sonsListar: () => invoke<SomMeu[]>('sons_listar'),
+  /** Abre o seletor e guarda o arquivo. Nada, se a pessoa desistiu. */
+  somEscolher: (tipo: TipoDeSom) => invoke<SomMeu | null>('som_escolher', { tipo }),
+  somLer: (tipo: TipoDeSom) => invoke<ArrayBuffer>('som_ler', { tipo }),
+  somRemover: (tipo: TipoDeSom) => invoke<SomMeu[]>('som_remover', { tipo }),
 }
 
 /** O Rust só devolve códigos. `falha_interna: detalhe` vira `falha_interna`. */

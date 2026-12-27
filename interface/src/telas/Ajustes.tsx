@@ -1,10 +1,10 @@
 import { AnimatePresence } from 'motion/react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { config, mudarConfig, useMovimento } from '../estado/config'
 import { useModulo } from '../estado/funcoes'
 import { usar } from '../estado/loja'
 import { aberto } from '../estado/tela'
-import { Apagar, Idioma, Seta } from '../marca/icones'
+import { Apagar, Idioma, Seta, Som } from '../marca/icones'
 import { Botao } from '../pecas/Botao'
 import { Grupo, Opcoes } from '../pecas/Escolhas'
 import { Dialogo, TelaInteira } from '../pecas/Janela'
@@ -13,12 +13,14 @@ import { IDIOMAS, idiomaDoSistema, nomeDoIdioma, useT } from '../textos'
 import { Aparencia } from './Aparencia'
 import { LimparDados } from './LimparDados'
 
+const Sons = lazy(() => import('./Sons'))
+
 export function Ajustes() {
   const t = useT()
   const { idioma, animacoes, modo } = usar(config, (c) => c)
   const { nivel } = useMovimento()
   const player = !!useModulo('player_html')
-  const [janela, setJanela] = useState<'idioma' | 'limpar' | null>(null)
+  const [janela, setJanela] = useState<'idioma' | 'limpar' | 'sons' | null>(null)
   const [motor, setMotor] = useState('')
   useEffect(() => {
     paginas.informacoes().then((i) => setMotor(i.motor ?? ''), () => {})
@@ -29,6 +31,7 @@ export function Ajustes() {
     <TelaInteira titulo={t('ajustes.titulo')} aoVoltar={() => aberto.mudar({ tela: null })}>
       <Porta icone={<Idioma />} nome={t('ajustes.idioma')} nota={idioma === 'sistema' ? t('idioma.sistema') : nomeDoIdioma(idioma)} aoTocar={() => setJanela('idioma')} />
       <Aparencia />
+      <Porta icone={<Som />} nome={t('f.efeitos_sonoros.nome')} aoTocar={() => setJanela('sons')} />
       <Grupo titulo={t('ajustes.busca')}>
         <Busca />
       </Grupo>
@@ -65,6 +68,11 @@ export function Ajustes() {
       {motor && <p className="px-borda pt-6 text-nota text-quieto">{t('ajustes.motor', { motor })}</p>}
 
       <AnimatePresence>
+        {janela === 'sons' && (
+          <Suspense key="sons">
+            <Sons aoFechar={fechar} />
+          </Suspense>
+        )}
         {janela === 'limpar' && <LimparDados key="limpar" aoFechar={fechar} />}
         {janela === 'idioma' && (
           <Dialogo key="idioma" titulo={t('ajustes.idioma')} aoFechar={fechar} botoes={<Botao onClick={fechar}>{t('geral.fechar')}</Botao>}>
