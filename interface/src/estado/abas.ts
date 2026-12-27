@@ -139,10 +139,10 @@ export function novaAba(anonima = false) {
 async function carregar(id: number, url: string) {
   const aba = achar(id)
   if (!aba) return
-  mudarAba(id, { url, pedido: url, carregando: true, progresso: 0.05, erro: null, caida: false })
+  // Em uma página que já existe, só vale o que o motor contar: pode ser uma janela em que outro site escreve.
+  mudarAba(id, { url, pedido: aba.nativa ? '' : url, carregando: true, progresso: 0.05, erro: null, caida: false })
   try {
     if (aba.nativa) {
-      indo.delete(aba.nativa)
       await emOrdem(() => paginas.navegar(aba.nativa, url))
       return
     }
@@ -332,7 +332,6 @@ export function aoMudarAbas({ ativa, lista }: Extract<Evento, { tipo: 'abas' }>)
   doMotor = lista
   for (const nativa of sumiram) {
     soltas.delete(nativa)
-    indo.delete(nativa)
     nomes.delete(nativa)
     const estado = abas.ler()
     const lugar = estado.lista.findIndex((a) => a.nativa === nativa)
@@ -354,19 +353,12 @@ export function aoMudarAbas({ ativa, lista }: Extract<Evento, { tipo: 'abas' }>)
   }
 }
 
-/** As que o motor disse que estão carregando. */
-const indo = new Set<number>()
-
 export function aoMudarPagina(e: EventoPagina) {
   soltas.set(e.aba, e)
   const aba = acharNativa(e.aba)
   if (!aba) return
   soltas.delete(e.aba)
-  // Começou e parou sem contar endereço nenhum: o que está na tela não é o que a pessoa pediu.
-  const parou = !e.carregando && indo.has(e.aba)
-  if (e.carregando) indo.add(e.aba)
-  else indo.delete(e.aba)
-  const pedido = e.url || parou ? '' : aba.pedido
+  const pedido = e.url ? '' : aba.pedido
   mudarAba(aba.id, {
     contou: true,
     // Sem endereço, nunca o último que o motor contou: um site abre uma janela para "banco.com.br", espera o

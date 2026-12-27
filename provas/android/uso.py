@@ -101,7 +101,7 @@ def teclado_some(q):
             toques[-1] = 2
         exigir(esperar(lambda: not campo()[1], 8), "nem o segundo Voltar fechou a barra")
         controle(esperar(lambda: not aberto() and not visivel(), 8), "o teclado não fechou depois do Voltar apressado")
-    exigir(no_app() and q.abas()[0] == aba, "o Voltar que fecha a barra também saiu da página")
+    exigir(no_app() and q.abas()[0] == aba and campo()[0] == endereco, f"o Voltar que fecha a barra também saiu da página: {campo()}")
     return f"o texto fica, o resto entra e o site abre; sem nada digitado, a barra fecha as 3 vezes, e com pressa em {toques} toques"
 
 

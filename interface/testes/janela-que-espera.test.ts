@@ -38,16 +38,22 @@ it('a janela que um site abriu não fica com o endereço que o motor deixou de c
   expect(abas.abaAtual()!.url).toBe('')
 })
 
-it('o endereço digitado na janela do golpe sai da barra se a ida é cancelada', async () => {
+it.each([
+  ['cancelada', [true, false]],
+  ['trocada por outra que nunca responde', [true, true, true]],
+  ['trocada, com o motor avisando no meio', [true, false, true]],
+  ['que o motor nem disse que começou', [false]],
+])('o endereço digitado na janela do golpe não fica na barra com a ida %s', async (_, avisos) => {
   abas.aoMudarAbas({ tipo: 'abas', ativa: 2, lista: [2] })
   contar('')
   abas.abrirUrl(BANCO)
   await assentar()
-  contar('')
-  contar('', true)
+  for (const carregando of avisos) {
+    contar('', carregando)
+    expect(barra()).toBe(SEM_NOME)
+  }
+  contar(BANCO, true)
   expect(barra()).toBe('banco.com.br')
-  contar('')
-  expect(barra()).toBe(SEM_NOME)
 })
 
 it('o que a pessoa pediu fica na barra até o motor contar algum endereço, e só até lá', async () => {

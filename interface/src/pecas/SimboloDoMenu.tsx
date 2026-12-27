@@ -1,5 +1,5 @@
 import { animate, motionValue } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useMovimento } from '../estado/config'
 import { CABECA, LINGUA, OLHO, OLHOS, preparar, VAO, VAO_DA_CABECA, type Quadro } from '../marca/cobra'
 import { MOLAS } from '../movimento/molas'
@@ -36,7 +36,8 @@ export function SimboloDoMenu({ aberto }: { aberto: boolean }) {
   const svg = useRef<SVGSVGElement>(null)
   const { move } = useMovimento()
   const [p] = useState(() => motionValue(aberto ? 1 : 0))
-  useEffect(() => {
+  // Antes do primeiro quadro: sem desenho, a cabeça apareceria solta no canto.
+  useLayoutEffect(() => {
     const pintar = pincel(svg.current!)
     pintar(p.get())
     return p.on('change', pintar)
