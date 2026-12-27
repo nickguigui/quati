@@ -197,9 +197,15 @@ async function entrar(vale: () => boolean, { semPlaca }: Pedido) {
     while (vale() && !(emCasa() && parada(SOSSEGO))) await (emCasa() ? espera(60) : chegarEmCasa())
     return vale()
   }
-  if (!(await sossego())) return
-  const pronto = await prepararMotor(config.ler().vidro === 'ligado')
-  if (!vale()) return
+  let pronto: Awaited<ReturnType<typeof prepararMotor>>
+  for (let vezes = 0; ; vezes++) {
+    if (!(await sossego())) return
+    pronto = await prepararMotor(config.ler().vidro === 'ligado')
+    if (!vale()) return
+    // Quem guarda o app no meio do preparo perde a placa. Não é defeito do aparelho.
+    if (pronto !== 'perdido' || vezes === 3) break
+    await espera(1000)
+  }
   if (pronto !== 'pronto') return semPlaca(pronto === 'webgl2' ? 'nenhuma' : 'fraca')
   while (vale()) {
     if (!(await sossego())) return
@@ -274,7 +280,8 @@ export function reger(pedido: Pedido) {
   motor.aoPerder = () => {
     if (cena.ler().fase !== 'fora') trocar({ fase: 'fora', ensaio: false, pecas: null })
     if (!document.hidden && ++perdas > 1 && config.ler().vidro === 'auto') pedido.semPlaca('fraca')
-    else if (vidroLigado.ler().ligado) acertar(pedido)
+    // Um respiro para a placa voltar a si.
+    else setTimeout(() => vidroLigado.ler().ligado && cena.ler().fase === 'fora' && acertar(pedido), 1000)
   }
   let queria = false
   const olhar = () => {

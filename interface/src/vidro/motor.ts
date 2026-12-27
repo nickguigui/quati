@@ -14,7 +14,8 @@ let kit: Awaited<ReturnType<typeof trazer>> | null = null
 /** As peças de vidro. Existem depois de `prepararMotor`. */
 export const pecasDeVidro = (): Pecas | null => kit?.vidro ?? null
 
-export type SemVidro = 'webgl2' | 'software' | 'demorou'
+/** `perdido`: o sistema tomou a placa no meio do preparo. Dá para tentar de novo. */
+export type SemVidro = 'webgl2' | 'software' | 'demorou' | 'perdido'
 
 const FEITO = 0x91b1 // COMPLETION_STATUS_KHR
 const LIMITE = 30_000
@@ -103,14 +104,8 @@ async function preparar(aceitaSoftware: boolean): Promise<SemVidro | 'pronto'> {
   const nao = abrirContexto(aceitaSoftware)
   if (nao || !gl) return nao ?? 'webgl2'
   const g = gl
-  g.canvas.addEventListener('webglcontextlost', () => {
-    // Se fomos nós que soltamos, não há o que avisar.
-    if (gl !== g) return
-    soltarMotor()
-    motor.aoPerder()
-  })
   kit ??= await trazer()
-  if (g.isContextLost()) return 'demorou'
+  if (g.isContextLost()) return desistir(g)
   const passou = () => performance.now() - comeco > LIMITE || g.isContextLost()
   const { vertice, partes } = ouvirProgramas(kit.getGlassEngine)
   const paralelo = g.getExtension('KHR_parallel_shader_compile')
@@ -157,14 +152,22 @@ async function preparar(aceitaSoftware: boolean): Promise<SemVidro | 'pronto'> {
     mornos.set(texto, p)
   }
   entregarProntos(g, mornos)
+  g.canvas.addEventListener('webglcontextlost', () => {
+    // Se fomos nós que soltamos, não há o que avisar.
+    if (gl !== g) return
+    soltarMotor()
+    // O kit ouve isto depois de nós, e só então larga o motor perdido. Antes disso não dá para fazer outro.
+    setTimeout(() => motor.aoPerder())
+  })
   motor.preparo = performance.now() - comeco
   return 'pronto'
 }
 
 /** Se outro preparo já começou, o contexto dele não é tocado. */
-function desistir(g: WebGL2RenderingContext): SemVidro {
+function desistir(g: WebGL2RenderingContext | null): SemVidro {
+  const perdido = g?.isContextLost()
   if (gl === g) soltarMotor()
-  return 'demorou'
+  return perdido ? 'perdido' : 'demorou'
 }
 
 /** Quando o motor pedir um dos programas já compilados, recebe o pronto. O resto segue normal. */
@@ -188,10 +191,13 @@ function entregarProntos(g: WebGL2RenderingContext, mornos: Map<string, WebGLPro
 /** Só pode haver um preparo por vez. Depois de solto, o motor é preparado de novo. */
 export function prepararMotor(aceitaSoftware: boolean) {
   if (pronto) return pronto
-  const este = preparar(aceitaSoftware).then((r) => {
-    if (r !== 'pronto' && pronto === este) pronto = null
-    return r
-  })
+  // O vidro é enfeite: um erro aqui, como o de uma placa que sumiu no meio, deixa a versão simples no lugar.
+  const este = preparar(aceitaSoftware)
+    .catch(() => desistir(gl))
+    .then((r) => {
+      if (r !== 'pronto' && pronto === este) pronto = null
+      return r
+    })
   return (pronto = este)
 }
 
