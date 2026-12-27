@@ -21,7 +21,8 @@ export const CONJUNTOS: Record<Estilo, Conjunto> = {
       menus: { dura: 0.17, notas: [{ tom: [659, 784], queda: 0.045, ataque: 0.014 }, { tom: [2200, 3600], queda: 0.04, ataque: 0.03, sopro: 1.5, forca: 0.1 }] },
       botoes: { dura: 0.09, notas: [{ tom: 1175, queda: 0.02, ataque: 0.003 }] },
       chaves: { dura: 0.15, notas: [{ tom: 880, queda: 0.02, ataque: 0.003, forca: 0.8 }, { em: 0.05, tom: 1319, queda: 0.028, ataque: 0.003 }] },
-      tema: { dura: 0.45, notas: [{ tom: 587, queda: 0.12, ataque: 0.02 }, { em: 0.07, tom: 880, queda: 0.11, ataque: 0.015, forca: 0.8 }, { em: 0.14, tom: 1319, queda: 0.1, ataque: 0.012, forca: 0.6 }] },
+      // Um tom desce enquanto o outro sobe, como o sol e a lua.
+      tema: { dura: 0.45, notas: [{ tom: [1319, 587], queda: 0.14, ataque: 0.008 }, { em: 0.09, tom: [440, 988], queda: 0.13, ataque: 0.05, forca: 0.9 }] },
     },
   },
   // Um chip de videogame antigo: notas quadradas, cortadas e em degraus, que nunca escorregam.
@@ -29,7 +30,7 @@ export const CONJUNTOS: Record<Estilo, Conjunto> = {
     timbre: PULSO,
     sons: {
       abas_abrir: { dura: 0.17, notas: [{ tom: 392, queda: 0.1, corta: 0.04 }, { em: 0.04, tom: 523, queda: 0.1, corta: 0.04 }, { em: 0.08, tom: 740, queda: 0.05, corta: 0.085 }] },
-      abas_fechar: { dura: 0.16, notas: [{ tom: 740, queda: 0.1, corta: 0.035 }, { em: 0.035, tom: 494, queda: 0.1, corta: 0.035 }, { em: 0.07, tom: 330, queda: 0.05, corta: 0.085 }] },
+      abas_fechar: { dura: 0.16, notas: [{ tom: 988, queda: 0.1, corta: 0.035 }, { em: 0.035, tom: 659, queda: 0.1, corta: 0.035 }, { em: 0.07, tom: 440, queda: 0.05, corta: 0.085 }] },
       menus: { dura: 0.13, notas: [{ tom: 440, queda: 0.1, corta: 0.03 }, { em: 0.03, tom: 880, queda: 0.1, corta: 0.03 }, { em: 0.06, tom: 587, queda: 0.04, corta: 0.065 }] },
       botoes: { dura: 0.06, notas: [{ tom: 587, queda: 0.03, corta: 0.05 }] },
       chaves: { dura: 0.13, notas: [{ tom: 494, queda: 0.05, corta: 0.045 }, { em: 0.055, tom: 740, queda: 0.05, corta: 0.07 }] },
@@ -52,12 +53,12 @@ export const CONJUNTOS: Record<Estilo, Conjunto> = {
   estudio: {
     timbre: [[1, 1, 1], [2.1, 0.3, 0.5], [3.4, 0.1, 0.3]],
     sons: {
-      abas_abrir: { dura: 0.18, notas: [{ tom: [500, 1700], queda: 0.05, ataque: 0.035, sopro: 1.6, forca: 1.2 }, { em: 0.05, tom: [262, 370], queda: 0.035, ataque: 0.004 }] },
-      abas_fechar: { dura: 0.16, notas: [{ tom: [1700, 420], queda: 0.045, ataque: 0.006, sopro: 1.6, forca: 1.2 }, { em: 0.06, tom: [330, 208], queda: 0.028, ataque: 0.003 }] },
-      menus: { dura: 0.13, notas: [{ tom: 900, queda: 0.01, sopro: 1.8, forca: 1.6 }, { em: 0.035, tom: 650, queda: 0.014, sopro: 1.8, forca: 1.6 }, { em: 0.035, tom: [350, 294], queda: 0.028, forca: 0.8 }] },
-      botoes: { dura: 0.08, notas: [{ tom: 1100, queda: 0.006, ataque: 0.001, sopro: 2, forca: 2 }, { tom: [440, 330], queda: 0.016 }] },
-      chaves: { dura: 0.13, notas: [{ tom: 1800, queda: 0.006, ataque: 0.001, sopro: 2, forca: 1.8 }, { em: 0.055, tom: 800, queda: 0.008, ataque: 0.001, sopro: 2, forca: 1.6 }, { em: 0.055, tom: [392, 311], queda: 0.02 }] },
-      tema: { dura: 0.42, notas: [{ tom: [350, 2000], queda: 0.13, ataque: 0.16, sopro: 1.8, forca: 1.6 }, { em: 0.2, tom: [330, 294], queda: 0.05, ataque: 0.004, forca: 1 }, { em: 0.2, tom: 440, queda: 0.05, ataque: 0.004, forca: 0.6 }] },
+      abas_abrir: { dura: 0.18, notas: [{ tom: [500, 1500], queda: 0.05, ataque: 0.03, sopro: 1.6, forca: 0.8 }, { em: 0.05, tom: [330, 494], queda: 0.04, ataque: 0.004 }] },
+      abas_fechar: { dura: 0.16, notas: [{ tom: [1500, 420], queda: 0.045, ataque: 0.006, sopro: 1.6, forca: 0.8 }, { em: 0.055, tom: [440, 294], queda: 0.035, ataque: 0.003 }] },
+      menus: { dura: 0.13, notas: [{ tom: 900, queda: 0.01, sopro: 1.8, forca: 0.9 }, { em: 0.035, tom: 650, queda: 0.014, sopro: 1.8, forca: 0.8 }, { em: 0.035, tom: [440, 370], queda: 0.03 }] },
+      botoes: { dura: 0.09, notas: [{ tom: 1100, queda: 0.006, ataque: 0.001, sopro: 2, forca: 0.8 }, { tom: [523, 392], queda: 0.024 }] },
+      chaves: { dura: 0.13, notas: [{ tom: 1500, queda: 0.008, ataque: 0.001, sopro: 2 }, { em: 0.055, tom: 800, queda: 0.008, ataque: 0.001, sopro: 2, forca: 0.7 }, { em: 0.055, tom: [494, 392], queda: 0.026 }] },
+      tema: { dura: 0.42, notas: [{ tom: [300, 1300], queda: 0.13, ataque: 0.09, sopro: 2.5, forca: 0.8 }, { em: 0.2, tom: [440, 392], queda: 0.06, ataque: 0.004 }, { em: 0.2, tom: 587, queda: 0.05, ataque: 0.004, forca: 0.6 }] },
     },
   },
 }
