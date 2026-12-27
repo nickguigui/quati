@@ -197,7 +197,7 @@ mod testes {
     fn a_sobra_sai_uma_vez_so() {
         for total in [10, -1] {
             let c = cena_com(total);
-            assert_eq!(c.abrir(&[ID]), [c.arquivo.clone()]);
+            assert_eq!(c.abrir(&[ID]), std::slice::from_ref(&c.arquivo));
             assert!(!c.arquivo.exists());
             assert!(!c.lista.exists(), "nada mais para lembrar");
             // A pessoa baixou de novo, por outro programa, e deu o mesmo tamanho.
@@ -324,7 +324,7 @@ mod testes {
         // Mesmo que alguém peça: ela é desta vez, e não da outra.
         assert_eq!(
             agora.apagar_sobras(&[ID, 9], &c.downloads),
-            [c.arquivo.clone()]
+            std::slice::from_ref(&c.arquivo)
         );
         assert!(nova.exists());
         agora.medir(9, 10);
