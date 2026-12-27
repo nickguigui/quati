@@ -22,7 +22,10 @@ Em todos, abrir sobe e fechar desce. O que se desfaz, como o menu que fecha e a 
 | `sintese.ts` | transforma notas em onda e acerta o volume |
 | `mesa.ts` | o áudio e as regras: quando toca, quando descarta, quando descansa |
 | `gestos.ts` | o que no app faz som. Nenhuma tela precisa chamar `tocar` |
-| `arquivo.ts` | o MP3 da pessoa: até 1 MB e 5 segundos |
+| `arquivo.ts` | confere e abre um MP3: até 1 MB e 5 segundos |
+| `meus.ts` | os MP3 da pessoa: traz do Rust ao ligar, troca, recusa com o motivo e volta ao original |
+
+A tela é `telas/Sons.tsx`. Ela só conhece `meus.ts`: os sons chegam por `import()`, na hora de ouvir.
 
 ## Regras
 
