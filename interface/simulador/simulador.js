@@ -224,7 +224,7 @@
   const REGRAS = [
     ['abas', 1, 'scz'], ['favoritos', 1, 'scz'], ['historico', 1, 'scz'], ['downloads', 1, 'scz'], ['anonima', 1, 'scz', ['abas']], ['player_html', 1, 'scz'],
     ['sugestoes', 0, 'c'], ['grupos_abas', 0, 'c', ['abas']], ['barra_lateral', 0, 'cz'], ['importacao', 0, 'scz'], ['zen', 0, 'cz'], ['som_ambiente', 0, ''], ['lembretes', 0, ''],
-    ['painel_desempenho', 0, 'c'], ['limitadores', 0, ''], ['suspender_abas', 1, 'scz', ['abas']], ['ia', 0, ''], ['efeitos_sonoros', 0, ''], ['vibracao', 1, 'scz'], ['barra_some', 0, 'scz'],
+    ['painel_desempenho', 0, 'c'], ['limitadores', 0, ''], ['suspender_abas', 1, 'scz', ['abas']], ['ia', 0, ''], ['efeitos_sonoros', 1, ''], ['vibracao', 1, 'scz'], ['barra_some', 0, 'scz'],
   ]
   const PACOTES = { s: 'simples', c: 'completo', z: 'zen' }
   const desligadas = new Set(inicio.desligadas ?? [])

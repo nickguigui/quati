@@ -10,6 +10,7 @@ import { repartir } from './estado/eventos'
 import { comecarFuncoes } from './estado/funcoes'
 import { rasgarNota } from './estado/nota'
 import { sessao } from './estado/sessao'
+import { silencioso } from './estado/silencioso'
 import { comecarTela, lembrarToques, mudarMargens } from './estado/tela'
 import { comecarTema } from './estado/tema'
 import { app } from './ponte/app'
@@ -35,7 +36,10 @@ async function comecar() {
     Promise.all([
       comecarConfig(),
       sessao.motor,
-      paginas.informacoes().then((i) => (sessao.reabriu = !!i.reabriu)),
+      paginas.informacoes().then((i) => {
+        sessao.reabriu = !!i.reabriu
+        silencioso.mudar({ ligado: !!i.silencioso })
+      }),
     ]),
   )
   await semTravar(comecarFuncoes())

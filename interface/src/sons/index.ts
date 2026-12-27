@@ -9,7 +9,7 @@ export type { Recusa } from './arquivo'
 
 let mesa: ReturnType<typeof montarMesa> | null = null
 
-/** Começa a ouvir o app e devolve como parar tudo. `silencioso` é a loja que o CEO enche com o que o motor diz. */
+/** Começa a ouvir o app e devolve como parar tudo. `silencioso` é o que o motor diz do aparelho. */
 export function comecar(silencioso: Silencioso) {
   const minha = (mesa = montarMesa(silencioso))
   const parar = seguirGestos(minha.acordar, minha.tocar)

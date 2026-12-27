@@ -76,7 +76,8 @@ export type Evento =
   | EventoBaixa
   | { tipo: 'arquivoRecebido' }
   | { tipo: 'voltar' }
+  | { tipo: 'silencioso'; ligado: boolean }
   | { tipo: 'telaCheia'; ligada: boolean; dominio: string }
   | { tipo: 'caiu'; aba: number; quebrou: boolean }
 
-export type Informacoes = { sistema?: string; aparelho?: string; motor?: string; reabriu?: boolean }
+export type Informacoes = { sistema?: string; aparelho?: string; motor?: string; reabriu?: boolean; silencioso?: boolean }
