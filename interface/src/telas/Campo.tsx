@@ -1,5 +1,5 @@
 import { useIsPresent } from 'motion/react'
-import { useEffect, useRef, useState, type FocusEvent, type FormEvent, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type FormEvent, type MouseEvent } from 'react'
 import { digitou } from '../acoes'
 import { parar, recarregar, useAbaNaTela, useAnonimo } from '../estado/abas'
 import { naBarra } from '../estado/endereco'
@@ -11,6 +11,13 @@ import { BotaoIcone } from '../pecas/Botao'
 import { Dominio } from '../pecas/Dominio'
 import { useT } from '../textos'
 import { usePecas } from '../vidro/encaixe'
+
+type Digitado = Pick<HTMLInputElement, 'value' | 'selectionStart' | 'selectionEnd' | 'selectionDirection'>
+/**
+ * O vidro e a versão simples têm cada um o seu campo. Se um sai com a pessoa digitando, o texto e o cursor ficam aqui
+ * até o outro receber o foco, na mesma hora.
+ */
+let passagem: Digitado | null = null
 
 /** A barra de endereço. Parada, mostra só o domínio; com o foco, o endereço inteiro. Na enxuta, Recarregar fica no menu. */
 export function Campo({ solto, enxuta, curto }: { solto: boolean; enxuta: boolean; curto: boolean }) {
@@ -27,6 +34,24 @@ export function Campo({ solto, enxuta, curto }: { solto: boolean; enxuta: boolea
   const editando = texto !== null
   /** Ganhou o foco agora, e a pessoa ainda não mexeu no texto. */
   const recem = useRef(false)
+
+  useLayoutEffect(() => {
+    const el = entrada.current
+    return () => {
+      if (!el || document.activeElement !== el) return
+      const { value, selectionStart, selectionEnd, selectionDirection } = el
+      passagem = { value, selectionStart, selectionEnd, selectionDirection }
+      // Quem não pega agora não pega mais: o texto não pode aparecer em outro toque no campo.
+      queueMicrotask(() => (passagem = null))
+    }
+  }, [])
+  /** O que chegou do outro campo. O cursor só pode voltar depois de o texto estar escrito. */
+  const recebido = useRef<Digitado>(null)
+  useLayoutEffect(() => {
+    const { selectionStart, selectionEnd, selectionDirection } = recebido.current ?? {}
+    if (recebido.current) entrada.current?.setSelectionRange(selectionStart!, selectionEnd!, selectionDirection!)
+    recebido.current = null
+  }, [texto])
 
   useCamada(editando, () => entrada.current?.blur())
   // No Android, o Voltar fecha o teclado sem passar por aqui. O campo sai junto, mas só se nada foi
@@ -57,6 +82,12 @@ export function Campo({ solto, enxuta, curto }: { solto: boolean; enxuta: boolea
     placeholder: aba ? '' : t(curto && !editando ? 'endereco.convite_curto' : anonimo ? 'endereco.convite_anonimo' : 'endereco.nome'),
     value: texto ?? (aba ? endereco || parado : ''),
     onFocus: (e: FocusEvent<HTMLInputElement>) => {
+      if (passagem) {
+        recebido.current = passagem
+        return setTexto(passagem.value)
+      }
+      // A pessoa foi a outro app e voltou: o que ela digitava continua aqui.
+      if (editando) return
       setTexto(endereco)
       e.target.select()
       recem.current = true
@@ -67,7 +98,8 @@ export function Campo({ solto, enxuta, curto }: { solto: boolean; enxuta: boolea
       if (recem.current && selectionStart === selectionEnd) e.currentTarget.select()
       recem.current = false
     },
-    onBlur: () => setTexto(null),
+    // Ao ir a outro app, o campo é avisado, mas continua sendo o escolhido da página.
+    onBlur: (e: FocusEvent<HTMLInputElement>) => document.activeElement !== e.target && setTexto(null),
     inputMode: 'url',
     enterKeyHint: 'go',
     autoCapitalize: 'off',
