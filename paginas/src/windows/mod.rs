@@ -384,9 +384,21 @@ fn ir(web: &ICoreWebView2, url: &str) -> Resultado<()> {
     unsafe { web.Navigate(&HSTRING::from(url)) }.map_err(interno)
 }
 
-/// O tema é do perfil, e o das abas anônimas é outro. Por isso cada WebView recebe o seu, antes de
-/// navegar: a página já nasce na cor certa.
-fn vestir(web: &ICoreWebView2, escuro: Option<bool>) -> windows::core::Result<()> {
+/// Cada WebView recebe o tema antes de navegar: a página já nasce na cor certa.
+fn vestir(web: &ICoreWebView2, anonima: bool, escuro: Option<bool>) -> windows::core::Result<()> {
+    if anonima {
+        // O perfil anônimo aceita o tema e não o usa. Este pedido é da aba, e dura enquanto ela existir.
+        let valor = escuro.map_or("", |e| if e { "dark" } else { "light" });
+        let dados = json!({ "features": [{ "name": "prefers-color-scheme", "value": valor }] });
+        let nada = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(())));
+        return unsafe {
+            web.CallDevToolsProtocolMethod(
+                w!("Emulation.setEmulatedMedia"),
+                &HSTRING::from(dados.to_string()),
+                &nada,
+            )
+        };
+    }
     let tema = match escuro {
         Some(true) => COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK,
         Some(false) => COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT,
@@ -569,10 +581,12 @@ impl<R: Runtime> Tarefa<R> {
                 let escuro = dados["escuro"].as_bool();
                 let webs: Vec<_> = palco(|p| {
                     p.escuro = escuro;
-                    p.vivas().filter_map(Aba::nucleo).collect()
+                    p.vivas()
+                        .filter_map(|a| Some((a.nucleo()?, a.visita.anonima)))
+                        .collect()
                 });
-                for web in webs {
-                    vestir(&web, escuro).map_err(interno)?;
+                for (web, anonima) in webs {
+                    vestir(&web, anonima, escuro).map_err(interno)?;
                 }
                 nada
             }
@@ -736,7 +750,7 @@ impl<R: Runtime> Tarefa<R> {
         self.ouvir_queda(visita.id, &nucleo).map_err(interno)?;
         self.servir(&web, visita).map_err(interno)?;
         // Sem o tema certo, a aba ainda serve.
-        let _ = vestir(&nucleo, palco(|p| p.escuro));
+        let _ = vestir(&nucleo, anonima, palco(|p| p.escuro));
         ir(&nucleo, url)?;
         Ok((web, processo))
     }
