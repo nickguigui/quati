@@ -2,7 +2,7 @@
 
 import { useIsPresent } from 'motion/react'
 import * as m from 'motion/react-m'
-import { useDeferredValue, useId, useRef, useState, type ReactNode } from 'react'
+import { useDeferredValue, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { avisos } from '../estado/avisos'
 import { useMovimento } from '../estado/config'
@@ -15,12 +15,33 @@ import { useT } from '../textos'
 import { usePainelDeVidro } from '../vidro/encaixe'
 import { BotaoIcone } from './Botao'
 
+/**
+ * Ao fechar, o foco volta a quem abriu a janela. O item do menu que a abriu já sumiu, e o foco ficaria perdido no
+ * começo da página: ele vai para o botão do menu. Vem depois do `useFoco`, que tenta primeiro.
+ */
+function useVoltaAoMenu(aberta: boolean, alvo: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    if (!aberta) return
+    const el = alvo.current
+    return () =>
+      queueMicrotask(() => {
+        const perdido = () => {
+          const agora = document.activeElement
+          return !agora || agora === document.body || !!el?.contains(agora)
+        }
+        // Com um site aberto, o botão de vidro está guardado e não aceita o foco. O próximo é o da barra à vista.
+        for (const botao of document.querySelectorAll<HTMLElement>('[data-abre-menu]')) if (perdido()) botao.focus({ preventScroll: true })
+      })
+  }, [aberta, alvo])
+}
+
 function useJanela(aoFechar: () => void) {
   const alvo = useRef<HTMLDivElement>(null)
   const presente = useIsPresent()
   const pronta = useFrente()
   const atras = useCamada(presente, aoFechar, true)
   useFoco(presente, alvo)
+  useVoltaAoMenu(presente, alvo)
   const movimento = useMovimento()
   const aviso = usar(avisos, (a) => a.altura)
   return { alvo, aviso, pronta, parada: atras || !presente, ...movimento }

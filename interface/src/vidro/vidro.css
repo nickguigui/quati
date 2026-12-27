@@ -46,6 +46,18 @@
   opacity: 0.6;
 }
 
+/* Enquanto não foi desenhada, a peça tem um fundo liso: nenhum botão fica solto sobre as faixas. Assim que ela é
+   desenhada, o kit tira este fundo. As do kit trazem um, quase da cor do que está atrás, e as do app não tinham. */
+[data-vidro] [data-glass-host]:not([data-glass-ready]) {
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--color-superficie) 80%, transparent);
+  box-shadow: var(--sombra-barra);
+}
+/* Sob o título de Ajustes, o que está atrás não pode aparecer. */
+[data-vidro] .q-fundo:not([data-glass-ready]) {
+  background-color: var(--color-superficie);
+}
+
 /* O contorno do foco fica por dentro da cápsula, e no campo quem o mostra é a cápsula inteira. */
 [data-vidro] [data-glass-host] :focus-visible,
 [data-vidro] [data-glass-host]:is(:focus-visible, :has(> input:focus-visible)) {
