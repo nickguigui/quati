@@ -181,13 +181,15 @@ fn e_sobra(nota: &Nota, pasta: &Path) -> io::Result<bool> {
     // Um atalho leva a outro arquivo, e uma pasta nunca foi download.
     let agora = fs::symlink_metadata(&nota.caminho)?;
     let mexido = segundos(agora.modified()?) > nota.quando + FOLGA.as_secs();
-    let igual = agora.len() == nota.tamanho;
-    // Chegou mais entre a última nota e a queda. O arquivo mudou, e só a marca diz que ainda é o mesmo.
-    let cresceu = agora.len() > nota.tamanho
-        && u64::try_from(nota.total).is_ok_and(|total| agora.len() < total)
-        && nota.marca.is_some()
-        && nota.marca == Marca::de(&nota.caminho);
-    Ok(agora.is_file() && !mexido && (igual || cresceu))
+    let (marca, tamanho) = (nota.marca.as_ref(), agora.len());
+    let igual = tamanho == nota.tamanho;
+    // Chegou mais entre a última nota e a queda. Aí só a marca diz que ainda é o mesmo arquivo.
+    let cresceu = marca.is_some()
+        && tamanho > nota.tamanho
+        && u64::try_from(nota.total).is_ok_and(|total| tamanho < total);
+    // Outro programa pode ter posto o dele no lugar, até com o mesmo tamanho.
+    let outro = marca.is_some_and(|m| Marca::de(&nota.caminho).as_ref() != Some(m));
+    Ok(agora.is_file() && !mexido && !outro && (igual || cresceu))
 }
 
 fn segundos(quando: SystemTime) -> u64 {
@@ -263,6 +265,15 @@ mod testes {
         fn fica(&self, interrompidas: &[u32], porque: &str) {
             assert!(self.abrir(interrompidas).is_empty(), "{porque}");
             assert!(self.arquivo.exists(), "{porque}");
+        }
+
+        /// Uma nota sem marca e com o tamanho certo, para o teste depender só do resto.
+        fn apontar(&self, caminho: &Path) {
+            self.mudar_nota(|n| {
+                n.caminho = caminho.to_owned();
+                n.tamanho = fs::symlink_metadata(caminho).unwrap().len();
+                n.marca = None;
+            });
         }
 
         fn mudar_nota(&self, mudar: impl FnOnce(&mut Nota)) {
@@ -353,28 +364,33 @@ mod testes {
 
     #[test]
     fn outro_arquivo_com_o_mesmo_nome_fica() {
-        let c = cena();
-        c.trocar_por(b"metade+");
-        c.fica(&[ID], "é de outro programa");
+        // Do mesmo tamanho da nota, e maior.
+        for conteudo in [b"outro".as_slice(), b"metade+"] {
+            let c = cena();
+            c.trocar_por(conteudo);
+            c.fica(&[ID], "é de outro programa");
 
-        // No Windows, este nasce com a data de criação do que saiu.
-        let c = cena();
-        fs::remove_file(&c.arquivo).unwrap();
-        fs::write(&c.arquivo, b"metade+").unwrap();
-        c.fica(&[ID], "baixado de novo por outro programa, logo depois");
+            // No Windows, este nasce com a data de criação do que saiu.
+            let c = cena();
+            fs::remove_file(&c.arquivo).unwrap();
+            fs::write(&c.arquivo, conteudo).unwrap();
+            c.fica(&[ID], "baixado de novo por outro programa, logo depois");
+        }
     }
 
     /// O Windows dá a data do que saiu ao que entra no lugar dele logo depois.
     #[test]
     fn data_de_criacao_e_numero_precisam_bater_os_dois() {
-        let c = cena();
-        c.chegar(b"e+");
-        c.mudar_nota(|n| n.marca.as_mut().unwrap().numero += 1);
-        c.fica(&[ID], "a data é a mesma, e o arquivo é outro");
-        let c = cena();
-        c.chegar(b"e+");
-        c.mudar_nota(|n| n.marca.as_mut().unwrap().criado -= 1);
-        c.fica(&[ID], "nem o número sozinho");
+        for mais in [&b""[..], b"e+"] {
+            let c = cena();
+            c.chegar(mais);
+            c.mudar_nota(|n| n.marca.as_mut().unwrap().numero += 1);
+            c.fica(&[ID], "a data é a mesma, e o arquivo é outro");
+            let c = cena();
+            c.chegar(mais);
+            c.mudar_nota(|n| n.marca.as_mut().unwrap().criado -= 1);
+            c.fica(&[ID], "nem o número sozinho");
+        }
     }
 
     #[test]
@@ -410,7 +426,7 @@ mod testes {
         fs::create_dir(&outra).unwrap();
         let documento = outra.join("tese.doc");
         fs::write(&documento, b"metad").unwrap();
-        c.mudar_nota(|n| n.caminho = documento.clone());
+        c.apontar(&documento);
         c.fica(&[ID], "outra pasta");
         assert!(documento.exists());
 
@@ -419,35 +435,36 @@ mod testes {
         fs::create_dir(&dentro).unwrap();
         let guardado = dentro.join("filme.mp4");
         fs::write(&guardado, b"metad").unwrap();
-        c.mudar_nota(|n| n.caminho = guardado.clone());
+        c.apontar(&guardado);
         c.fica(&[ID], "nem em uma pasta dentro dela");
         assert!(guardado.exists());
 
         let c = cena();
         let torto = c.downloads.join("..").join("tese.doc");
         fs::write(&torto, b"metad").unwrap();
-        c.mudar_nota(|n| n.caminho = torto.clone());
+        c.apontar(&torto);
         c.fica(&[ID], "nem saindo dela por `..`");
         assert!(torto.exists());
     }
 
     #[test]
     fn pasta_com_o_mesmo_nome_fica() {
-        let c = cena();
+        let c = cena_com(-1);
         fs::remove_file(&c.arquivo).unwrap();
         fs::create_dir(&c.arquivo).unwrap();
-        c.mudar_nota(|n| n.tamanho = fs::metadata(&c.arquivo).unwrap().len());
+        c.apontar(&c.arquivo);
         c.fica(&[ID], "não é um arquivo");
     }
 
     #[cfg(unix)]
     #[test]
     fn atalho_fica_e_o_alvo_tambem() {
-        let c = cena();
+        let c = cena_com(-1);
         let alvo = c.downloads.with_file_name("tese.doc");
         fs::write(&alvo, b"metad").unwrap();
         fs::remove_file(&c.arquivo).unwrap();
         std::os::unix::fs::symlink(&alvo, &c.arquivo).unwrap();
+        c.apontar(&c.arquivo);
         c.fica(&[ID], "aponta para um arquivo da pessoa");
         assert!(alvo.exists());
     }
