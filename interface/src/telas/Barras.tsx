@@ -1,6 +1,6 @@
 import { AnimatePresence, useIsPresent } from 'motion/react'
 import * as m from 'motion/react-m'
-import { useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { inicio, voltar } from '../acoes'
 import { avancar, useAbaAtual, useAbaNaTela } from '../estado/abas'
 import { config, useMovimento } from '../estado/config'
@@ -24,6 +24,11 @@ import { Itens } from './Menu'
 export function Barras() {
   const { barra, organizacao } = usar(tela, (e) => e)
   const vidro = useVidroAVista()
+  // De volta à tela inicial com a barra dos sites ainda fora: ela sai de cena sem ter dito que voltou.
+  const recolhida = usar(tela, (e) => e.recolhida && !e.escondida)
+  useLayoutEffect(() => {
+    if (vidro && recolhida) tela.mudar({ recolhida: false })
+  }, [vidro, recolhida])
   const jogo = (
     <AnimatePresence initial={false}>
       <Jogo key={`${barra} ${organizacao}`} barra={barra} organizacao={organizacao} />
