@@ -6,6 +6,7 @@ import { ouvirMotor, ouvirTeclado } from './comeco'
 import { aoMudarAbas } from './estado/abas'
 import { avisar } from './estado/avisos'
 import { comecarConfig } from './estado/config'
+import { comecarEstilo } from './estado/estilo'
 import { repartir } from './estado/eventos'
 import { comecarFuncoes } from './estado/funcoes'
 import { rasgarNota } from './estado/nota'
@@ -13,6 +14,7 @@ import { sessao } from './estado/sessao'
 import { silencioso } from './estado/silencioso'
 import { comecarTela, lembrarToques, mudarMargens } from './estado/tela'
 import { comecarTema } from './estado/tema'
+import { artePronta } from './marca/arte'
 import { app } from './ponte/app'
 import { paginas } from './ponte/paginas'
 
@@ -22,6 +24,7 @@ const semTravar = (p: Promise<unknown>) => Promise.race([p.catch(() => {}), new 
 
 async function comecar() {
   comecarTema()
+  comecarEstilo()
   comecarTela()
   lembrarToques()
   ouvirTeclado()
@@ -34,7 +37,8 @@ async function comecar() {
   })
   await semTravar(
     Promise.all([
-      comecarConfig(),
+      // Com o desenho do estilo já na mão, a primeira tela não nasce com o fundo liso.
+      comecarConfig().then(artePronta),
       sessao.motor,
       paginas.informacoes().then((i) => {
         sessao.reabriu = !!i.reabriu

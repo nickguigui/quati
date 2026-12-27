@@ -1,4 +1,4 @@
-// O desenho do rabo listrado que atravessa a tela inicial: faixas largas, em leque.
+// O desenho do rabo listrado que atravessa a tela inicial: em leque no Vidro, solto no Pontos e no Estúdio.
 
 export type Tom = 'palha' | 'cafe' | 'ruivo' | 'creme'
 /** A ordem das cores do rabo, a partir do nome. */
@@ -51,4 +51,51 @@ export function bordasDoRabo(comeco: number, fim: number, medio: number) {
   const base = (fim - comeco) / quantos
   let p = comeco
   return Array.from({ length: quantos }, (_, i) => (p += base * (1.3 - (0.6 * i) / (quantos - 1))))
+}
+
+export type P = [number, number]
+/** Um lugar no meio do corpo: o sentido para onde ele vai, a grossura ali e quanto já andou. */
+export type Vertebra = { x: number; y: number; dx: number; dy: number; raio: number; s: number }
+
+/**
+ * O rabo solto: entra pela direita, faz a volta e afina até a ponta. `curvas` são as duas curvas do meio dele, com
+ * os quatro pontos de cada uma.
+ */
+export function rabo({ largura, altura, nome, deitado }: { largura: number; altura: number; nome: number; deitado: boolean }) {
+  // Abaixo do nome em pé, ao lado dele deitado, e longe das barras.
+  const [x0, y0] = deitado ? [nome, 72] : [0, nome]
+  const [l, a] = [largura - x0, altura - y0 - (deitado ? 20 : 76)]
+  const em = (x: number, y: number): P => [x0 + l * x, y0 + a * y]
+  // Deitado, o S fica de lado: no pouco espaço de altura, as voltas dele seriam mais fechadas que a grossura do corpo.
+  const curvas: [P, P, P, P][] = deitado
+    ? [
+        [em(1.2, 0.2), em(1.26, 1.13), em(0.54, 0.84), em(0.48, 0.53)],
+        [em(0.48, 0.53), em(0.31, -0.36), em(-0.42, 0.41), em(0.64, 0.99)],
+      ]
+    : [
+        [em(1.12, 0.15), em(0.1, 0.04), em(-0.14, 0.54), em(0.46, 0.56)],
+        [em(0.46, 0.56), em(1.06, 0.58), em(0.98, 1), em(0.3, 0.92)],
+      ]
+  const grosso = Math.min(l, a) * 0.175
+
+  const PASSOS = 260
+  let total = 0
+  const vertebras = curvas.flatMap(([p, q, r, t], qual) =>
+    Array.from({ length: PASSOS }, (_, k): Vertebra => {
+      const v = (k + qual) / PASSOS
+      const u = 1 - v
+      const ponto = (i: 0 | 1) => u ** 3 * p[i] + 3 * u * u * v * q[i] + 3 * u * v * v * r[i] + v ** 3 * t[i]
+      const rumo = (i: 0 | 1) => u * u * (q[i] - p[i]) + 2 * u * v * (r[i] - q[i]) + v * v * (t[i] - r[i])
+      const comprido = Math.hypot(rumo(0), rumo(1)) || 1
+      return { x: ponto(0), y: ponto(1), dx: rumo(0) / comprido, dy: rumo(1) / comprido, raio: 0, s: 0 }
+    }),
+  )
+  vertebras.forEach((v, i) => {
+    const antes = vertebras[i - 1]
+    if (antes) total += Math.hypot(v.x - antes.x, v.y - antes.y)
+    v.s = total
+  })
+  // Grosso no corpo, e a ponta fecha redonda.
+  for (const v of vertebras) v.raio = grosso * (1 - (0.72 * v.s) / total) * Math.min(1, Math.sqrt((1 - v.s / total) * 14) + 0.25)
+  return { curvas, vertebras, total, grosso }
 }

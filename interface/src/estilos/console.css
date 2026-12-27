@@ -1,0 +1,150 @@
+/* Console retrô: a carcaça clara, a tela apagada e um verde só. Cor chapada, sem vidro, sem degradê e sem desfoque. */
+
+:root[data-estilo='console'] {
+  --font-sans: 'Lexend', 'Onest', ui-sans-serif, system-ui, sans-serif;
+  --radius-marca: 2px;
+  --radius-item: 4px;
+  --radius-painel: 6px;
+
+  --color-destaque: #bef23c;
+  --color-sobre-destaque: #111310;
+
+  --color-fundo: #e6e4da;
+  --color-superficie: #f4f2ea;
+  --color-campo: #dcdacd;
+  --color-tocado: #11131014;
+  --color-texto: #111310;
+  --color-quieto: #515348;
+  --color-apagado: #747668;
+  --color-risco: #11131026;
+  --color-contorno: #111310;
+  --color-sombra: #0000;
+  --color-veu: #111310a6;
+  --color-perigo: #a0170d;
+  --color-sobre-perigo: #ffffff;
+
+  /* Os quatro tons da tela do aparelho. */
+  --color-palha: #bef23c;
+  --color-sobre-palha: #111310;
+  --color-ruivo: #7da31f;
+  --color-sobre-ruivo: #111310;
+  --color-cafe: #111310;
+  --color-sobre-cafe: #e6e4da;
+  --color-creme: #e6e4da;
+  --color-sobre-creme: #111310;
+  --color-anel: #648711;
+
+  @variant escuro {
+    --color-fundo: #111310;
+    --color-superficie: #1c1f1a;
+    --color-campo: #2b2f28;
+    --color-tocado: #e6e4da1f;
+    --color-texto: #e6e4da;
+    --color-quieto: #b6b8ab;
+    --color-apagado: #84877a;
+    --color-risco: #e6e4da26;
+    --color-contorno: #555a4d;
+    --color-veu: #000000b3;
+    --color-perigo: #ffab9c;
+    --color-sobre-perigo: #111310;
+
+    --color-palha: #5f8116;
+    --color-sobre-palha: #ffffff;
+    --color-ruivo: #37470f;
+    --color-sobre-ruivo: #e6e4da;
+    --color-cafe: #0a0b09;
+    --color-creme: #111310;
+    --color-sobre-creme: #e6e4da;
+    --color-anel: #bef23c;
+  }
+}
+
+/* A mesma tela, com a luz fria: continua fácil de separar do tema escuro. */
+[data-estilo='console'] [data-anonima] {
+  --color-destaque: #6fe3e8;
+  --color-sobre-destaque: #06181c;
+  --color-fundo: #06181c;
+  --color-superficie: #0d262c;
+  --color-campo: #1b3a42;
+  --color-tocado: #dff3f41f;
+  --color-texto: #dff3f4;
+  --color-quieto: #a6c8cd;
+  --color-apagado: #749a9f;
+  --color-risco: #dff3f426;
+  --color-contorno: #41707a;
+  --color-perigo: #ffab9c;
+  --color-sobre-perigo: #111310;
+  --color-anel: #6fe3e8;
+}
+
+:root[data-estilo='console'],
+[data-estilo='console'] [data-anonima] {
+  /* Tecla de plástico: contorno cheio e a borda de baixo mais grossa. */
+  --sombra-barra: inset 0 0 0 2px var(--color-contorno), inset 0 -5px 0 var(--color-campo);
+  --sombra-marca: inset 0 0 0 2px var(--traco);
+  --mistura: 22%;
+}
+/* O verde não aparece sozinho sobre o claro: vai sempre cheio, com letra e contorno escuros. */
+:root[data-estilo='console'] {
+  --traco: #111310;
+  --sombra-destaque: inset 0 0 0 2px #111310;
+  @variant escuro {
+    --traco: var(--color-destaque);
+    --sombra-destaque: none;
+    --mistura: 14%;
+  }
+}
+[data-estilo='console'] [data-anonima] {
+  --traco: var(--color-destaque);
+  --sombra-destaque: none;
+  --mistura: 14%;
+}
+
+/* Em russo, a letra inteira é Onest: metade de cada uma na mesma linha ficaria pior. */
+:root[data-estilo='console']:lang(ru) {
+  --font-sans: 'Onest', ui-sans-serif, system-ui, sans-serif;
+}
+
+[data-estilo='console'] {
+  /* Canto em degrau, de um pixel grande. Onde o motor não conhece, fica o canto pequeno e redondo. */
+  & [class*='rounded-'] {
+    corner-shape: notch;
+  }
+  & .rounded-full {
+    border-radius: 4px;
+  }
+  /* Os anéis do pacote, na lista dele e na escolha. */
+  & i[class*='rounded-['] {
+    border-radius: 0;
+  }
+  & label[class*='rounded-['] {
+    border-radius: 4px;
+  }
+  & .rounded-r-full {
+    border-radius: 0 4px 4px 0;
+  }
+  /* Só uma escolha: continua redondo, para não parecer caixa de marcar. */
+  & [type='radio'] {
+    border-radius: 50%;
+    corner-shape: round;
+  }
+  /* O endereço cortado some em degraus, e não em degradê. */
+  & .dominio[data-cortado] {
+    mask-image: repeating-linear-gradient(90deg, #000 0 2px, #0000 2px 4px), linear-gradient(90deg, #0000 16px, #000 16px);
+    mask-composite: add;
+  }
+
+  /* Ícones de 11 por 11, sempre em um número inteiro de pontos por quadradinho. */
+  & svg[data-pixel] {
+    width: 22px;
+    height: 22px;
+  }
+  & :is([class*=':size-6'], [class*=':size-7']) > svg[data-pixel] {
+    width: 33px;
+    height: 33px;
+  }
+  & svg[data-pixel].size-12 {
+    width: 55px;
+    height: 55px;
+  }
+}
