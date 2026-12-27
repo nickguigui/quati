@@ -5,7 +5,7 @@ import { CONJUNTOS, ondaDe, TIPOS, type TipoDeSom } from '../src/sons/conjuntos'
 import { abrirArquivo, duracaoDoMp3 } from '../src/sons/arquivo'
 import { acabar, TAXA } from '../src/sons/sintese'
 
-type Fonte = { buffer: { length: number; onda: Float32Array }; ritmo: number; volume: number; parada: number | null; onended: (() => void) | null }
+type Fonte = { buffer: { length: number }; ritmo: number; volume: number; parada: number | null; onended: (() => void) | null }
 
 /** Quanto o áudio de mentira demora para acordar. */
 let demora = 20
@@ -27,6 +27,7 @@ class Mesa {
   }, demora))
   suspend = async () => void (this.state = 'suspended')
   close = async () => void (this.state = 'closed')
+  createBuffer = (_canais: number, length: number) => ({ length, copyToChannel() {} })
   createGain = () => ({ gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {} }, connect: (x: unknown) => x, disconnect() {} })
   createBufferSource() {
     const fonte: Fonte = { buffer: null!, ritmo: 1, volume: 0, parada: null, onended: null }
@@ -36,16 +37,6 @@ class Mesa {
       start: () => this.fontes.push(fonte),
       stop: (quando: number) => (fonte.parada = quando),
     })
-  }
-}
-class Onda {
-  onda = new Float32Array()
-  length: number
-  constructor({ length }: { length: number }) {
-    this.length = length
-  }
-  copyToChannel(onda: Float32Array<ArrayBuffer>) {
-    this.onda = onda
   }
 }
 
@@ -104,7 +95,6 @@ beforeEach(async () => {
   vi.stubGlobal('addEventListener', (t: string, f: EventListener, o?: AddEventListenerOptions) => (escutas++, janela.addEventListener(nome(t, o), f)))
   vi.stubGlobal('removeEventListener', (t: string, f: EventListener, o?: AddEventListenerOptions) => (escutas--, janela.removeEventListener(nome(t, o), f)))
   vi.stubGlobal('AudioContext', Mesa)
-  vi.stubGlobal('AudioBuffer', Onda)
   vi.stubGlobal('OfflineAudioContext', SemSaida)
   vi.doMock('@tauri-apps/api/core', () => ({ invoke: async () => ({}), Channel: class {} }))
   ;[sons, { config }, abas, tela, loja] = await Promise.all([
@@ -304,6 +294,16 @@ describe('o que no app faz som', () => {
     expect(ondaTocada()).toBe(doTipo('abas_fechar'))
   })
 
+  it('fechar a única aba soa como fechar, e não como a aba nova que aparece no lugar', () => {
+    abas.abrirUrl('https://a.exemplo/')
+    fechar()
+    expect(tocadas().map((f) => f.buffer.length)).toEqual([doTipo('abas_fechar')])
+    abas.abrirUrl('https://b.exemplo/')
+    vi.advanceTimersByTime(500)
+    clicar(botao, fechar)
+    expect(tocadas().map((f) => f.buffer.length)).toEqual([doTipo('abas_fechar'), doTipo('abas_fechar')])
+  })
+
   it('as abas da última sessão voltam caladas', () => {
     abas.devolverAbas([1, 2, 3].map((n) => ({ url: `https://${n}.exemplo/`, titulo: '', ativa: false })), [], null)
     expect(tocadas()).toHaveLength(0)
@@ -341,11 +341,14 @@ describe('desligar', () => {
   it('no meio da prévia e no meio de um arquivo abrindo, também não', async () => {
     await tocarNaTela()
     await passar(16_000)
-    aberto = { canais: [tom(1)] }
-    const [previa, arquivo] = [sons.ouvir('tema'), sons.trocarSom('tema', mp3(1))]
+    const previa = sons.ouvir('tema')
     parar()
     await passar(1000)
     expect(await previa).toBe(false)
+    parar = sons.comecar(silencioso)
+    aberto = { canais: [tom(1)] }
+    const arquivo = sons.trocarSom('tema', mp3(1))
+    parar()
     await arquivo
     expect(conta()).toMatchObject({ janela: 0, relogios: 0, audios: 0 })
     parar = sons.comecar(silencioso)

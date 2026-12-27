@@ -21,7 +21,9 @@ export function somDasAbas(antes: Abas, agora: Abas): TipoDeSom | null {
   if (mais < 0) return 'abas_fechar'
   // Várias de uma vez são as da última sessão voltando.
   if (mais === 1) return emBranco(antes) ? null : 'abas_abrir'
-  return !mais && emBranco(agora) && !emBranco(antes) ? 'abas_abrir' : null
+  // Fechar a última também leva ao início, mas aí a aba da vez já não estava na lista.
+  const tinhaAba = antes.lista.some((a) => a.id === antes.atual)
+  return !mais && tinhaAba && emBranco(agora) ? 'abas_abrir' : null
 }
 
 function doClique(e: MouseEvent): Pedido | null {

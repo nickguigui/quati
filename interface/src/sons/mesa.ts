@@ -36,8 +36,8 @@ export function montarMesa(silencioso: Silencioso) {
   let preparo = 0
   let previa = -Infinity
   let { estilo } = config.ler()
-  const doApp = new Map<TipoDeSom, AudioBuffer>()
-  const daPessoa = new Map<TipoDeSom, AudioBuffer>()
+  const doApp = new Map<TipoDeSom, Float32Array<ArrayBuffer>>()
+  const daPessoa = new Map<TipoDeSom, Float32Array<ArrayBuffer>>()
   const trocas = new Map<TipoDeSom, number>()
   /** Uma por tipo, da mais antiga para a mais nova. */
   const vozes = new Map<TipoDeSom, Voz>()
@@ -45,16 +45,10 @@ export function montarMesa(silencioso: Silencioso) {
 
   const mudo = () => silencioso.ler().ligado || config.ler().sons.volume <= 0
 
-  function guardar(onda: Float32Array<ArrayBuffer>) {
-    const pronto = new AudioBuffer({ length: onda.length, sampleRate: TAXA })
-    pronto.copyToChannel(onda, 0)
-    return pronto
-  }
-
   function original(tipo: TipoDeSom) {
-    let pronto = doApp.get(tipo)
-    if (!pronto) doApp.set(tipo, (pronto = guardar(ondaDe(estilo, tipo))))
-    return pronto
+    let onda = doApp.get(tipo)
+    if (!onda) doApp.set(tipo, (onda = ondaDe(estilo, tipo)))
+    return onda
   }
 
   /** Faz as ondas antes de alguém precisar, uma de cada vez, para não segurar a tela. */
@@ -92,9 +86,11 @@ export function montarMesa(silencioso: Silencioso) {
     const meu = daPessoa.get(tipo)
     if (vozes.has(tipo)) calar(tipo)
     else if (vozes.size >= MAXIMO) calar(vozes.keys().next().value!)
+    const onda = meu ?? original(tipo)
     const fonte = audio.createBufferSource()
     const volume = audio.createGain()
-    fonte.buffer = meu ?? original(tipo)
+    fonte.buffer = audio.createBuffer(1, onda.length, TAXA)
+    fonte.buffer.copyToChannel(onda, 0)
     if (volta && !meu) fonte.playbackRate.value = VOLTA
     // O ouvido não sente o volume em linha reta: assim, 50 parece mesmo a metade de 100.
     volume.gain.value = (config.ler().sons.volume / 100) ** 1.5 * forca
@@ -136,7 +132,7 @@ export function montarMesa(silencioso: Silencioso) {
     const onda = dados && (await abrirArquivo(dados))
     // Desligaram, ou escolheram outro, enquanto este abria.
     if (aberta && trocas.get(tipo) === minha) {
-      if (onda instanceof Float32Array) daPessoa.set(tipo, guardar(onda))
+      if (onda instanceof Float32Array) daPessoa.set(tipo, onda)
       else daPessoa.delete(tipo)
       calar(tipo)
       preparar()

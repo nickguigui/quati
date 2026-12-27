@@ -44,10 +44,11 @@ function percorrer(onda: Float32Array, { em = 0, tom, queda, ataque = 0.002, cor
   const [de, ate] = typeof tom === 'number' ? [tom, tom] : tom
   const inicio = Math.round(em * TAXA)
   const passo = Math.exp(-2 / (queda * TAXA))
+  // Depois de nove quedas, a nota está 78 dB abaixo do começo: ninguém ouve, e a conta custaria o mesmo.
+  const fim = Math.min(onda.length, inicio + Math.min(corta, queda * 9) * TAXA)
   let agora = de
-  for (let i = inicio; i < onda.length; i++) {
+  for (let i = inicio; i < fim; i++) {
     const t = (i - inicio) / TAXA
-    if (t > corta) return
     agora = ate + (agora - ate) * passo
     f(i, agora, forca * suave(t / ataque) * suave((corta - t) / 0.004), t)
   }
