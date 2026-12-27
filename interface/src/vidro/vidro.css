@@ -17,6 +17,11 @@
   }
 }
 
+/* O kit fotografa a página descendo pelos elementos, e não entra no que não tem tamanho. */
+#raiz {
+  height: 100%;
+}
+
 /* ── O conjunto ──────────────────────────────────────────────────────────── */
 
 /* Sendo desenhado: está no lugar, mas ninguém vê. O menu aberto fica acima da página inteira, fora desta transparência. */
@@ -70,6 +75,10 @@
 .q-campo > span:has(> svg) {
   opacity: 0.85;
 }
+.q-campo [data-glass-drop] svg {
+  width: 18px;
+  height: 18px;
+}
 .q-campo input {
   text-overflow: ellipsis;
 }
@@ -117,6 +126,9 @@
   flex: 1;
 }
 
+[data-vidro]:has(> .q-fundo) {
+  border-radius: inherit;
+}
 [data-vidro] .q-fundo {
   position: absolute;
   inset: 0;

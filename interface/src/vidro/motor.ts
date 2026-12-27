@@ -20,10 +20,10 @@ const FEITO = 0x91b1 // COMPLETION_STATUS_KHR
 const LIMITE = 30_000
 const espera = (ms: number) => new Promise<void>((f) => setTimeout(f, ms))
 
-export const motor = { placa: 'não informada', preparo: 0, aoPerder: () => {} }
+export const motor = { placa: '', preparo: 0, aoPerder: () => {} }
 let gl: WebGL2RenderingContext | null = null
-/** Desfaz tudo o que o motor deixou ligado na página. */
-let desfazer = () => {}
+/** O que o motor em uso deixou ligado na página, e como fazê-lo dormir. */
+let ligado: { ouvidos: Ouvidos; poupado: ReturnType<typeof import('./poupar').poupar> } | null = null
 let pronto: Promise<SemVidro | 'pronto'> | null = null
 
 /** Entrega `tela` no primeiro canvas que `f` criar. */
@@ -42,24 +42,27 @@ function comTela<T>(tela: unknown, f: () => T): T {
   }
 }
 
+type Ouvidos = { ligar: () => void; desligar: () => void }
+
 /** O kit nunca desliga o que ouve da página. Aqui fica anotado o que `f` ligou, para poder sair inteiro. */
-function anotando<T>(f: () => T): { feito: T; largar: () => void } {
-  const ligados: (() => void)[] = []
+function anotando<T>(f: () => T): { feito: T; ouvidos: Ouvidos } {
+  const anotados: Ouvidos[] = []
   const { addEventListener } = EventTarget.prototype
   const Olho = window.MutationObserver
   EventTarget.prototype.addEventListener = function (tipo, ouvir, opcoes) {
     addEventListener.call(this, tipo, ouvir, opcoes)
     // O aviso de contexto perdido fica: é por ele que o kit sabe que precisa de um motor novo.
-    if (!(this instanceof HTMLCanvasElement)) ligados.push(() => this.removeEventListener(tipo, ouvir, opcoes))
+    if (this instanceof HTMLCanvasElement) return
+    anotados.push({ ligar: () => addEventListener.call(this, tipo, ouvir, opcoes), desligar: () => this.removeEventListener(tipo, ouvir, opcoes) })
   }
   window.MutationObserver = class extends Olho {
-    constructor(ver: MutationCallback) {
-      super(ver)
-      ligados.push(() => this.disconnect())
+    override observe(onde: Node, como?: MutationObserverInit) {
+      super.observe(onde, como)
+      anotados.push({ ligar: () => super.observe(onde, como), desligar: () => this.disconnect() })
     }
   }
   try {
-    return { feito: f(), largar: () => ligados.splice(0).forEach((largar) => largar()) }
+    return { feito: f(), ouvidos: { ligar: () => anotados.forEach((a) => a.ligar()), desligar: () => anotados.forEach((a) => a.desligar()) } }
   } finally {
     EventTarget.prototype.addEventListener = addEventListener
     window.MutationObserver = Olho
@@ -197,17 +200,27 @@ export function ligarMotor() {
   if (!gl || !kit) return false
   const tela = gl.canvas as HTMLCanvasElement
   const { getGlassEngine, poupar } = kit
-  const { feito, largar } = anotando(() => comTela(tela, getGlassEngine))
+  const { feito, ouvidos } = anotando(() => comTela(tela, getGlassEngine))
   if (!feito) {
-    largar()
+    ouvidos.desligar()
     return false
   }
-  const desligar = poupar(feito, tela)
-  desfazer = () => {
-    largar()
-    desligar()
-  }
+  // Um motor já ligado continua: só há o que fazer na primeira vez.
+  ligado ??= { ouvidos, poupado: poupar(feito, tela) }
   return true
+}
+
+/** Dormindo, o motor não ouve a página, não pede quadros e não desenha. O que já está desenhado fica. */
+export function dormir(sim: boolean) {
+  if (!ligado) return
+  const { ouvidos, poupado } = ligado
+  // Antes de ligar, desliga: o mesmo ouvido não pode entrar duas vezes.
+  ouvidos.desligar()
+  if (sim) poupado.dormir()
+  else {
+    ouvidos.ligar()
+    poupado.acordar()
+  }
 }
 
 /** Devolve a memória da placa e tudo o que o motor ligou na página. Só com os componentes de vidro fora da tela. */
@@ -215,7 +228,8 @@ export function soltarMotor() {
   const g = gl
   gl = null
   pronto = null
-  desfazer()
-  desfazer = () => {}
+  ligado?.ouvidos.desligar()
+  ligado?.poupado.desligar()
+  ligado = null
   if (g && !g.isContextLost()) g.getExtension('WEBGL_lose_context')?.loseContext()
 }

@@ -38,6 +38,8 @@ export const vidro: Pecas = {
 
   Menu({ nome, simbolo, children }) {
     const ensaio = usar(cena, (c) => c.ensaio)
+    // Escondido, o menu do ensaio não prende a tela nem leva o foco.
+    const escondido = usar(cena, (c) => c.fase === 'montando')
     const naVez = useVidroAVista()
     const sim = usar(aberto, (a) => a.menu) && naVez
     useCamada(sim, fechar)
@@ -50,14 +52,14 @@ export const vidro: Pecas = {
     const lugar = useLugar(caixa)
     return (
       <div ref={receber} className="relative size-12 shrink-0">
-        <GlassMenu tempo="quick" modal={ensaio ? false : undefined} container={raiz ?? undefined} open={sim || ensaio} onOpenChange={(menu) => naVez && aberto.mudar({ menu })}>
+        <GlassMenu tempo="quick" modal={escondido ? false : undefined} container={raiz ?? undefined} open={sim || ensaio} onOpenChange={(menu) => naVez && aberto.mudar({ menu })}>
           <GlassMenuTrigger aria-label={nome} title={nome} data-abre-menu="" className="w-12 px-0">
             {simbolo(false)}
           </GlassMenuTrigger>
           {raiz && lugar && (
             <GlassMenuContent
               keepMounted
-              finalFocus={ensaio ? 'none' : undefined}
+              finalFocus={escondido ? 'none' : undefined}
               side={lugar.paraCima ? 'top' : 'bottom'}
               align="end"
               sideOffset={VAO}

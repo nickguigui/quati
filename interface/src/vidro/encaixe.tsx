@@ -1,55 +1,17 @@
 // O que o app sabe do vidro antes de ele chegar: se ele vale agora e onde as peças dele entram. É a única parte
 // desta pasta que vai no começo do app. O resto só é buscado com o estilo Vidro e o vidro valendo.
 
-import { createContext, useContext, useEffect, useRef, type ComponentProps, type FC, type ReactNode } from 'react'
+import { createContext, useContext, type ComponentProps, type FC, type ReactNode } from 'react'
 import { abas, estaAnonimo } from '../estado/abas'
 import { config } from '../estado/config'
 import { criarLoja, usar } from '../estado/loja'
 import { aberto } from '../estado/tela'
-import type { Config } from '../ponte/tipos'
+import { decidir, type Decisao, type Placa, type Sistema } from './decidir'
 
 // ------------------------------------------------------------- se o vidro vale
 
-/** Por que está na versão simples. */
-export type Motivo =
-  /** O estilo escolhido não é o Vidro. */
-  | 'estilo'
-  /** A pessoa escolheu a versão simples. */
-  | 'escolha'
-  /** Animações reduzidas ou desligadas, no app ou no aparelho. */
-  | 'movimento'
-  /** O aparelho pede mais contraste, menos transparência ou cores próprias. */
-  | 'contraste'
-  /** O app mediu, estava travando, e trocou. */
-  | 'lento'
-  /** O aparelho não consegue desenhar o vidro. */
-  | 'placa'
-
-export type Sistema = { menosMovimento: boolean; maisContraste: boolean; coresProprias: boolean }
-/** `nenhuma`: não há como desenhar. `fraca`: dá, mas sem placa de vídeo, e só se a pessoa pedir. */
-export type Placa = 'boa' | 'fraca' | 'nenhuma'
-type Situacao = Pick<Config, 'estilo' | 'vidro' | 'animacoes'> & { sistema: Sistema; lento: boolean; placa: Placa }
-/** `pode`: se a chave do menu tem efeito. Sem isso, ela aparece desligada e com o motivo. */
-export type Decisao = { ligado: boolean; motivo: Motivo | null; pode: boolean }
-
-const simples = (motivo: Motivo, pode: boolean): Decisao => ({ ligado: false, motivo, pode })
-
-export function decidir({ estilo, vidro, animacoes, sistema, lento, placa }: Situacao): Decisao {
-  if (estilo !== 'vidro') return simples('estilo', false)
-  if (animacoes !== 'completas' || sistema.menosMovimento) return simples('movimento', false)
-  if (sistema.coresProprias) return simples('contraste', false)
-  if (placa === 'nenhuma') return simples('placa', false)
-  if (vidro === 'simples') return simples('escolha', true)
-  if (vidro === 'auto') {
-    if (sistema.maisContraste) return simples('contraste', true)
-    if (lento) return simples('lento', true)
-    if (placa === 'fraca') return simples('placa', true)
-  }
-  return { ligado: true, motivo: null, pode: true }
-}
-
 /** O que vale agora, para a chave no menu e em Ajustes. Muda na hora da escolha, antes de o vidro aparecer. */
-export const vidroLigado = criarLoja<Decisao>(simples('estilo', false))
+export const vidroLigado = criarLoja<Decisao>({ ligado: false, motivo: 'estilo', pode: false })
 
 // ------------------------------------------------------------- onde ele entra
 
@@ -97,11 +59,11 @@ const Conjunto = createContext<Pecas | null>(null)
 /** As peças de vidro, para quem está dentro do `ConjuntoDeVidro`. Fora dele, `null`: é a versão simples. */
 export const usePecas = () => useContext(Conjunto)
 
-/** O fundo de vidro do painel de Ajustes, ou `null` para a tela inteira de sempre. */
-export function usePainelDeVidro() {
+/** As peças para um painel sobre a tela inicial, ou `null` para a tela inteira de sempre. */
+export function usePainelDeVidro(quer: boolean) {
   const vidro = useVidroAVista()
   const pecas = usar(cena, (c) => c.pecas)
-  return vidro ? pecas : null
+  return quer && vidro ? pecas : null
 }
 
 /**
@@ -111,7 +73,7 @@ export function usePainelDeVidro() {
 export function ConjuntoDeVidro({ children }: { children: ReactNode }) {
   const { fase, pecas } = usar(cena, (c) => c)
   const aVista = useVidroAVista()
-  if (!pecas) return null
+  if (!pecas || fase === 'fora') return null
   return (
     <Conjunto value={pecas}>
       <div data-vidro="" data-oculto={fase === 'montando' || undefined} data-guardado={(fase === 'vidro' && !aVista) || undefined} inert={!aVista}>
@@ -195,18 +157,4 @@ export function comecarVidro(aoTrocar: () => void) {
   config.ouvir(acertar)
   for (const [, lista] of consultas) for (const c of lista) c.addEventListener('change', acertar)
   acertar()
-}
-
-/** Dentro do `ConjuntoDeVidro`, a aba da barra é sempre nenhuma: ele só existe para a tela inicial. */
-export const useDentroDoVidro = () => usePecas() !== null
-
-/** Chama `f` só quando `valor` muda, e não ao montar. */
-export function useAoMudar<T>(valor: T, f: (antes: T) => void) {
-  const antes = useRef(valor)
-  useEffect(() => {
-    if (Object.is(antes.current, valor)) return
-    const era = antes.current
-    antes.current = valor
-    f(era)
-  })
 }

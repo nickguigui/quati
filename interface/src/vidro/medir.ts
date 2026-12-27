@@ -1,6 +1,7 @@
 // Mede os quadros do menu de verdade, no aparelho da pessoa. Fica tudo aqui: nada é guardado nem enviado.
 
 import { aberto } from '../estado/tela'
+import { ehRuim } from './decidir'
 import { cena } from './encaixe'
 import { nitidez } from './ritmo'
 
@@ -31,16 +32,6 @@ async function amostrar(desde: number, janela: number) {
 export async function medirTaxa() {
   const passos = await amostrar(await quadro(), 400)
   if (passos && passos.length > 4) taxa = Math.round(1000 / passos.sort((a, b) => a - b)[passos.length >> 2]!)
-}
-
-/**
- * Ruim é a animação inteira aos trancos (menos de 60% de 60 quadros, ou 40% em tela mais rápida) ou uma parada
- * longa. Um quadro atrasado sozinho não conta.
- */
-export function ehRuim(passos: number[], taxa: number) {
-  const fps = (passos.length * 1000) / passos.reduce((a, b) => a + b, 0)
-  const atrasados = passos.filter((p) => p > 1700 / taxa).length
-  return (atrasados >= 4 && fps < Math.max(0.6 * Math.min(taxa, 60), 0.4 * taxa)) || Math.max(...passos) > 350
 }
 
 /** Duas vezes ruim, sem uma boa que compense, o vidro perde nitidez enquanto se mexe. Se nem assim der, avisa. */

@@ -6,11 +6,12 @@ import { abas } from '../estado/abas'
 import { config } from '../estado/config'
 import type { Loja } from '../estado/loja'
 import { pilha } from '../estado/pilha'
-import { aberto } from '../estado/tela'
+import { aberto, tela } from '../estado/tela'
 import { voo } from '../movimento/voo'
-import { cena, naTelaInicial, vidroLigado, type Cena, type Placa } from './encaixe'
+import type { Placa } from './decidir'
+import { cena, naTelaInicial, vidroLigado, type Cena } from './encaixe'
 import { marcos, medirMenu, medirTaxa } from './medir'
-import { ligarMotor, motor, pecasDeVidro, prepararMotor, soltarMotor } from './motor'
+import { dormir, ligarMotor, motor, pecasDeVidro, prepararMotor, soltarMotor } from './motor'
 import { ritmo } from './ritmo'
 
 /** Para uma troca que ninguém pediu. */
@@ -19,6 +20,8 @@ const SOSSEGO = 450
 const BREVE = 150
 /** O vidro cobre a versão simples neste tempo, e só depois ela sai. */
 const CHEGADA = 220
+/** Ao voltar de um site, a tela inicial leva isto para assentar. */
+const VOLTA = 500
 
 type Pedido = {
   /** O vidro travou, já com menos pontos. */
@@ -73,6 +76,65 @@ const chegarEmCasa = () =>
     const parados = lojas.map((l) => l.ouvir(olhar))
     document.addEventListener('visibilitychange', olhar)
   })
+
+// ------------------------------------------------------------- com um site aberto
+
+const raiz = document.documentElement
+/** O que muda a foto que o vidro tira da tela. O teclado não entra: as faixas não se mexem com ele. */
+function retrato() {
+  const t = tela.ler() as Record<string, unknown> & ReturnType<typeof tela.ler>
+  const { cima, baixo, esquerda, direita } = t.margens
+  return JSON.stringify([raiz.dataset.tema, t.largura, t.altura, cima, baixo, esquerda, direita, t.barra, t.organizacao])
+}
+/** O kit relê as cores e fotografa de novo quando este atributo é escrito, mesmo com o valor de antes. */
+const fotografar = () => (raiz.dataset.theme = raiz.dataset.tema === 'escuro' ? 'dark' : 'light')
+
+/**
+ * Fora da tela inicial, o vidro dorme com o desenho pronto. Na volta ele já está lá, e só torna a desenhar quando a
+ * tela assenta, ou no primeiro toque. Se algo mudou nesse meio tempo, `refazer` começa de novo pela versão simples.
+ */
+function guardarFora(refazer: () => void) {
+  let fora = false
+  let antes = ''
+  let relogio = 0
+  const acordar = () => {
+    clearTimeout(relogio)
+    removeEventListener('pointerdown', tocou, { capture: true })
+    dormir(false)
+  }
+  const tocou = () => {
+    acordar()
+    // A foto deste momento pega a tela inicial ainda chegando.
+    relogio = window.setTimeout(fotografar, VOLTA)
+  }
+  /** O que ainda se mexia, como a gota de limpar o campo, termina em poucos quadros, com as faixas ainda atrás. */
+  const adormecer = async () => {
+    ritmo.adiantar = true
+    for (let i = 0; i < 4 && fora; i++) await folga()
+    ritmo.adiantar = false
+    if (fora) dormir(true)
+  }
+  const olhar = () => {
+    if (cena.ler().fase !== 'vidro' || fora !== naTelaInicial()) return
+    fora = !fora
+    acordar()
+    if (fora) {
+      antes = retrato()
+      void adormecer()
+    } else if (antes !== retrato()) refazer()
+    else {
+      dormir(true)
+      relogio = window.setTimeout(acordar, VOLTA)
+      addEventListener('pointerdown', tocou, { capture: true, passive: true })
+    }
+  }
+  const parados = [abas, aberto, config].map((l) => l.ouvir(olhar))
+  return () => {
+    for (const parar of parados) parar()
+    fora = false
+    acordar()
+  }
+}
 
 // ------------------------------------------------------------- entrar e sair
 
@@ -182,23 +244,22 @@ function acertar(pedido: Pedido) {
   const minha = ++vez
   const vale = () => vez === minha
   if (vidroLigado.ler().ligado) {
-    ouvindo ??= ligar()
+    ouvindo ??= ligar(pedido)
     if (cena.ler().fase !== 'vidro') void entrar(vale, pedido)
   } else void sair(vale)
 }
 
 /** O que só fica ligado enquanto o vidro vale. Devolve como desligar. */
-function ligar() {
-  const raiz = document.documentElement
+function ligar(pedido: Pedido) {
   // O kit lê o tema em `data-theme`, e refaz a leitura das cores quando ele muda.
-  const espelhar = () => {
-    const tema = raiz.dataset.tema === 'escuro' ? 'dark' : 'light'
-    if (raiz.dataset.theme !== tema) raiz.dataset.theme = tema
-  }
-  const olho = new MutationObserver(espelhar)
+  const olho = new MutationObserver(fotografar)
   olho.observe(raiz, { attributes: true, attributeFilter: ['data-tema'] })
-  espelhar()
-  const parados = [sentirToques(), medirMenu()]
+  fotografar()
+  const refazer = () => {
+    trocar({ fase: 'fora', ensaio: false })
+    acertar(pedido)
+  }
+  const parados = [sentirToques(), medirMenu(), guardarFora(refazer)]
   return () => {
     for (const parar of parados) parar()
     olho.disconnect()

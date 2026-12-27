@@ -6,6 +6,8 @@
 // 3. O botão que recebe o menu de volta balança ainda por um segundo e meio, menos do que o olho vê. Esse resto não
 //    é desenhado.
 //
+// Com um site aberto, ele dorme: nenhum quadro é pedido nem desenhado.
+//
 // Tudo o que é trocado na janela e nos elementos volta ao que era quando o vidro sai.
 
 import type { GlassEngine, GlassLens, GlassView } from './components/liquid-glass/engine'
@@ -109,7 +111,7 @@ const forma = (m: GlassLens) => [m.left + m.cx, m.top + m.cy, m.hx, m.hy, m.blob
 
 // ── O motor ─────────────────────────────────────────────────────────────────
 
-/** `tela`: o canvas em que o motor desenha todos os vidros, antes de copiar para o lugar de cada um. Devolve como desfazer. */
+/** `tela`: o canvas em que o motor desenha todos os vidros, antes de copiar para o lugar de cada um. */
 export function poupar(motor: GlassEngine, tela: HTMLCanvasElement) {
   const vistas = new Map<GlassView, { painel: HTMLElement | null; mexe: boolean; aberto: boolean; antes: number[] | null; em: number; parado: number }>()
 
@@ -178,8 +180,13 @@ export function poupar(motor: GlassEngine, tela: HTMLCanvasElement) {
     if (!correndo(t)) refazer()
   }
 
-  const { add, remove } = motor
+  const { add, remove, wake } = motor
+  const todas = new Set<GlassView>()
+  /** Dormindo: quem estava à vista quando ele dormiu. */
+  let dormindo: GlassView[] | null = null
+  motor.wake = () => dormindo || wake()
   motor.add = (v) => {
+    todas.add(v)
     const el = v.canvas.parentElement
     const painel = el?.matches('[data-glass-popup]') ? el : null
     for (const preso of document.querySelectorAll<HTMLElement>('#raiz .fixed')) presos.add(fixar(preso, false))
@@ -233,16 +240,31 @@ export function poupar(motor: GlassEngine, tela: HTMLCanvasElement) {
   motor.remove = (v) => {
     vistas.delete(v)
     baixos.delete(v)
+    todas.delete(v)
     remove(v)
   }
 
-  return () => {
-    for (const f of voltar) f()
-    for (const el of [...fixos.keys()]) desafixar(el)
-    presos.clear()
-    vistas.clear()
-    baixos.clear()
-    dentro = false
-    resposta = 0
+  return {
+    dormir() {
+      if (dormindo) return
+      dormindo = [...todas].filter((v) => v.visible)
+      for (const v of dormindo) v.visible = false
+    },
+    acordar() {
+      if (!dormindo) return
+      for (const v of dormindo) v.visible = true
+      dormindo = null
+      wake()
+    },
+    desligar() {
+      for (const f of voltar) f()
+      for (const el of [...fixos.keys()]) desafixar(el)
+      presos.clear()
+      vistas.clear()
+      baixos.clear()
+      todas.clear()
+      dentro = false
+      resposta = 0
+    },
   }
 }
