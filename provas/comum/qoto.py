@@ -90,6 +90,8 @@ class App:
         #: O máximo que a barra de endereço levou até estar pronta para digitar.
         self.desenhou = 0
         self.idioma = "pt-BR"
+        #: O que a máquina de teste atrapalhou nesta prova. Vai junto no resultado.
+        self.observacoes = []
         #: O código com que este motor recusa toda aba. Só a parte do motor antigo tem um.
         self.sem_abas = None
         self._fichas = itertools.count(1)
@@ -461,7 +463,8 @@ class App:
             raise Reprovou("o toque na barra não pôs o cursor nela")
         self.esperar_desenho(comeco)
         self.digitar(endereco)
-        esperar(lambda: self.tela.avaliar("document.activeElement?.value") == endereco, 8)
+        if not esperar(lambda: self.tela.avaliar("document.activeElement?.value") == endereco, 8):
+            raise Reprovou(f"digitei {endereco}, e na barra ficou {self.tela.avaliar('document.activeElement?.value')}")
         self.digitar("\n")
 
 

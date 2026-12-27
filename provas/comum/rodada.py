@@ -24,6 +24,7 @@ class Tempo(BaseException):
 
 def rodar(q, relatorio, nome, funcao, opcional):
     comeco = time.monotonic()
+    q.observacoes.clear()
     try:
         q.desobstruir()
         detalhe, ok = funcao(q), True
@@ -39,7 +40,7 @@ def rodar(q, relatorio, nome, funcao, opcional):
         traceback.print_exc()
         onde = traceback.extract_tb(e.__traceback__)[-1]
         detalhe, ok = f"erro do roteiro: {type(e).__name__}: {e} ({Path(onde.filename).name}:{onde.lineno})", False
-    relatorio.anotar(nome, ok, detalhe or "", time.monotonic() - comeco)
+    relatorio.anotar(nome, ok, "; ".join(filter(None, [detalhe, *q.observacoes])), time.monotonic() - comeco)
     if ok is False:
         diagnostico(q, relatorio, nome)
     return ok

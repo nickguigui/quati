@@ -76,7 +76,8 @@ def teclado_some(q):
     q.digitar(endereco[12:])
     esperar(lambda: campo()[0] == endereco, 8)
     q.digitar("\n")
-    exigir(q.servidor_de_provas.chegou(lambda p: p["dados"].get("de") == "teclado", 10, inicio), "o endereço não abriu")
+    exigir(q.servidor_de_provas.chegou(lambda p: p["dados"].get("de") == "teclado", 10, inicio),
+           f"digitei {endereco}, e o servidor recebeu {q.servidor_de_provas.recebidos(inicio)}")
     # Sem nada digitado, o Voltar que fecha o teclado também sai da barra, como sempre. A pessoa vê o teclado
     # antes de fechar: `aberto` só diz que o Android mandou abrir, e o desenho pode levar mais de um segundo.
     def visivel():

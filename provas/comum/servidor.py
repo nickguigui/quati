@@ -14,7 +14,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, quote, urlsplit
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 PAGINAS = Path(__file__).resolve().parent.parent / "paginas"
 PORTA = 8099
@@ -63,6 +63,10 @@ class Servidor:
     def chegou(self, filtro, prazo=10, desde=0):
         """O primeiro pedido que passa no filtro, ou `None`."""
         return self._esperar(lambda: next((p for p in self.pedidos[desde:] if filtro(p)), None), prazo)
+
+    def recebidos(self, desde):
+        """Os endereços pedidos desde ali, para a reprovação dizer o que veio no lugar do certo."""
+        return [p["caminho"] + ("?" + urlencode(p["dados"]) if p["dados"] else "") for p in self.pedidos[desde:]] or "nada"
 
     def recado(self, nome, prazo=15):
         return self._esperar(lambda: self.recados.get(nome), prazo)

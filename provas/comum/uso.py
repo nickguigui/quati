@@ -66,8 +66,9 @@ def primeira_abertura(q):
 def pela_barra(q):
     s = q.servidor_de_provas
     inicio = len(s.pedidos)
-    q.digitar_endereco(f"{A}/nada.html?pela=barra")
-    exigir(s.chegou(lambda p: p["dados"].get("pela") == "barra", 15, inicio), "o endereço digitado não abriu")
+    endereco = f"{A}/nada.html?pela=barra"
+    q.digitar_endereco(endereco)
+    exigir(s.chegou(lambda p: p["dados"].get("pela") == "barra", 15, inicio), f"digitei {endereco}, e o servidor recebeu {s.recebidos(inicio)}")
     exigir(esperar(lambda: q.na_tela("PÁGINA BOA"), 12), "a página abriu, mas não aparece na tela")
     exigir(q.achar("button", "endereco.recarregar"), "a barra não mostra a página")
     q.fotografar("04-pagina")

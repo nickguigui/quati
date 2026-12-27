@@ -91,9 +91,10 @@ class Qoto(App):
 
     def digitar(self, texto):
         if texto == "\n":
-            aparelho.tecla("ENTER")
-        else:
-            shell(f"input text '{texto}'")
+            return aparelho.confirmar(self.observacoes)
+        antes, de, ate = self.tela.avaliar("(({ value, selectionStart, selectionEnd }) => [value, selectionStart, selectionEnd])(document.activeElement)")
+        aparelho.digitar(texto, antes[:de] + texto + antes[ate:],
+                         lambda: self.tela.avaliar("document.activeElement?.value ?? null"), self.observacoes)
 
     @contextlib.contextmanager
     def tela_refeita(self):

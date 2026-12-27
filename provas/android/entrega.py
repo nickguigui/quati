@@ -15,7 +15,7 @@ from comum.roteiro import prova
 from comum.servidor import A
 
 from . import aparelho
-from .aparelho import adb, arvore, na_frente, no_da_tela, shell, tecla, tocar_na_tela
+from .aparelho import adb, arvore, na_frente, no_da_tela, shell, tocar_na_tela
 from .qoto import APP
 
 E = "entrega"
@@ -80,9 +80,10 @@ def fumaca(q):
     inicio = len(s.pedidos)
     exigir(tocar_na_tela(q.texto("endereco.nome")), "não achei a barra de endereço")
     exigir(esperar(lambda: "mInputShown=true" in shell("dumpsys input_method"), 10), "o teclado não abriu")
-    shell(f"input text '{A}/nada.html?de=entrega'")
-    tecla("ENTER")
-    exigir(s.chegou(lambda p: p["dados"].get("de") == "entrega", 20, inicio), "o site não abriu")
+    endereco = A + "/nada.html?de=entrega"
+    aparelho.digitar(endereco, endereco, aparelho.campo_na_tela, q.observacoes)
+    aparelho.confirmar(q.observacoes)
+    exigir(s.chegou(lambda p: p["dados"].get("de") == "entrega", 20, inicio), f"digitei {endereco}, e o servidor recebeu {s.recebidos(inicio)}")
     exigir(esperar(lambda: "PÁGINA BOA" in arvore(), 15), "o site abriu, mas não aparece")
     q.fotografar("site")
     exigir(na_frente().startswith(APP) and not aparelho.travadas(APP), "o app fechou ou travou")
