@@ -77,3 +77,13 @@ body {
   border-radius: 9999px;
   background: var(--daqui);
 }
+
+/* Um estilo dando lugar a outro, em `movimento/troca.ts`. O toque já vai para a tela nova. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--troca);
+}
