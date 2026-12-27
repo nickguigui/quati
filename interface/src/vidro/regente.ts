@@ -14,6 +14,7 @@ import { cena, naTelaInicial, vidroLigado, type Cena } from './encaixe'
 import { marcos, medirMenu, medirTaxa } from './medir'
 import { dormir, ligarMotor, motor, pecasDeVidro, prepararMotor, soltarMotor } from './motor'
 import { ritmo } from './ritmo'
+import { semDedos, sentirToques } from './toque'
 
 /** Para uma troca que ninguém pediu. */
 const SOSSEGO = 450
@@ -36,26 +37,9 @@ const folga = () => new Promise<void>((f) => requestAnimationFrame(() => setTime
 
 // ------------------------------------------------------------- a tela parada
 
-const dedos = new Set<number>()
-const TOQUES = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'keydown', 'wheel', 'popstate'] as const
-function sentir(e: Event) {
-  // O relógio do evento, porque a espera na fila também conta como travada.
-  marcos.toque = Math.min(e.timeStamp, performance.now())
-  if (e.type === 'pointerdown') dedos.add((e as PointerEvent).pointerId)
-  else if (e.type === 'pointerup' || e.type === 'pointercancel') dedos.delete((e as PointerEvent).pointerId)
-}
-function sentirToques() {
-  marcos.toque = performance.now()
-  for (const tipo of TOQUES) addEventListener(tipo, sentir, { capture: true, passive: true })
-  return () => {
-    dedos.clear()
-    for (const tipo of TOQUES) removeEventListener(tipo, sentir, { capture: true })
-  }
-}
-
 /** Ninguém toca e nada se mexe. Já dá para preparar a placa, mesmo com uma janela aberta. */
 const quieta = (calma: number) =>
-  !dedos.size && performance.now() - marcos.toque > calma && !voo.ler().voo && !document.getAnimations().some((a) => a.playState === 'running')
+  semDedos() && performance.now() - marcos.toque > calma && !voo.ler().voo && !document.getAnimations().some((a) => a.playState === 'running')
 
 /** Quieta, e sem nada aberto por cima nem sendo digitado. A primeira abertura é uma camada, e as barras aparecem na frente dela. */
 const parada = (calma: number) => quieta(calma) && pilha.ler().camadas.length <= (config.ler().primeiraVez ? 1 : 0) && !document.activeElement?.matches('input')
