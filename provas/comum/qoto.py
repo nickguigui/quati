@@ -366,13 +366,17 @@ class App:
         no = self.achar_nome(papel, nome, prazo)
         if no is None:
             raise Reprovou(f"não achei na interface: {papel} “{nome}”")
-        self.tocar_no(no)
+        self.tocar_no(no, lambda: self._achar_agora(papel, nome))
 
-    def tocar_no(self, no):
+    def tocar_no(self, no, de_novo=None):
+        """`de_novo` acha o controle outra vez, para quando a tela troca de barra entre achar e tocar."""
         antes = [None]
 
         def parado():
+            nonlocal no
             antes.append(self._meio(no))
+            if antes[-1] is None and de_novo:
+                no = de_novo() or no
             return antes[-1] == antes[-2] and antes[-1]
         agora = esperar(parado, 12, 0.08)
         if not agora:

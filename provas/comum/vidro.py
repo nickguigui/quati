@@ -20,14 +20,18 @@ from .uso import BARRAS, abrir_menu, fechar_menu
 #: Quanto esperar pelo vidro. O próprio app desiste de preparar a placa em 30 s, e ainda falta desenhar as peças.
 PRAZO = 100
 
-#: Olha a tela dez vezes por segundo: em que ponto está o vidro, quando mudou, e se em algum momento faltou barra.
-OLHO = """(() => {
+#: Olha a tela dez vezes por segundo: em que ponto está o vidro, quando mudou, se em algum momento faltou barra, e se
+#: alguma peça do vidro ficou sem desenho e sem o fundo liso que ela tem enquanto espera por ele.
+OLHO = r"""(() => {
   if (window.__olho) return;
-  const olho = window.__olho = { fases: [], faltou: 0, seguidas: 0, parou: 0 };
+  const olho = window.__olho = { fases: [], faltou: 0, seguidas: 0, parou: 0, nuas: 0 };
   const inteira = (e) => {
     const r = e.firstElementChild.getBoundingClientRect();
     return r.top > -2 && r.bottom < innerHeight + 2 && e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
   };
+  // `transparent` e `rgba(…)` vêm com vírgulas; as cores misturadas, com barra.
+  const opaca = (cor) => Number(cor.match(/^rgba\(.*, *([\d.]+)\)$|\/ *([\d.]+)/)?.slice(1).find(Boolean) ?? 1);
+  const nua = (e) => !e.hasAttribute('data-glass-ready') && e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && opaca(getComputedStyle(e).backgroundColor) < 0.5;
   let antes = performance.now();
   const olhar = () => {
     const agora = performance.now(), vidro = document.querySelector('[data-vidro]:has([data-barra])');
@@ -38,6 +42,7 @@ OLHO = """(() => {
     if (olho.fases.at(-1)?.[0] !== fase) olho.fases.push([fase, Math.round(agora)]);
     olho.seguidas = [...document.querySelectorAll(BARRAS)].some(inteira) ? 0 : olho.seguidas + 1;
     olho.faltou = Math.max(olho.faltou, olho.seguidas);
+    if (fase === 'vidro') olho.nuas = Math.max(olho.nuas, [...document.querySelectorAll('[data-vidro] [data-barra] [data-glass-host]')].filter(nua).length);
   };
   setInterval(olhar, 100);
   document.addEventListener('visibilitychange', () => (antes = performance.now()));
@@ -150,6 +155,11 @@ def por(q, prazo=PRAZO, **escolhas):
     return next(quando for nome, quando in q.tela.avaliar("__olho.fases") if nome == "vidro") / 1000
 
 
+def nao_vem(q, levou):
+    """Espera o tempo que ele levou da outra vez, e mais um pouco: antes disso, não ter vindo não diz nada."""
+    return not esperar(lambda: fase(q) in ("montando", "vidro"), levou + 5)
+
+
 #: Se cada barra à vista é de vidro, e se o vidro guardado deixou alguma peça aparecendo.
 QUAIS = f"""[[...document.querySelectorAll('{a_vista('[data-barra]')}')].map((e) => !!e.closest('[data-vidro]')),
   [...document.querySelectorAll('[data-vidro][data-guardado] [data-glass-host]')].some((e) => e.checkVisibility({{ checkOpacity: true, checkVisibilityCSS: true }}))]"""
@@ -166,7 +176,13 @@ def so_simples(q, quando, prazo=8):
     exigir(esperar(certo, prazo), f"{quando}: devia haver só a versão simples, e há {visto[0]} (onde está o vidro, se cada barra é dele, se o guardado aparece)")
 
 
+def nunca_nua(q, quando):
+    nuas = q.tela.avaliar("__olho.nuas")
+    exigir(not nuas, f"{quando}: {nuas} peças de vidro ficaram sem fundo nenhum, com os botões soltos sobre as faixas")
+
+
 def nunca_faltou(q, quando):
+    nunca_nua(q, quando)
     olho = q.tela.avaliar("({ ...__olho })")
     exigir(olho["faltou"] < 4, f"{quando}: a tela ficou {olho['faltou'] / 10:.1f} s sem barra nenhuma; o vidro passou por {olho['fases']}")
     return olho
@@ -225,15 +241,13 @@ def tirar_e_por(q):
         so_simples(q, quando)
         demoras.append(time.monotonic() - comeco)
     try:
-        por(q, vidro="ligado")
+        levou = por(q, vidro="ligado")
         q.menu("vidro.usar_simples")
         saiu("depois de Usar versão simples")
         guardado("simples", "pelo menu")
         fechar_e_abrir()
         exigir(q.achar("button", "barra.menu"), "depois de reabrir, a tela inicial não apareceu")
-        # Se o vidro fosse voltar, já teria começado a ser montado.
-        voltou = esperar(lambda: fase(q) in ("montando", "vidro"), 5)
-        exigir(not voltou, "o vidro voltou depois de fechar e abrir o app")
+        exigir(nao_vem(q, levou), "o vidro voltou depois de fechar e abrir o app")
         q.menu("vidro.usar")
         guardado("ligado", "de volta, pelo menu")
         ver_vidro(q, "depois de Usar vidro")
@@ -268,10 +282,12 @@ def sem_pedir(q):
         simples = usar({"estilo": "vidro", "vidro": "simples"})
         q.mudar_config(vidro="ligado")
         ver_vidro(q, "com Ligado")
-        dele = set(q.tela.avaliar(pedidos)) - simples
+        todos = set(q.tela.avaliar(pedidos))
+        dele = {nome for nome in todos if nome.split("-")[0] in ("regente", "engine", "vidro", "poupar")}
         controle({nome.split("-")[0] for nome in dele} >= {"regente", "engine", "vidro"} and any(n.endswith(".css") for n in dele),
-                 f"com o vidro, só foram pedidos a mais {sorted(dele)}")
-        exigir(not any(nome.split("-")[0] in ("regente", "engine", "vidro", "poupar") for nome in simples), f"em Simples, foram pedidos {sorted(simples)}")
+                 f"com o vidro, só foram pedidos {sorted(todos)}")
+        exigir(not simples & dele, f"em Simples, foram pedidos {sorted(simples & dele)}")
+        controle(todos - simples <= dele, f"o vidro pede arquivos que esta prova não conhece: {sorted(todos - simples - dele)}")
         for estilo in ("console", "pontos", "estudio"):
             veio = usar({"estilo": estilo, "vidro": "ligado"}) & dele
             exigir(not veio, f"no estilo {estilo}, foram pedidos {sorted(veio)}")
@@ -343,8 +359,7 @@ def trava(q):
         # Ele se lembra, e não tenta de novo na próxima abertura, nem com a placa de prova.
         with antes_da_interface(q, PLACA_BOA):
             q.mudar_config()
-        voltou = esperar(lambda: fase(q) in ("montando", "vidro"), 5)
-        exigir(not voltou, "o app esqueceu que o vidro travava, e montou de novo")
+        exigir(nao_vem(q, levou), "o app esqueceu que o vidro travava, e montou de novo")
         nota("vidro.lento")
     finally:
         q.tela.avaliar("void localStorage.removeItem('vidro')")
@@ -414,15 +429,18 @@ def na_primeira(q):
         exigir(q.achar("heading", "primeira.barra"), "o terceiro passo não apareceu")
         levou = ver_vidro(q, "no passo das barras")
         q.fotografar("vidro-4-primeira")
+        trocas = 0
         junta = q.tela.avaliar("matchMedia('(orientation: landscape), (min-width: 900px)').matches")
-        # Duas voltas, sem parar entre uma troca e outra: as peças novas têm de se desenhar com as velhas ainda saindo.
-        for barra, lados in (("cima", ["cima"]), ("baixo", ["baixo"]), ("dividida", ["cima"] if junta else ["baixo", "cima"])) * 2:
+        # Quatro voltas, cada troca assim que a anterior se desenhou: as peças novas chegam com as velhas ainda saindo.
+        for barra, lados in (("cima", ["cima"]), ("baixo", ["baixo"]), ("dividida", ["cima"] if junta else ["baixo", "cima"])) * 4:
             q.tocar("radio", "aparencia." + barra)
             exigir(esperar(lambda: [lado for lado, _ in q.tela.avaliar(BARRAS)] == lados, 6), f"escolhi {barra}, e as barras à vista são {q.tela.avaliar(BARRAS)}")
             ver_vidro(q, f"com a barra em {barra}", 10)
+            trocas += 1
+        nunca_nua(q, "ao trocar a barra de lugar")
         q.tocar("button", "primeira.continuar")
         exigir(q.achar("heading", "primeira.busca"), "o passo da pesquisa não apareceu")
         exigir(esperar(lambda: not q.tela.avaliar(BARRAS), 5), f"as barras continuaram na frente depois do passo delas: {q.tela.avaliar(BARRAS)}")
     finally:
         q.mudar_config(vidro="auto", primeiraVez=False)
-    return f"apareceu {levou:.0f} s depois de chegar ao passo, e acompanhou seis trocas de posição"
+    return f"apareceu {levou:.0f} s depois de chegar ao passo, e acompanhou {trocas} trocas de posição seguidas"
