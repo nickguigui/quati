@@ -43,7 +43,7 @@
   color: inherit;
 }
 [data-vidro] [data-glass-host] [aria-disabled='true'] > * {
-  opacity: 0.45;
+  opacity: 0.6;
 }
 
 /* O contorno do foco fica por dentro da cápsula, e no campo quem o mostra é a cápsula inteira. */
@@ -84,7 +84,7 @@
 }
 .q-campo input::placeholder {
   color: currentColor;
-  opacity: 0.8;
+  opacity: 0.88;
 }
 
 .q-gota {
