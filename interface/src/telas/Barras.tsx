@@ -32,19 +32,20 @@ export function Barras() {
 }
 
 function Jogo({ barra, organizacao }: Pick<Tela, 'barra' | 'organizacao'>) {
-  const { deitado, altura } = usar(tela, (e) => e)
+  const { deitado, altura, largura } = usar(tela, (e) => e)
   const arranjo = { deitado, altura, barra, organizacao }
   const tamanho = tamanhoDasBarras(arranjo)
   const junta = umaLinha(arranjo)
   const enxuta = organizacao === 'enxuta'
   // Tudo em uma linha, na largura de um celular: quem digita fica com ela inteira.
-  const curto = junta && !deitado
+  const curto = junta && largura < 480
   const doCampo = barra === 'baixo' ? 'baixo' : 'cima'
   // Na tela inicial, as peças flutuam sobre as faixas. Sobre um site, a barra é inteira.
   const solto = !useAbaNaTela()
   const capsula = `troca-cor flex rounded-full ${solto ? 'bg-superficie shadow-barra' : ''}`
   const linha = `mx-auto flex min-h-0 w-full flex-1 items-center ${solto ? 'gap-2 px-borda' : 'gap-1 px-2'}`
-
+  // Uma sobre a outra, as duas linhas têm a mesma largura.
+  const largo = junta || barra === 'dividida' ? 'max-w-barra' : 'max-w-leitura'
   const botoes = !junta && (
     <div className={`${linha} max-w-leitura justify-end`}>
       <Navegar className={`${enxuta ? '' : `${capsula} justify-around`} flex-1`} enxuta={enxuta} />
@@ -55,7 +56,7 @@ function Jogo({ barra, organizacao }: Pick<Tela, 'barra' | 'organizacao'>) {
     <>
       <Borda lado={doCampo} altura={tamanho[doCampo]} solto={solto} carga={<Carga />}>
         {/* O campo fica sempre no mesmo lugar da árvore: girar o aparelho não pode apagar o que se digita. */}
-        <div className={`${linha} max-w-barra ${curto ? 'has-[input:focus]:*:not-data-campo:hidden' : ''}`}>
+        <div className={`${linha} ${largo} ${curto ? 'has-[input:focus]:*:not-data-campo:hidden' : ''}`}>
           {junta && <Navegar className={capsula} enxuta={enxuta} />}
           <Campo solto={solto} enxuta={enxuta} curto={curto} />
           {junta && <Lado capsula={capsula} />}
@@ -77,6 +78,8 @@ type PropsDaBorda = { lado: 'cima' | 'baixo'; altura: number; solto: boolean; ca
 function Borda({ lado, altura, solto, carga, children }: PropsDaBorda) {
   const presente = useIsPresent()
   const escondida = usar(tela, (e) => e.escondida)
+  // Sumir e voltar ao rolar usam a mola curta: a página só acerta o tamanho quando ela para.
+  const rolando = usar(tela, (e) => e.escondida || e.recolhida)
   const { move, entrar, sair } = useMovimento()
   const alvo = useRef<HTMLDivElement>(null)
   useSubir(alvo, lado === 'baixo')
@@ -89,7 +92,7 @@ function Borda({ lado, altura, solto, carga, children }: PropsDaBorda) {
         initial={fora}
         animate={escondida ? fora : dentro}
         exit={{ ...fora, transition: sair }}
-        transition={escondida ? sair : entrar}
+        transition={rolando ? sair : entrar}
         onAnimationComplete={() => presente && tela.mudar({ recolhida: tela.ler().escondida })}
         className={`relative pr-(--m-dir) pl-(--m-esq) ${cima ? 'pt-(--m-cima)' : 'pb-(--m-fundo)'} ${solto ? '' : 'bg-superficie'}`}
       >
