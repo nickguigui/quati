@@ -1,6 +1,11 @@
 use crate::{Erro, Guarda, Paginas, Resultado, endereco};
 use serde_json::{Value, json};
-use tauri::{AppHandle, Manager, Runtime, async_runtime::spawn_blocking, command, ipc::Channel};
+use tauri::{
+    AppHandle, Manager, Runtime,
+    async_runtime::{self, spawn_blocking},
+    command,
+    ipc::Channel,
+};
 
 /// O Tauri só descobre o tipo do app se o comando receber o `AppHandle`.
 async fn mandar<R: Runtime>(app: AppHandle<R>, comando: &str, dados: Value) -> Resultado<Value> {
@@ -24,7 +29,21 @@ async fn exigir<R: Runtime>(app: &AppHandle<R>, funcao: &'static str) -> Resulta
 /// A interface passa um canal e recebe por ele o que muda: margens, páginas, voltar.
 #[command]
 pub async fn ouvir<R: Runtime>(app: AppHandle<R>, canal: Channel<Value>) -> Resultado<Value> {
-    app.state::<Paginas<R>>().ouvir(canal).await
+    let resposta = app.state::<Paginas<R>>().ouvir(canal).await?;
+    // A pergunta passa pelo banco, e a interface não espera por ela para aparecer.
+    async_runtime::spawn(async move { conferir_escutas(&app).await });
+    Ok(resposta)
+}
+
+/// Liga a escuta da rolagem e a do modo silencioso só com a função que usa cada uma. O app chama de novo
+/// quando a pessoa muda as funções.
+pub async fn conferir_escutas<R: Runtime>(app: &AppHandle<R>) {
+    let escutas = json!({
+        "rolagem": exigir(app, "barra_some").await.is_ok(),
+        "silencioso": exigir(app, "efeitos_sonoros").await.is_ok(),
+    });
+    // Sem a escuta, só falta o efeito: a barra fica parada.
+    let _ = mandar(app.clone(), "escutar", escutas).await;
 }
 
 #[command]
@@ -125,6 +144,12 @@ pub async fn motor_atualizar<R: Runtime>(app: AppHandle<R>) -> Resultado<Value> 
 #[command]
 pub async fn barra_do_sistema<R: Runtime>(app: AppHandle<R>, escura: bool) -> Resultado<Value> {
     mandar(app, "barraDoSistema", json!({ "escura": escura })).await
+}
+
+/// O tema que os sites veem em `prefers-color-scheme`. Sem `escuro`, seguem o aparelho.
+#[command]
+pub async fn tema<R: Runtime>(app: AppHandle<R>, escuro: Option<bool>) -> Resultado<Value> {
+    mandar(app, "tema", json!({ "escuro": escuro })).await
 }
 
 /// A página anônima o plugin já esconde dos apps recentes. A grade e o início anônimos, só a interface vê.

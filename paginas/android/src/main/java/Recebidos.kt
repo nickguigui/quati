@@ -25,13 +25,13 @@ class Recebidos(private val app: Context) {
         uri.scheme == "content" && uri.authority?.contains(app.packageName) == false
 
     /** Demora: nunca chame no fio da tela. O nome da cópia é sorteado, e o original só vai como texto. */
-    fun copiar(uri: Uri): JSObject {
+    fun copiar(uri: Uri, maximo: Long = MAXIMO): JSObject {
         if (!seguro(uri)) throw IOException("arquivo_recusado")
         pasta.mkdirs()
         val copia = File(pasta, UUID.randomUUID().toString())
         try {
             val entrada = app.contentResolver.openInputStream(uri) ?: throw IOException("arquivo_recusado")
-            entrada.use { de -> copia.outputStream().use { para -> copiarAte(MAXIMO, de, para) } }
+            entrada.use { de -> copia.outputStream().use { para -> copiarAte(maximo, de, para) } }
         } catch (e: Exception) {
             copia.delete()
             // O outro app pode falhar de qualquer jeito. A interface só entende estes dois códigos.
@@ -61,10 +61,11 @@ class Recebidos(private val app: Context) {
         }
     )
 
-    private companion object {
-        const val GRANDE = "arquivo_grande"
+    companion object {
+        private const val GRANDE = "arquivo_grande"
 
         /** Só protege o aparelho. O limite de cada formato é do núcleo. */
-        const val MAXIMO = 200L * 1024 * 1024
+        private const val MAXIMO = 200L * 1024 * 1024
+        const val MAXIMO_SOM = 1024L * 1024
     }
 }

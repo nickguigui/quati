@@ -61,6 +61,8 @@ sons: { volume: number; abas: boolean; menus: boolean; botoes: boolean; chaves: 
 
 `tipo` é um dos seis sons: `abas_abrir`, `abas_fechar`, `menus`, `botoes`, `chaves`, `tema`. Nos Ajustes são cinco chaves, porque abrir e fechar aba ficam juntos.
 
+**A barra que some é só do Android.** No Windows, o único jeito de saber da rolagem é um código ao lado da página, e a prova no Chromium mostrou que um site consegue calá-lo e manter a barra escondida. Lá a barra fica sempre na tela, e a função aparece sem chave.
+
 **Regras do evento `rolagem`,** que só o motor consegue garantir:
 
 1. Só conta a rolagem que a pessoa fez, com dedo, roda ou teclado, e o embalo dela. A de um script do site não conta: senão ele esconderia a barra e desenharia uma falsa no lugar.
@@ -68,10 +70,11 @@ sons: { volume: number; abas: boolean; menus: boolean; botoes: boolean; chaves: 
 3. Mudança de posição causada por `layout` não é sentido.
 4. O motor esquece o último sentido quando a página muda, a aba muda ou as barras voltam, para a barra poder sumir de novo.
 5. Quando `layout` muda `cima` por causa da barra que some, o texto não pula na tela.
+6. Puxar a página para baixo, girar a roda para cima ou apertar a tecla de subir traz a barra de volta, mesmo que a página não role. Senão o site trocaria a página por uma caixa que rola por dentro, com uma barra falsa no alto, e a de verdade nunca mais voltaria.
 
 Do lado da interface, `cima` e `topo` sempre mostram a barra. `baixo` só esconde se vier da aba da frente, sem nada aberto, sem erro, sem pergunta e sem teclado.
 
-Ao abrir no Windows, o app apaga os pedaços de download que um fechamento deixou pela metade. Só apaga o que ele mesmo anotou no banco como em andamento, e só se o tamanho ainda for o que foi gravado.
+Ao abrir no Windows, o app apaga os pedaços de download que um fechamento deixou pela metade. Só apaga o que ele mesmo anotou no banco como em andamento, e só se ninguém mexeu no arquivo desde então. Dados podem chegar entre a última anotação e a queda, então vale também um arquivo maior que o anotado e menor que o total, com a mesma data de criação. Na dúvida, o arquivo fica.
 
 ## Pronto quando
 

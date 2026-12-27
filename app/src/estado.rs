@@ -1,9 +1,10 @@
-//! O que o app guarda: o banco e a pasta dos arquivos HTML. Só se usa fora da linha principal.
+//! O que o app guarda: o banco, a pasta dos arquivos HTML e a dos sons. Só se usa fora da linha principal.
 
 use qoto_nucleo::{
     Erro, Resultado,
     banco::{Banco, Recente},
     html::{Acervo, Limites},
+    sons::{Som, Sons, Tipo},
 };
 use std::{
     fs, mem,
@@ -20,6 +21,7 @@ pub struct Estado {
     /// Abre no primeiro uso. Se falhar, o próximo comando tenta de novo.
     banco: Mutex<Option<Banco>>,
     pub acervo: Acervo,
+    pub sons: Sons,
     avisos: Mutex<Vec<&'static str>>,
     /// Onde o plugin deixa as cópias. Fora daqui, o arquivo é da pessoa e não se apaga.
     copias: [PathBuf; 2],
@@ -41,6 +43,7 @@ impl Estado {
             arquivo: pasta.join("dados").join("qoto.db"),
             banco: Mutex::new(None),
             acervo: Acervo::novo(pasta.join("html"), Limites::default()),
+            sons: Sons::novo(pasta.join("sons")),
             avisos: Mutex::default(),
             copias: [pasta.to_owned(), copias],
         }
@@ -96,6 +99,13 @@ impl Estado {
                 let _ = self.acervo.remover(&importado.id);
             })?;
         Ok((recente, importado.inicio))
+    }
+
+    /// O MP3 da pessoa toma o lugar de um som do app.
+    pub fn trocar_som(&self, tipo: Tipo, arquivo: &Arquivo) -> Resultado<Som> {
+        let som = self.sons.guardar(tipo, &arquivo.caminho, &arquivo.nome);
+        self.apagar_copia(&arquivo.caminho);
+        som
     }
 
     fn apagar_copia(&self, caminho: &Path) {

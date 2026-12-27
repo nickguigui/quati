@@ -8,9 +8,9 @@ mod eventos;
 mod local;
 mod pedidos;
 
-use crate::{Erro, Locais, Resultado, regras};
+use crate::{Erro, Locais, Resultado, regras, sobras::Caderno};
 use base64::{Engine, prelude::BASE64_STANDARD};
-use casca::Temporario;
+use casca::{Escolha, Temporario};
 use eventos::Visita;
 use local::Local;
 use serde::de::DeserializeOwned;
@@ -34,8 +34,9 @@ use webview2_com::{
     ClearBrowsingDataCompletedHandler, ExecuteScriptCompletedHandler,
     Microsoft::Web::WebView2::Win32::{
         COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_JPEG,
-        COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC, ICoreWebView2, ICoreWebView2_3,
-        ICoreWebView2_13, ICoreWebView2_14, ICoreWebView2Profile2,
+        COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC, COREWEBVIEW2_PREFERRED_COLOR_SCHEME_AUTO,
+        COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK, COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT,
+        ICoreWebView2, ICoreWebView2_3, ICoreWebView2_13, ICoreWebView2_14, ICoreWebView2Profile2,
     },
     TrySuspendCompletedHandler, take_pwstr,
 };
@@ -73,6 +74,8 @@ struct Casa<R: Runtime> {
     locais: Locais,
     dados: PathBuf,
     temporario: Temporario,
+    /// O que está baixando agora, para achar a sobra se o app fechar no meio.
+    caderno: Caderno,
     /// Chegou pelo "Abrir com" e a interface ainda não buscou.
     recebido: Mutex<Option<PathBuf>>,
     /// Quem cria WebView e quem apaga a pasta dos dados não podem andar juntos.
@@ -109,6 +112,8 @@ struct Palco {
     coberto: bool,
     minimizada: bool,
     sobreposto: Option<WebView>,
+    /// O tema que os sites veem. Falta quando seguem o Windows.
+    escuro: Option<bool>,
     /// De abas que fecharam no meio de uma baixa. Saem quando ela termina.
     presos: Vec<(WebView, Rc<Visita>)>,
     /// Perfil das abas anônimas abertas. Uma pasta nova a cada vez que a última fecha.
@@ -176,6 +181,7 @@ impl<R: Runtime> Paginas<R> {
             // Pasta separada da interface: outro perfil e outro conjunto de processos.
             dados: pasta.join("sites"),
             temporario: Temporario::novo(pasta.join("temporario")),
+            caderno: Caderno::novo(pasta.join("andando.json")),
             recebido: Mutex::new(casca::do_abrir_com()),
             vez: async_runtime::Mutex::default(),
         })))
@@ -197,6 +203,14 @@ impl<R: Runtime> Paginas<R> {
         });
     }
 
+    /// Ao abrir, apaga o que um fechamento deixou pela metade. `interrompidas`: as baixas que o banco tinha
+    /// como em andamento. Só o Rust do app chama, e fora do fio da janela.
+    pub fn apagar_sobras(&self, interrompidas: &[u32]) {
+        if let Ok(pasta) = self.0.app.path().download_dir() {
+            self.0.caderno.apagar_sobras(interrompidas, &pasta);
+        }
+    }
+
     fn janela(&self) -> Resultado<WebviewWindow<R>> {
         self.0
             .app
@@ -216,6 +230,9 @@ impl<R: Runtime> Paginas<R> {
             let janela = self.janela()?;
             let outra = janela.clone();
             janela.on_window_event(move |e| {
+                if let WindowEvent::CloseRequested { .. } = e {
+                    baixas::fechar_o_app();
+                }
                 if let WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } = e {
                     // Se o palco estiver ocupado, quem o ocupa reposiciona ao terminar.
                     PALCO.with(|p| {
@@ -282,9 +299,11 @@ impl<R: Runtime> Paginas<R> {
             return Ok(json!({}));
         };
         let casa = self.0.clone();
-        async_runtime::spawn_blocking(move || casca::receber(&origem, &casa.temporario))
-            .await
-            .map_err(interno)?
+        async_runtime::spawn_blocking(move || {
+            casca::receber(&origem, Escolha::Pagina, &casa.temporario)
+        })
+        .await
+        .map_err(interno)?
     }
 }
 
@@ -363,6 +382,32 @@ fn numero(dados: &Value) -> u32 {
 
 fn ir(web: &ICoreWebView2, url: &str) -> Resultado<()> {
     unsafe { web.Navigate(&HSTRING::from(url)) }.map_err(interno)
+}
+
+/// Cada WebView recebe o tema antes de navegar: a página já nasce na cor certa.
+fn vestir(web: &ICoreWebView2, anonima: bool, escuro: Option<bool>) -> windows::core::Result<()> {
+    if anonima {
+        // O perfil anônimo aceita o tema e não o usa. Este pedido é da aba, e dura enquanto ela existir.
+        let valor = escuro.map_or("", |e| if e { "dark" } else { "light" });
+        let dados = json!({ "features": [{ "name": "prefers-color-scheme", "value": valor }] });
+        let nada = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(())));
+        return unsafe {
+            web.CallDevToolsProtocolMethod(
+                w!("Emulation.setEmulatedMedia"),
+                &HSTRING::from(dados.to_string()),
+                &nada,
+            )
+        };
+    }
+    let tema = match escuro {
+        Some(true) => COREWEBVIEW2_PREFERRED_COLOR_SCHEME_DARK,
+        Some(false) => COREWEBVIEW2_PREFERRED_COLOR_SCHEME_LIGHT,
+        None => COREWEBVIEW2_PREFERRED_COLOR_SCHEME_AUTO,
+    };
+    unsafe {
+        let perfil = web.cast::<ICoreWebView2_13>()?.Profile()?;
+        perfil.SetPreferredColorScheme(tema)
+    }
 }
 
 /// Como uma aba nasce.
@@ -502,9 +547,13 @@ impl<R: Runtime> Tarefa<R> {
             "escolherArquivo" => {
                 let dono = self.janela.hwnd().map_err(interno)?.0 as isize;
                 let (casa, tx) = (self.casa.clone(), tx.clone());
+                let qual = match dados["som"].as_bool() {
+                    Some(true) => Escolha::Som,
+                    _ => Escolha::Pagina,
+                };
                 casca::em_outro_fio(
-                    move || match casca::escolher(dono)? {
-                        Some(caminho) => casca::receber(&caminho, &casa.temporario),
+                    move || match casca::escolher(dono, qual)? {
+                        Some(caminho) => casca::receber(&caminho, qual, &casa.temporario),
                         None => Ok(json!({})),
                     },
                     move |r| {
@@ -521,9 +570,26 @@ impl<R: Runtime> Tarefa<R> {
                 });
                 nada
             }
+            // A barra não some no Windows. O WebView2 não conta a rolagem, e um programa ao lado da página
+            // divide os eventos com o site, que pode calar só o de subir e prender a barra escondida.
+            // E o Windows não tem modo silencioso.
+            "escutar" => nada,
             // No Windows o site fica por cima; quem divide o clique é o próprio sistema.
             "areas" | "barraDoSistema" | "esconderMiniatura" | "girar" | "quadrosIniciar"
             | "quadrosParar" => nada,
+            "tema" => {
+                let escuro = dados["escuro"].as_bool();
+                let webs: Vec<_> = palco(|p| {
+                    p.escuro = escuro;
+                    p.vivas()
+                        .filter_map(|a| Some((a.nucleo()?, a.visita.anonima)))
+                        .collect()
+                });
+                for (web, anonima) in webs {
+                    vestir(&web, anonima, escuro).map_err(interno)?;
+                }
+                nada
+            }
             "margens" => Ok(Some(margens())),
             "informacoes" => Ok(Some(self.informacoes())),
             // A memória dos processos do WebView2 é medida de fora, pelo GitHub.
@@ -683,6 +749,8 @@ impl<R: Runtime> Tarefa<R> {
         self.ouvir_eventos(&nucleo, visita).map_err(interno)?;
         self.ouvir_queda(visita.id, &nucleo).map_err(interno)?;
         self.servir(&web, visita).map_err(interno)?;
+        // Sem o tema certo, a aba ainda serve.
+        let _ = vestir(&nucleo, anonima, palco(|p| p.escuro));
         ir(&nucleo, url)?;
         Ok((web, processo))
     }
@@ -1270,6 +1338,7 @@ impl<R: Runtime> Tarefa<R> {
             "hertz": 60,
             "local": BASE_LOCAL,
             "perfilSeparado": true,
+            "silencioso": false,
             "mesmoProcesso": { "interface": interface },
             "auto": std::env::var_os("QOTO_PROVA_AUTO").is_some(),
         })

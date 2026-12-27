@@ -23,7 +23,7 @@ pub enum Erro {
     Banco(rusqlite::Error),
     #[error("sem_espaco")]
     SemEspaco,
-    /// Não é .html, .htm nem .zip.
+    /// Não é .html, .htm nem .zip. No lugar de um som, não é um MP3.
     #[error("arquivo_recusado")]
     ArquivoRecusado,
     #[error("arquivo_grande")]

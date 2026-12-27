@@ -2,6 +2,7 @@ package dev.paginas
 
 import android.Manifest.permission.WRITE_EXTERNAL_STORAGE
 import android.app.Activity
+import android.app.UiModeManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentCallbacks2
 import android.content.Intent
@@ -25,6 +26,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
 import android.webkit.MimeTypeMap
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -35,6 +37,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 import androidx.core.view.WindowCompat
@@ -102,6 +105,24 @@ class PedidoMiniatura {
 }
 
 @InvokeArg
+class PedidoTema {
+    /** `null` segue o aparelho. */
+    var escuro: Boolean? = null
+}
+
+@InvokeArg
+class PedidoEscutas {
+    var rolagem: Boolean = false
+    var silencioso: Boolean = false
+}
+
+@InvokeArg
+class PedidoEscolha {
+    /** Um MP3, e não um HTML. */
+    var som: Boolean = false
+}
+
+@InvokeArg
 class PedidoBaixa {
     var id: Int = 0
 }
@@ -151,6 +172,15 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
     /** Só a interface sabe a cor que está atrás do relógio. Até ela dizer, vale a do tema do sistema. */
     private var barraEscura: Boolean? = null
 
+    private val sentido = Sentido((FOLGA * atividade.resources.displayMetrics.density).toInt())
+    private val silencio = Silencio(atividade.applicationContext) { avisar("silencioso", JSObject().put("ligado", it) as JSObject) }
+
+    private val leitorDeTela = atividade.getSystemService(AccessibilityManager::class.java)
+    private val aoLigarLeitor = AccessibilityManager.TouchExplorationStateChangeListener { if (it) mostrarBarra() }
+
+    override var ouveRolagem = false
+        private set
+
     private val pedidos = Pedidos(::avisar)
     private val baixas = Baixas(atividade.applicationContext) { avisar("baixa", it) }
     private val recebidos = Recebidos(atividade.applicationContext)
@@ -164,10 +194,11 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
     private val freioBaixa = Freio(10, 60_000)
 
     private var respostaArquivo: ValueCallback<Array<Uri>>? = null
-    private var escolhaHtml: Invoke? = null
+    private var escolha: Invoke? = null
+    private var escolheSom = false
     private var aoSistema: (() -> Unit)? = null
     private var seletor: ActivityResultLauncher<Intent>? = null
-    private var seletorHtml: ActivityResultLauncher<Array<String>>? = null
+    private var seletorDaPessoa: ActivityResultLauncher<Array<String>>? = null
     private var permissoes: ActivityResultLauncher<Array<String>>? = null
 
     private val relogio = Handler(Looper.getMainLooper())
@@ -225,16 +256,19 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         canal = null
         sairDaTelaCheia()
         entregarArquivos(Activity.RESULT_CANCELED, null)
-        escolhaHtml?.resolve(JSObject())
-        escolhaHtml = null
+        escolha?.resolve(JSObject())
+        escolha = null
         aoSistema = null
-        listOf(seletor, seletorHtml, permissoes).forEach { it?.unregister() }
+        listOf(seletor, seletorDaPessoa, permissoes).forEach { it?.unregister() }
         seletor = null
-        seletorHtml = null
+        seletorDaPessoa = null
         permissoes = null
         medidor.parar()
         relogio.removeCallbacks(limpar)
         miniatura.esquecer()
+        // A interface nova pede de novo o que precisar.
+        silencio.ouvir(false)
+        ouvirRolagem(false)
         if (activity.isFinishing) {
             abas.values.forEach { it.destruir() }
             if (abas.values.any { it.anonima }) Perfis.encerrarAnonimo()
@@ -255,13 +289,21 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         if (activity === atividade) ativa?.voltou()
     }
 
+    override fun onResume(activity: AppCompatActivity) {
+        if (activity === atividade) silencio.naTela(true)
+    }
+
+    override fun onStop(activity: AppCompatActivity) {
+        if (activity === atividade) silencio.naTela(false)
+    }
+
     /** O tema do sistema trocou, e a tela acertou as barras por ele. */
     override fun onConfigurationChanged(newConfig: Configuration) = pintarBarras()
 
     private fun montar() {
         if (palco != null || atividade.isDestroyed) return
         (tela.parent as? ViewGroup)?.removeView(tela)
-        val novo = Palco(atividade, tela) {
+        val novo = Palco(atividade, tela, aoSubir = ::mostrarBarra) {
             cheia?.posicionar()
             avisarMargens()
         }
@@ -294,10 +336,10 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
             "paginas-arquivo",
             ActivityResultContracts.StartActivityForResult(),
         ) { r -> entregarArquivos(r.resultCode, r.data) }
-        seletorHtml = componente.activityResultRegistry.register(
+        seletorDaPessoa = componente.activityResultRegistry.register(
             "paginas-html",
             ActivityResultContracts.OpenDocument(),
-        ) { uri -> entregarHtml(uri) }
+        ) { uri -> entregarEscolha(uri) }
         permissoes = componente.activityResultRegistry.register(
             "paginas-permissoes",
             ActivityResultContracts.RequestMultiplePermissions(),
@@ -359,6 +401,7 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         naTela(invoke) {
             // Quem ia responder era a interface de antes.
             pedidos.cancelar { true }
+            sentido.esquecer(alturaAtual)
             canal = novo
             if (abas.isNotEmpty()) {
                 avisarAbas()
@@ -441,9 +484,11 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         if (cheia?.dona !== nova) sairDaTelaCheia()
         nova?.let { porNaTela(it) }
         abas.values.forEach { it.mostrar(it === nova) }
+        val trocou = nova !== ativa
         ativa = nova
         avisarAbas()
         nova?.let { mudou(it) }
+        if (trocou) comecarDeNovo()
     }
 
     /** No Android 13, só a miniatura some. Antes dele, a captura de tela também fica proibida. */
@@ -664,27 +709,32 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         null
     }
 
-    // ------------------------------------------------------------ HTML da pessoa
+    // -------------------------------------------------------- arquivos da pessoa
 
     @Command
-    fun escolherArquivo(invoke: Invoke) = depois(invoke) {
-        escolhaHtml?.resolve(JSObject())
-        escolhaHtml = invoke
-        try {
-            seletorHtml!!.launch(TIPOS_HTML)
-        } catch (_: ActivityNotFoundException) {
-            escolhaHtml = null
-            throw IllegalStateException("sem_suporte")
+    fun escolherArquivo(invoke: Invoke) {
+        val som = invoke.parseArgs(PedidoEscolha::class.java).som
+        depois(invoke) {
+            escolha?.resolve(JSObject())
+            escolha = invoke
+            escolheSom = som
+            try {
+                seletorDaPessoa!!.launch(if (som) TIPOS_SOM else TIPOS_HTML)
+            } catch (_: ActivityNotFoundException) {
+                escolha = null
+                throw IllegalStateException("sem_suporte")
+            }
         }
     }
 
-    private fun entregarHtml(uri: Uri?) {
-        val invoke = escolhaHtml ?: return
-        escolhaHtml = null
+    private fun entregarEscolha(uri: Uri?) {
+        val invoke = escolha ?: return
+        escolha = null
         if (uri == null) return invoke.resolve(JSObject())
+        val som = escolheSom
         thread {
             try {
-                invoke.resolve(recebidos.copiar(uri))
+                invoke.resolve(if (som) recebidos.copiar(uri, Recebidos.MAXIMO_SOM) else recebidos.copiar(uri))
             } catch (e: IOException) {
                 invoke.reject(e.message)
             }
@@ -720,10 +770,76 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
     fun layout(invoke: Invoke) {
         val a = invoke.parseArgs(PedidoLayout::class.java)
         naTela(invoke) {
-            palco!!.layout((a.cima * escala).toInt(), (a.baixo * escala).toInt())
+            val cima = (a.cima * escala).toInt()
+            val baixo = (a.baixo * escala).toInt()
+            val ajuste = sentido.layout(cima, baixo, alturaAtual)
+            palco!!.layout(cima, baixo)
+            // No mesmo quadro em que a área muda de lugar: o texto fica parado na tela.
+            if (ajuste != 0) ativa?.web?.scrollBy(0, ajuste)
             null
         }
     }
+
+    // ------------------------------------------------------- a barra que some
+
+    /** O que a interface precisa ouvir. Com a função desligada, a escuta dela nem existe. */
+    @Command
+    fun escutar(invoke: Invoke) {
+        val a = invoke.parseArgs(PedidoEscutas::class.java)
+        naTela(invoke) {
+            ouvirRolagem(a.rolagem)
+            silencio.ouvir(a.silencioso)
+            null
+        }
+    }
+
+    private fun ouvirRolagem(sim: Boolean) {
+        if (sim == ouveRolagem) return
+        ouveRolagem = sim
+        recomecarRolagem()
+        abas.values.forEach { it.ouvirRolagem(sim) }
+        if (sim) leitorDeTela.addTouchExplorationStateChangeListener(aoLigarLeitor)
+        else leitorDeTela.removeTouchExplorationStateChangeListener(aoLigarLeitor)
+    }
+
+    private val alturaAtual: Int
+        get() = ativa?.web?.scrollY ?: 0
+
+    override fun rolou(aba: Aba, de: Int, para: Int) {
+        if (aba !== ativa) return
+        val dela = palco?.gesto?.moveu(para - de, SystemClock.uptimeMillis()) == true
+        sentido.andou(para, aba.resto(), dela, !leitorDeTela.isTouchExplorationEnabled)?.let { avisarRolagem(aba, it) }
+    }
+
+    override fun paginaNova(aba: Aba) {
+        if (aba === ativa) comecarDeNovo()
+    }
+
+    override fun outroPonto(aba: Aba) {
+        if (aba === ativa) mostrarBarra()
+    }
+
+    /** A pessoa precisa ver a barra, mesmo sem a página ter rolado. */
+    private fun mostrarBarra() {
+        val dito = sentido.mostrar() ?: return
+        ativa?.let { avisarRolagem(it, dito) }
+    }
+
+    /** Outra página ou outra aba. */
+    private fun comecarDeNovo() {
+        mostrarBarra()
+        recomecarRolagem()
+    }
+
+    private fun recomecarRolagem() {
+        sentido.esquecer(alturaAtual)
+        palco?.gesto?.esquecer()
+    }
+
+    private fun avisarRolagem(aba: Aba, para: String) = avisar("rolagem", JSObject().apply {
+        put("aba", aba.id)
+        put("sentido", para)
+    })
 
     @Command
     fun barraDoSistema(invoke: Invoke) {
@@ -733,6 +849,43 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
             pintarBarras()
             null
         }
+    }
+
+    /** Os sites veem este tema em `prefers-color-scheme`. */
+    @Command
+    fun tema(invoke: Invoke) {
+        val escuro = invoke.parseArgs(PedidoTema::class.java).escuro
+        naTela(invoke) {
+            vestir(escuro)
+            null
+        }
+    }
+
+    /**
+     * O motor lê o tema da tela, e a tela lê o do app. Nada se refaz nem recarrega: `uiMode` está no
+     * `configChanges` do manifesto, e as páginas só recebem o aviso de que a cor mudou.
+     */
+    private fun vestir(escuro: Boolean?) {
+        if (Build.VERSION.SDK_INT >= 31) {
+            // O sistema guarda a escolha: o app já abre nela. `AUTO`, aqui, quer dizer seguir o aparelho.
+            atividade.getSystemService(UiModeManager::class.java).setApplicationNightMode(
+                when (escuro) {
+                    true -> UiModeManager.MODE_NIGHT_YES
+                    false -> UiModeManager.MODE_NIGHT_NO
+                    null -> UiModeManager.MODE_NIGHT_AUTO
+                },
+            )
+            return
+        }
+        AppCompatDelegate.setDefaultNightMode(
+            when (escuro) {
+                true -> AppCompatDelegate.MODE_NIGHT_YES
+                false -> AppCompatDelegate.MODE_NIGHT_NO
+                null -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+            },
+        )
+        // Este caminho muda a tela, mas não conta aos WebViews.
+        atividade.window.decorView.dispatchConfigurationChanged(atividade.resources.configuration)
     }
 
     @Command
@@ -778,6 +931,7 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
             put("perfilSeparado", Perfis.separado)
             put("mesmoProcesso", processos())
             put("reabriu", Reabertura.reabriu(atividade))
+            put("silencioso", silencio.ligado)
         }
     }
 
@@ -1082,6 +1236,7 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         atual.soltar()
         barrasDoSistema(true)
         avisarTelaCheia(false, atual.dominio)
+        mostrarBarra()
     }
 
     private fun avisarTelaCheia(ligada: Boolean, dominio: String) = avisar("telaCheia", JSObject().apply {
@@ -1118,8 +1273,12 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         const val DESCANSO_MS = 6_000L
         const val ICONE = 64
 
+        /** Quanto a página anda antes de a barra sumir ou voltar, em pontos da tela. */
+        const val FOLGA = 16
+
         val TIPOS_HTML = arrayOf(
             "text/html", "application/xhtml+xml", "application/zip", "application/x-zip-compressed",
         )
+        val TIPOS_SOM = arrayOf("audio/mpeg", "audio/mp3")
     }
 }

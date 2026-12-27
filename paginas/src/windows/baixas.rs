@@ -10,7 +10,7 @@ use std::{
     path::{Path, PathBuf},
     time::Duration,
 };
-use tauri::{Manager, Runtime};
+use tauri::{Manager, Runtime, async_runtime};
 use webview2_com::{
     BytesReceivedChangedEventHandler,
     Microsoft::Web::WebView2::Win32::{
@@ -68,6 +68,19 @@ thread_local! {
     /// Prontas de aba anônima. Somem com o app.
     static ANONIMAS: RefCell<BTreeMap<u32, PathBuf>> = RefCell::default();
     static ULTIMA: Cell<u32> = const { Cell::new(0) };
+    /// O app está fechando, e ninguém mais acompanha as baixas.
+    static FECHANDO: Cell<bool> = const { Cell::new(false) };
+}
+
+/// O app vai fechar. O motor apaga o pedaço de cada baixa, e o que escapar sai ao abrir de novo: a nota
+/// dela continua no caderno.
+pub fn fechar_o_app() {
+    FECHANDO.set(true);
+    ANDANDO.with_borrow(|b| {
+        for baixa in b.values() {
+            let _ = unsafe { baixa.operacao.Cancel() };
+        }
+    });
 }
 
 /// Se o WebView desta aba está baixando algo.
@@ -134,6 +147,10 @@ impl<R: Runtime> Tarefa<R> {
                 operacao,
                 marcada: false,
             };
+            // De uma aba anônima não fica nem o nome.
+            if !baixa.anonima {
+                self.casa.caderno.comecar(id, baixa.caminho.clone());
+            }
             ANDANDO.with_borrow_mut(|b| b.insert(id, baixa));
             let (aba, so_baixou) = (visita.id, !visita.mostrou.get());
             self.depois(move |t| {
@@ -173,6 +190,9 @@ impl<R: Runtime> Tarefa<R> {
 
     /// Conta à interface como a baixa está. Depois de um fim, ela nunca mais muda.
     fn conferir_baixa(&self, id: u32) {
+        if FECHANDO.get() {
+            return;
+        }
         let Some(operacao) = ANDANDO.with_borrow_mut(|b| {
             let baixa = b.get_mut(&id)?;
             baixa.marcada = false;
@@ -187,6 +207,10 @@ impl<R: Runtime> Tarefa<R> {
                 if let Some(evento) = evento {
                     self.avisar(evento);
                 }
+                let (casa, total) = (self.casa.clone(), unsafe {
+                    valor(|b| operacao.TotalBytesToReceive(b))
+                });
+                async_runtime::spawn_blocking(move || casa.caderno.medir(id, total));
             }
             COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED => self.terminar_baixa(id, "pronta"),
             _ => {
@@ -205,6 +229,9 @@ impl<R: Runtime> Tarefa<R> {
             return;
         };
         let evento = baixa.evento(id, estado);
+        self.casa.caderno.terminar(id);
+        let casa = self.casa.clone();
+        async_runtime::spawn_blocking(move || casa.caderno.gravar());
         if estado == "pronta" {
             // Antes de contar à interface, que já pode pedir para abrir.
             casca::marcar_da_internet(&baixa.caminho);

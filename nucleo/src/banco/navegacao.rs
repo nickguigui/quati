@@ -514,7 +514,7 @@ mod testes {
 
     #[test]
     fn historico_antigo_sai_ao_abrir() {
-        let (b, _pasta) = novo();
+        let (mut b, _pasta) = novo();
         b.con
             .execute(
                 "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
@@ -550,7 +550,7 @@ mod testes {
 
     #[test]
     fn baixa_atualiza_e_nao_fica_andando_para_sempre() {
-        let (b, _pasta) = novo();
+        let (mut b, _pasta) = novo();
         b.baixa_registrar(&baixa(1, Estado::Andando)).unwrap();
         b.baixa_registrar(&baixa(2, Estado::Andando)).unwrap();
         b.baixa_registrar(&baixa(1, Estado::Pronta)).unwrap();
@@ -563,6 +563,13 @@ mod testes {
             .map(|x| (x.id, x.estado))
             .collect();
         assert_eq!(estados, [(2, "falhou".into()), (1, "pronta".into())]);
+        assert_eq!(b.baixas_interrompidas(), [2]);
+        assert!(b.baixas_interrompidas().is_empty(), "uma vez só");
+        b.arrumar().unwrap();
+        assert!(
+            b.baixas_interrompidas().is_empty(),
+            "a que falhou já não anda"
+        );
         b.baixa_esquecer(2).unwrap();
         assert_eq!(b.baixas().unwrap().len(), 1);
     }
