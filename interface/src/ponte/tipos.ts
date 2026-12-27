@@ -43,7 +43,7 @@ export type Visita = { id: number; url: string; titulo: string; quando: number }
 export type EstadoDaBaixa = 'andando' | 'pronta' | 'falhou' | 'cancelada'
 export type Baixa = { id: number; nome: string; url: string; recebido: number; total: number; estado: EstadoDaBaixa; quando: number }
 export type Recente = { id: string; nome: string; aberto: number; aba?: number }
-/** O MP3 da pessoa no lugar de um som. `nome` é o do arquivo que ela escolheu. */
+/** O MP3 da pessoa no lugar de um som. `nome` é o do arquivo, e pode vir vazio. */
 export type SomMeu = { tipo: TipoDeSom; nome: string }
 export type AbaGuardada = { url: string; titulo: string; ativa: boolean }
 

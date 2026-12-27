@@ -190,6 +190,7 @@
   "sons.usar_mp3": "Use my MP3",
   "sons.original": "Restore original",
   "sons.do_app": "Qoto sound",
+  "sons.do_mp3": "Your MP3",
   "sons.qual": "{acao}: {som}",
   "sons.recusa_grande": "That MP3 is over 1 MB. Choose a smaller one.",
   "sons.recusa_longo": "That MP3 is longer than 5 seconds. Choose a shorter one.",

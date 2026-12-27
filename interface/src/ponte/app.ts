@@ -43,7 +43,7 @@ export const app = {
   /** Abre o seletor e guarda o arquivo. Nada, se a pessoa desistiu. */
   somEscolher: (tipo: TipoDeSom) => invoke<SomMeu | null>('som_escolher', { tipo }),
   somLer: (tipo: TipoDeSom) => invoke<ArrayBuffer>('som_ler', { tipo }),
-  somRemover: (tipo: TipoDeSom) => invoke('som_remover', { tipo }),
+  somRemover: (tipo: TipoDeSom) => invoke<SomMeu[]>('som_remover', { tipo }),
 }
 
 /** O Rust só devolve códigos. `falha_interna: detalhe` vira `falha_interna`. */

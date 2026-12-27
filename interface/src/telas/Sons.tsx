@@ -98,13 +98,24 @@ function Som({ tipo, comNome, escolhendo, aoEscolher }: { tipo: TipoDeSom; comNo
       <div className="flex items-center gap-4">
         <p className="min-w-0 flex-1 text-nota text-quieto">
           {comNome && <span className="block text-botao font-semibold text-texto">{som}</span>}
-          <bdi className="block truncate">{meu ? aparar(meu, 80) : t('sons.do_app')}</bdi>
+          <bdi className="block truncate">{meu === undefined ? t('sons.do_app') : aparar(meu, 80) || t('sons.do_mp3')}</bdi>
         </p>
         <Botao {...botao(t('sons.ouvir'))} onClick={() => void ouvir(tipo)} />
       </div>
       <div className="-ml-4 flex flex-wrap">
         <Botao tipo="leve" className={solto} {...botao(t('sons.usar_mp3'))} disabled={escolhendo} onClick={aoEscolher} />
-        {meu && <Botao tipo="leve" className={solto} {...botao(t('sons.original'))} onClick={() => void voltarAoOriginal(tipo)} />}
+        {meu !== undefined && (
+          <Botao
+            tipo="leve"
+            className={solto}
+            {...botao(t('sons.original'))}
+            onClick={(e) => {
+              // Este botão vai sumir. O foco fica no vizinho, e não volta ao começo da tela.
+              ;(e.currentTarget.previousElementSibling as HTMLElement).focus()
+              void voltarAoOriginal(tipo)
+            }}
+          />
+        )}
       </div>
     </div>
   )
@@ -112,7 +123,7 @@ function Som({ tipo, comNome, escolhendo, aoEscolher }: { tipo: TipoDeSom; comNo
 
 /** Trilho e bolinha com as medidas da chave. A parte cheia acaba no meio da bolinha. */
 const REGUA =
-  'min-h-toque w-full cursor-pointer appearance-none rounded-full bg-transparent ' +
+  'mt-1 min-h-toque w-full cursor-pointer appearance-none rounded-full bg-transparent ' +
   '[&::-webkit-slider-runnable-track]:h-2 [&::-webkit-slider-runnable-track]:rounded-full ' +
   '[&::-webkit-slider-runnable-track]:bg-[linear-gradient(to_right,var(--color-destaque)_var(--cheio),var(--color-apagado)_var(--cheio))] ' +
   '[&::-webkit-slider-thumb]:-mt-2.5 [&::-webkit-slider-thumb]:size-7 [&::-webkit-slider-thumb]:appearance-none ' +

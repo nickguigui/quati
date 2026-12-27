@@ -9,7 +9,7 @@ import type { TipoDeSom } from './conjuntos'
 
 type Nomes = Partial<Record<TipoDeSom, string>>
 
-/** O nome do arquivo de cada som trocado. A tela lê daqui, sem trazer os sons junto. */
+/** O nome do arquivo de cada som trocado, vazio se o Rust não o tem. A tela lê daqui, sem trazer os sons junto. */
 export const meus = criarLoja<{ nomes: Nomes }>({ nomes: {} })
 
 /** O Rust recusa antes de guardar, e com um código que fala de outros arquivos. */
@@ -20,7 +20,7 @@ let vez = 0
 
 function nomear(tipo: TipoDeSom, nome?: string) {
   const { [tipo]: _, ...resto } = meus.ler().nomes
-  meus.mudar({ nomes: nome ? { ...resto, [tipo]: nome } : resto })
+  meus.mudar({ nomes: nome === undefined ? resto : { ...resto, [tipo]: nome } })
 }
 
 const recusar = (motivo: Recusa) => avisar(`sons.recusa_${motivo}`)

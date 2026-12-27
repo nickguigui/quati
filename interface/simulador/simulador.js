@@ -427,10 +427,11 @@
       return { tipo, nome: sim.mp3.nome }
     },
     som_ler: ({ tipo }) => {
+      exigir('efeitos_sonoros')
       if (!guardado.sons.has(tipo)) throw 'nao_encontrado'
       return guardado.sons.get(tipo).dados.slice(0)
     },
-    som_remover: ({ tipo }) => void guardado.sons.delete(tipo),
+    som_remover: ({ tipo }) => (guardado.sons.delete(tipo), [...guardado.sons.values()].map(({ tipo, nome }) => ({ tipo, nome }))),
   }
 
   let resposta = 1

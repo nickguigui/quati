@@ -192,6 +192,7 @@
   "sons.usar_mp3": "Utiliser mon MP3",
   "sons.original": "Rétablir l’original",
   "sons.do_app": "Son de Qoto",
+  "sons.do_mp3": "Votre MP3",
   "sons.qual": "{acao} : {som}",
   "sons.recusa_grande": "Ce MP3 dépasse 1 Mo. Choisissez-en un plus petit.",
   "sons.recusa_longo": "Ce MP3 dépasse 5 secondes. Choisissez-en un plus court.",
