@@ -252,6 +252,7 @@ O que já se sabe que não funciona, ou funciona pela metade. Nada aqui é surpr
 
 **Android**
 
+- Quem toca na barra e em Voltar antes de o teclado aparecer fecha só o teclado. O segundo Voltar fecha a barra.
 - Um site pode baixar arquivos sem toque e sem pergunta, até 10 por minuto. O app avisa, mas o arquivo já fica em Downloads. Perguntar antes fica para depois.
 - Um download para se o sistema fechar o app. APK baixado não instala direto: a pessoa abre pelo gerenciador de arquivos.
 - Baixar de novo usa um segundo pedido ao site. Se o arquivo só existia como resposta de um formulário, vem outra coisa ou um erro.
@@ -280,7 +281,7 @@ O que já se sabe que não funciona, ou funciona pela metade. Nada aqui é surpr
 - Limpar dados não limpa uma aba anônima que esteja aberta. Senha pedida pelo servidor usa a janela do próprio motor.
 - Os atalhos de teclado só valem com o foco na interface. Em tela cheia, ninguém mostra o nome do site.
 
-**Provas acertadas no fim da fase, para não reprovar o que está certo:** com downloads desligados, o arquivo cancelado tem até 6 s para sumir; no Android, a barra tem até 10 s para aceitar o cursor no emulador, que não tem placa de vídeo (a pior medida foi 8,2 s até ficar pronta); nos apps recentes, só conta a miniatura guardada.
+**Provas acertadas no fim da fase, para não reprovar o que está certo:** com downloads desligados, o arquivo cancelado tem até 6 s para sumir; no Android, a barra tem até 10 s para aceitar o cursor no emulador, que não tem placa de vídeo (a pior medida foi 8,2 s até ficar pronta); nos apps recentes, só conta a miniatura guardada; o Voltar que fecha o teclado e a barra juntos só é cobrado depois de o teclado aparecer, três vezes seguidas, e o apressado vira o limite escrito acima.
 
 **Fora das provas automáticas:** o próprio arquivo do celular, porque as provas usam uma versão para emulador feita do mesmo código, Android 9, vídeo grande, uso sem rede no Windows, e tudo o que só o celular do dono mostra: fluidez, TalkBack, câmera, gestos e login do Google.
 
@@ -490,7 +491,8 @@ Vale a partir da Fase 1. Na Fase 0, a sessão principal fez a maior parte. No fi
 - 26/12/2026: a rodada 7 passou em todas as provas e publicou sozinha uma versão com um defeito grave, que o Supervisor achou logo depois: quando o Android refazia a tela, as abas guardadas que ainda não tinham sido abertas sumiam. A causa começava em uma linha errada do `FASE-1.md`. O dono foi avisado de que aquela não era a versão para testar. Consertado e provado na rodada 9.
 - 26/12/2026: a amostra 4 do vidro foi ao dono com dois defeitos: um contorno sozinho no botão Menu e, às vezes, um toque perdido logo ao abrir. Corrigidos na amostra 5, que também traz o estilo Estúdio como opção extra.
 - 26/12/2026: na segunda revisão, o Supervisor devolveu de novo. No Android, um site podia abrir uma janela para o endereço de outro e escrever nela antes de ele responder, e a barra ficava com o domínio do outro. O defeito vinha desde 25/12, e nem as provas nem a primeira revisão o viram. Corrigido no app e na interface, com prova nova. A rodada 10 foi parada antes de publicar.
-- 27/12/2026: o dono escolheu a logo Coral. Ela entra no app depois da versão da Fase 1, para não repetir as provas dela.
+- 27/12/2026: o dono escolheu a logo Coral.
+- 27/12/2026: a rodada 11 reprovou uma prova de 136. O Voltar chegou antes de o teclado ser desenhado, no emulador atrasado, e a barra ficou aberta. Virou limite conhecido, com prova dos dois casos. Como as provas teriam de rodar de novo, a logo entrou na rodada 12.
 
 ## Fontes conferidas
 

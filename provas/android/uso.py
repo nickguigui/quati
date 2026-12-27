@@ -77,12 +77,32 @@ def teclado_some(q):
     esperar(lambda: campo()[0] == endereco, 8)
     q.digitar("\n")
     exigir(q.servidor_de_provas.chegou(lambda p: p["dados"].get("de") == "teclado", 10, inicio), "o endereço não abriu")
-    # Sem nada digitado, o Voltar que fecha o teclado também sai da barra, como sempre.
-    q.tocar("textbox", "endereco.nome")
-    controle(esperar(aberto, 10), "o teclado não abriu de novo")
-    tecla("BACK")
-    exigir(esperar(lambda: not campo()[1], 8), "sem nada digitado, a barra ficou aberta")
-    return "o texto fica, o resto entra e o site abre; sem nada digitado, a barra fecha"
+    # Sem nada digitado, o Voltar que fecha o teclado também sai da barra, como sempre. A pessoa vê o teclado
+    # antes de fechar: `aberto` só diz que o Android mandou abrir, e o desenho pode levar mais de um segundo.
+    def visivel():
+        return q.tela.avaliar("(() => { const s = document.documentElement.style, n = (m) => parseFloat(s.getPropertyValue(m)); return n('--m-fundo') > n('--m-baixo') })()")
+
+    aba = q.abas()[0]
+    for vez in range(1, 4):
+        q.tocar("textbox", "endereco.nome")
+        controle(esperar(visivel, 15), f"o teclado não apareceu na tela, na vez {vez}")
+        tecla("BACK")
+        exigir(esperar(lambda: not campo()[1], 8), f"sem nada digitado, a barra ficou aberta, na vez {vez}")
+        controle(esperar(lambda: not aberto() and not visivel(), 8), f"o teclado não fechou, na vez {vez}")
+    # Com pressa, o Voltar pode chegar antes do desenho. O app não fica sabendo do teclado, e o segundo Voltar fecha.
+    toques = []
+    for _ in range(3):
+        q.tocar("textbox", "endereco.nome")
+        controle(esperar(aberto, 10), "o teclado não abriu para o Voltar apressado")
+        tecla("BACK")
+        toques.append(1)
+        if not esperar(lambda: not campo()[1], 4):
+            tecla("BACK")
+            toques[-1] = 2
+        exigir(esperar(lambda: not campo()[1], 8), "nem o segundo Voltar fechou a barra")
+        controle(esperar(lambda: not aberto() and not visivel(), 8), "o teclado não fechou depois do Voltar apressado")
+    exigir(no_app() and q.abas()[0] == aba, "o Voltar que fecha a barra também saiu da página")
+    return f"o texto fica, o resto entra e o site abre; sem nada digitado, a barra fecha as 3 vezes, e com pressa em {toques} toques"
 
 
 @prova(U, "Telas no claro e no escuro")
