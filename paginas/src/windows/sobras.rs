@@ -25,6 +25,58 @@ struct Nota {
     total: i64,
     /// Quando foi medido, em segundos desde 1970.
     quando: u64,
+    /// De qual arquivo é a primeira medida. Falta se o disco não conta, ou em uma lista mais antiga.
+    #[serde(default)]
+    marca: Option<Marca>,
+}
+
+/// O que separa este arquivo de outro com o mesmo nome.
+///
+/// A data de criação sozinha não basta. Quando um arquivo sai e outro com o mesmo nome aparece em até 15
+/// segundos, o Windows dá ao novo a data do velho. O número é do disco, e não passa ao novo: o NTFS conta
+/// nele quantas vezes o lugar já foi usado.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+struct Marca {
+    /// Em bilionésimos de segundo desde 1970.
+    criado: u64,
+    numero: u64,
+}
+
+impl Marca {
+    fn de(caminho: &Path) -> Option<Self> {
+        let criado = fs::symlink_metadata(caminho).ok()?.created().ok()?;
+        let criado = criado.duration_since(UNIX_EPOCH).ok()?.as_nanos();
+        Some(Self {
+            criado: criado.try_into().ok()?,
+            numero: numero(caminho).filter(|n| *n != 0)?,
+        })
+    }
+}
+
+#[cfg(windows)]
+fn numero(caminho: &Path) -> Option<u64> {
+    use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
+    use windows::Win32::{
+        Foundation::HANDLE,
+        Storage::FileSystem::{
+            BY_HANDLE_FILE_INFORMATION, FILE_FLAG_OPEN_REPARSE_POINT, GetFileInformationByHandle,
+        },
+    };
+    // Sem pedir para ler nem escrever, abre mesmo com o motor gravando nele.
+    let arquivo = fs::OpenOptions::new()
+        .access_mode(0)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
+        .open(caminho)
+        .ok()?;
+    let mut dados = BY_HANDLE_FILE_INFORMATION::default();
+    unsafe { GetFileInformationByHandle(HANDLE(arquivo.as_raw_handle()), &mut dados) }.ok()?;
+    Some(u64::from(dados.nFileIndexHigh) << 32 | u64::from(dados.nFileIndexLow))
+}
+
+#[cfg(unix)]
+fn numero(caminho: &Path) -> Option<u64> {
+    use std::os::unix::fs::MetadataExt;
+    Some(fs::symlink_metadata(caminho).ok()?.ino())
 }
 
 type Notas = BTreeMap<u32, Nota>;
@@ -59,6 +111,7 @@ impl Caderno {
             tamanho: 0,
             total: -1,
             quando: segundos(SystemTime::now()),
+            marca: None,
         };
         travar(&self.andando).insert(id, nota);
     }
@@ -68,12 +121,15 @@ impl Caderno {
         let Some(caminho) = travar(&self.andando).get(&id).map(|n| n.caminho.clone()) else {
             return;
         };
-        let tamanho = fs::metadata(caminho).map_or(0, |m| m.len());
+        let tamanho = fs::metadata(&caminho).map_or(0, |m| m.len());
+        let marca = Marca::de(&caminho);
         // A baixa pode ter terminado enquanto isso. Uma que terminou não volta para a lista.
         if let Some(nota) = travar(&self.andando).get_mut(&id) {
             nota.tamanho = tamanho;
             nota.total = total;
             nota.quando = segundos(SystemTime::now());
+            // Vale a primeira. Se o arquivo virar outro no meio da baixa, a marca não bate, e ele fica.
+            nota.marca = nota.marca.or(marca);
         }
         self.gravar();
     }
@@ -125,7 +181,13 @@ fn e_sobra(nota: &Nota, pasta: &Path) -> io::Result<bool> {
     // Um atalho leva a outro arquivo, e uma pasta nunca foi download.
     let agora = fs::symlink_metadata(&nota.caminho)?;
     let mexido = segundos(agora.modified()?) > nota.quando + FOLGA.as_secs();
-    Ok(agora.is_file() && agora.len() == nota.tamanho && !mexido)
+    let igual = agora.len() == nota.tamanho;
+    // Chegou mais entre a última nota e a queda. O arquivo mudou, e só a marca diz que ainda é o mesmo.
+    let cresceu = agora.len() > nota.tamanho
+        && u64::try_from(nota.total).is_ok_and(|total| agora.len() < total)
+        && nota.marca.is_some()
+        && nota.marca == Marca::de(&nota.caminho);
+    Ok(agora.is_file() && !mexido && (igual || cresceu))
 }
 
 fn segundos(quando: SystemTime) -> u64 {
@@ -181,6 +243,23 @@ mod testes {
             Caderno::novo(self.lista.clone()).apagar_sobras(interrompidas, &self.downloads)
         }
 
+        /// Dados que o motor gravou no mesmo arquivo depois da última nota.
+        fn chegar(&self, mais: &[u8]) {
+            use std::io::Write;
+            let mut arquivo = fs::OpenOptions::new()
+                .append(true)
+                .open(&self.arquivo)
+                .unwrap();
+            arquivo.write_all(mais).unwrap();
+        }
+
+        /// Outro arquivo no lugar. Os dois existem juntos, e o disco não repete o número.
+        fn trocar_por(&self, conteudo: &[u8]) {
+            let outro = self.downloads.join("outro");
+            fs::write(&outro, conteudo).unwrap();
+            fs::rename(outro, &self.arquivo).unwrap();
+        }
+
         fn fica(&self, interrompidas: &[u32], porque: &str) {
             assert!(self.abrir(interrompidas).is_empty(), "{porque}");
             assert!(self.arquivo.exists(), "{porque}");
@@ -223,16 +302,91 @@ mod testes {
 
     #[test]
     fn outro_tamanho_fica() {
-        for conteudo in [
-            &b"metade"[..],
-            b"meta",
-            b"",
-            b"filme inteiro, baixado por outro",
-        ] {
+        for conteudo in [&b"meta"[..], b"", b"filme inteiro, baixado por outro"] {
             let c = cena();
             fs::write(&c.arquivo, conteudo).unwrap();
             c.fica(&[ID], "não é mais o que o app gravou");
         }
+    }
+
+    #[test]
+    fn o_que_chegou_depois_da_ultima_nota_nao_salva_a_sobra() {
+        let c = cena();
+        c.chegar(b"e+");
+        assert_eq!(c.abrir(&[ID]), std::slice::from_ref(&c.arquivo));
+        assert!(!c.arquivo.exists());
+    }
+
+    #[test]
+    fn maior_que_a_nota_so_sai_abaixo_do_total() {
+        for total in [-1, 0, 6, 7] {
+            let c = cena_com(total);
+            c.chegar(b"e+");
+            c.fica(&[ID], &format!("total {total}, com 7 no disco"));
+        }
+    }
+
+    #[test]
+    fn maior_que_a_nota_e_mexido_depois_fica() {
+        let c = cena();
+        c.chegar(b"e+");
+        c.mudar_nota(|n| n.quando -= 3600);
+        c.fica(&[ID], "uma hora depois");
+    }
+
+    #[test]
+    fn sem_marca_so_vale_o_tamanho_igual() {
+        let c = cena();
+        c.mudar_nota(|n| n.marca = None);
+        c.chegar(b"e+");
+        c.fica(&[ID], "não há como saber se é o mesmo");
+
+        // Uma lista gravada antes de a marca existir.
+        let c = cena();
+        let mut lista: serde_json::Value =
+            serde_json::from_slice(&fs::read(&c.lista).unwrap()).unwrap();
+        let nota = lista[ID.to_string()].as_object_mut().unwrap();
+        assert!(nota.remove("marca").unwrap().is_object());
+        fs::write(&c.lista, lista.to_string()).unwrap();
+        assert_eq!(c.abrir(&[ID]), std::slice::from_ref(&c.arquivo));
+    }
+
+    #[test]
+    fn outro_arquivo_com_o_mesmo_nome_fica() {
+        let c = cena();
+        c.trocar_por(b"metade+");
+        c.fica(&[ID], "é de outro programa");
+
+        // No Windows, este nasce com a data de criação do que saiu.
+        let c = cena();
+        fs::remove_file(&c.arquivo).unwrap();
+        fs::write(&c.arquivo, b"metade+").unwrap();
+        c.fica(&[ID], "baixado de novo por outro programa, logo depois");
+    }
+
+    /// O Windows dá a data do que saiu ao que entra no lugar dele logo depois.
+    #[test]
+    fn data_de_criacao_e_numero_precisam_bater_os_dois() {
+        let c = cena();
+        c.chegar(b"e+");
+        c.mudar_nota(|n| n.marca.as_mut().unwrap().numero += 1);
+        c.fica(&[ID], "a data é a mesma, e o arquivo é outro");
+        let c = cena();
+        c.chegar(b"e+");
+        c.mudar_nota(|n| n.marca.as_mut().unwrap().criado -= 1);
+        c.fica(&[ID], "nem o número sozinho");
+    }
+
+    #[test]
+    fn vale_a_marca_da_primeira_medida() {
+        let c = cena();
+        let agora = Caderno::novo(c.lista.clone());
+        agora.comecar(8, c.arquivo.clone());
+        agora.medir(8, 10);
+        c.trocar_por(b"meta");
+        agora.medir(8, 10);
+        c.chegar(b"de");
+        c.fica(&[8], "trocado no meio da baixa");
     }
 
     #[test]
