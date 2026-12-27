@@ -62,10 +62,12 @@ const cobrir = soOMaisNovo(async (quer: boolean) => {
   } else {
     // Primeiro a aba certa; depois o motor a mostra. Ao contrário, a anterior piscaria.
     await motorEmDia()
+    // Antes de o site voltar: o que abrir daqui em diante espera ele se esconder de novo, e não aparece por baixo dele.
+    frente.mudar({ pronta: false })
     await paginas.menuFechar().catch(() => {})
     coberta = false
     await desenhou()
-    if (!frente.ler().donos.length) frente.mudar({ foto: null, pronta: false })
+    if (!frente.ler().donos.length) frente.mudar({ foto: null })
   }
 })
 

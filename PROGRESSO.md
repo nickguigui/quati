@@ -493,6 +493,9 @@ Vale a partir da Fase 1. Na Fase 0, a sessão principal fez a maior parte. No fi
 - 26/12/2026: na segunda revisão, o Supervisor devolveu de novo. No Android, um site podia abrir uma janela para o endereço de outro e escrever nela antes de ele responder, e a barra ficava com o domínio do outro. O defeito vinha desde 25/12, e nem as provas nem a primeira revisão o viram. Corrigido no app e na interface, com prova nova. A rodada 10 foi parada antes de publicar.
 - 27/12/2026: o dono escolheu a logo Coral.
 - 27/12/2026: a rodada 11 reprovou uma prova de 136. O Voltar chegou antes de o teclado ser desenhado, no emulador atrasado, e a barra ficou aberta. Virou limite conhecido, com prova dos dois casos. Como as provas teriam de rodar de novo, a logo entrou na rodada 12.
+- 27/12/2026: a rodada 12 reprovou duas provas de 136, por motivos diferentes.
+  - No Windows, era defeito do app: uma pergunta feita pelo site logo depois de outra abria por baixo dele, e o toque em "Cancelar" caía no site. Consertado, com teste, e a prova agora faz cinco seguidas.
+  - No Android, era erro da prova nova: ela anotou a aba da frente antes de o motor dizer qual era. O registro do aparelho mostra que o app não saiu da página. O segundo Voltar fechou a barra nas três vezes apressadas.
 
 ## Fontes conferidas
 

@@ -82,7 +82,9 @@ def teclado_some(q):
     def visivel():
         return q.tela.avaliar("(() => { const s = document.documentElement.style, n = (m) => parseFloat(s.getPropertyValue(m)); return n('--m-fundo') > n('--m-baixo') })()")
 
-    aba = q.abas()[0]
+    # O servidor recebe o pedido antes de o motor dizer que a aba nova está na frente.
+    aba = esperar(lambda: q.abas()[0], 10)
+    controle(aba, "nenhuma aba ficou na frente depois de o site abrir")
     for vez in range(1, 4):
         q.tocar("textbox", "endereco.nome")
         controle(esperar(visivel, 15), f"o teclado não apareceu na tela, na vez {vez}")
@@ -101,7 +103,8 @@ def teclado_some(q):
             toques[-1] = 2
         exigir(esperar(lambda: not campo()[1], 8), "nem o segundo Voltar fechou a barra")
         controle(esperar(lambda: not aberto() and not visivel(), 8), "o teclado não fechou depois do Voltar apressado")
-    exigir(no_app() and q.abas()[0] == aba and campo()[0] == endereco, f"o Voltar que fecha a barra também saiu da página: {campo()}")
+    agora = [na_frente(), q.abas()[0], campo()[0]]
+    exigir(no_app() and agora[1:] == [aba, endereco], f"o Voltar que fecha a barra também saiu da página: era a aba {aba}, e agora {agora}")
     return f"o texto fica, o resto entra e o site abre; sem nada digitado, a barra fecha as 3 vezes, e com pressa em {toques} toques"
 
 

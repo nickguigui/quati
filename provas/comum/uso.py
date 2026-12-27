@@ -335,7 +335,10 @@ def avisos(q):
 
     exigir(perguntar("alert('oi') ?? 'seguiu'", "aviso", True) == "seguiu", "a página não seguiu depois do aviso")
     exigir(perguntar("confirm('pode?')", "confirma", True) is True, "o sim não chegou")
-    exigir(perguntar("confirm('pode?')", "confirma", False) is False, "o não não chegou")
+    # Uma pergunta logo depois da outra, com a resposta na hora: no computador, ela já apareceu por baixo do site,
+    # que ainda não tinha saído da frente, e o toque caía nele.
+    for vez in range(1, 6):
+        exigir(perguntar("confirm('pode?')", "confirma", False) is False, f"o não não chegou, na vez {vez}")
     dito = perguntar("prompt('nome?', '')", "pergunta", True, "qoto")
     exigir(dito == "qoto", f"a resposta digitada chegou como {dito}")
 
