@@ -50,12 +50,12 @@ function andar(cantos: [number, number][]) {
     const [dx, dy] = [(bx - ax) / comprido, (by - ay) / comprido]
     const depois = cantos[i + 2]
     const fim = comprido - (depois ? DOBRA : 0)
-    for (let p = i ? DOBRA : 0; p <= fim; p += 0.25) por(ax + dx * p, ay + dy * p, dx, dy)
+    for (let p = i ? DOBRA : 0; p <= fim; p += 0.5) por(ax + dx * p, ay + dy * p, dx, dy)
     if (!depois) return
     const salto = Math.hypot(depois[0] - bx, depois[1] - by)
     const [ex, ey] = [(depois[0] - bx) / salto, (depois[1] - by) / salto]
     const [cx, cy] = [bx - dx * DOBRA + ex * DOBRA, by - dy * DOBRA + ey * DOBRA]
-    for (let g = 0.05; g < Math.PI / 2; g += 0.05) {
+    for (let g = 0.1; g < Math.PI / 2; g += 0.1) {
       const [sen, cos] = [Math.sin(g), Math.cos(g)]
       por(cx - ex * DOBRA * cos + dx * DOBRA * sen, cy - ey * DOBRA * cos + dy * DOBRA * sen, dx * cos + ex * sen, dy * cos + ey * sen)
     }

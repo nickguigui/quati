@@ -108,9 +108,6 @@
 }
 
 [data-estilo='estudio'] {
-  /* Contagem e tamanho não dançam enquanto mudam. */
-  font-variant-numeric: tabular-nums;
-
   & .rounded-full {
     border-radius: 12px;
   }
