@@ -2,15 +2,14 @@
 // São enfeite para o leitor de tela: quem tem nome é o botão.
 
 import type { ReactNode } from 'react'
-import { usar } from '../estado/loja'
-import { arte } from './arte'
+import { useArte } from './arte'
 
 type Props = { className?: string }
 
 /** `nome` é o do desenho em quadradinhos, em `pixels.ts`, que entra no lugar deste quando o estilo tem um. */
 const icone = (nome: string, desenho: ReactNode) =>
   function Icone({ className = '' }: Props) {
-    const pixels = usar(arte, (a) => a.atual?.pixels?.[nome])
+    const pixels = useArte((a) => a.pixels?.[nome])
     if (pixels)
       return (
         <svg aria-hidden data-pixel viewBox="0 0 11 11" className={`shrink-0 ${className}`} fill="currentColor" shapeRendering="crispEdges">
