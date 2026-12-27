@@ -62,7 +62,8 @@ function Passos() {
   }, [passo])
 
   return (
-    <m.div ref={alvo} role="dialog" aria-modal aria-label={t(`primeira.${passo}`)} tabIndex={-1} inert={!presente} exit={{ opacity: 0, transition: sair }} className="fixed inset-0 z-45 outline-none">
+    // Indo embora, ela já não conta como fundo: as barras de vidro entram com as faixas atrás.
+    <m.div ref={alvo} data-glass-skip={presente ? undefined : ''} role="dialog" aria-modal aria-label={t(`primeira.${passo}`)} tabIndex={-1} inert={!presente} exit={{ opacity: 0, transition: sair }} className="fixed inset-0 z-45 outline-none">
       <Folha alta semNome={(medidas.deitado ? barras.baixo : barras.cima) > 0}>
         <div className="mx-auto flex size-full max-w-leitura flex-col">
           <div ref={miolo} className="flex min-h-0 flex-1 flex-col" style={{ paddingTop: emCima }}>

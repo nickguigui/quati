@@ -8,9 +8,12 @@ import type { Config } from '../ponte/tipos'
 /** Letra e desenho vêm do próprio aparelho. Se demorarem mais do que isto, chegam depois da troca. */
 const PACIENCIA = 200
 
-/** Muda o estilo ou o tema. Sem movimento, ou em motor antigo, a troca é seca. */
-export function trocarVisual(campos: Partial<Config>) {
-  const trocar = () => flushSync(() => void mudarConfig(campos))
+/** Muda o estilo ou o tema. */
+export const trocarVisual = (campos: Partial<Config>) => void trocarTela(() => void mudarConfig(campos))
+
+/** `mudar` muda a tela de uma vez. Sem movimento, ou em motor antigo, a troca é seca. Termina quando a tela já mudou. */
+export async function trocarTela(mudar: () => void) {
+  const trocar = () => flushSync(mudar)
   if (!movimento().move || !document.startViewTransition) return trocar()
   const troca = document.startViewTransition(async () => {
     trocar()
@@ -29,4 +32,5 @@ export function trocarVisual(campos: Partial<Config>) {
   // Interromper não é erro.
   troca.ready.catch(() => {})
   troca.finished.catch(() => {}).then(() => removeEventListener('click', repassar, { capture: true }))
+  await troca.updateCallbackDone
 }

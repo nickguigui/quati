@@ -6,7 +6,8 @@ import { abas } from '../estado/abas'
 import { config } from '../estado/config'
 import type { Loja } from '../estado/loja'
 import { pilha } from '../estado/pilha'
-import { aberto, tela } from '../estado/tela'
+import { abertura, aberto, tela } from '../estado/tela'
+import { trocarTela } from '../movimento/troca'
 import { voo } from '../movimento/voo'
 import type { Placa } from './decidir'
 import { cena, naTelaInicial, vidroLigado, type Cena } from './encaixe'
@@ -52,42 +53,67 @@ function sentirToques() {
   }
 }
 
-/** Ninguém toca, nada se mexe, nada está aberto nem sendo digitado. */
-const parada = (calma: number) =>
-  !dedos.size &&
-  performance.now() - marcos.toque > calma &&
-  !pilha.ler().camadas.length &&
-  !voo.ler().voo &&
-  !document.activeElement?.matches('input') &&
-  !document.getAnimations().some((a) => a.playState === 'running')
+/** Ninguém toca e nada se mexe. Já dá para preparar a placa, mesmo com uma janela aberta. */
+const quieta = (calma: number) =>
+  !dedos.size && performance.now() - marcos.toque > calma && !voo.ler().voo && !document.getAnimations().some((a) => a.playState === 'running')
+
+/** Quieta, e sem nada aberto por cima nem sendo digitado. A primeira abertura é uma camada, e as barras aparecem na frente dela. */
+const parada = (calma: number) => quieta(calma) && pilha.ler().camadas.length <= (config.ler().primeiraVez ? 1 : 0) && !document.activeElement?.matches('input')
 
 /** Se a tela inicial está à vista. Fora dela não se olha relógio nenhum: espera algo mudar. */
 const emCasa = () => !document.hidden && naTelaInicial()
-const chegarEmCasa = () =>
+/** Se as barras dela estão na tela. Na primeira abertura, só estão no passo que pergunta onde elas ficam. */
+const comBarras = () => emCasa() && (!config.ler().primeiraVez || abertura.ler().escolheBarra)
+const LOJAS: Pick<Loja<unknown>, 'ouvir'>[] = [abas, aberto, abertura, config]
+const chegar = (onde: () => boolean) =>
   new Promise<void>((chegou) => {
-    if (emCasa()) return chegou()
-    const lojas: Pick<Loja<unknown>, 'ouvir'>[] = [abas, aberto, config]
+    if (onde()) return chegou()
     const olhar = () => {
-      if (!emCasa()) return
+      if (!onde()) return
       for (const parar of parados) parar()
       document.removeEventListener('visibilitychange', olhar)
       chegou()
     }
-    const parados = lojas.map((l) => l.ouvir(olhar))
+    const parados = LOJAS.map((l) => l.ouvir(olhar))
     document.addEventListener('visibilitychange', olhar)
   })
 
-// ------------------------------------------------------------- com um site aberto
+// ------------------------------------------------------------- a foto do fundo
 
 const raiz = document.documentElement
-/** O que muda a foto que o vidro tira da tela. O teclado não entra: as faixas não se mexem com ele. */
-function retrato() {
+/** O lugar do que há atrás do vidro. O teclado não entra: as faixas não se mexem com ele. */
+function lugares() {
   const t = tela.ler() as Record<string, unknown> & ReturnType<typeof tela.ler>
   const { cima, baixo, esquerda, direita } = t.margens
-  return JSON.stringify([raiz.dataset.tema, t.largura, t.altura, cima, baixo, esquerda, direita, t.barra, t.organizacao])
+  const passo = config.ler().primeiraVez && abertura.ler().escolheBarra
+  return JSON.stringify([t.largura, t.altura, cima, baixo, esquerda, direita, t.barra, t.organizacao, config.ler().primeiraVez, passo])
 }
+/** Tudo o que muda a foto que o vidro tira da tela. */
+const retrato = () => raiz.dataset.tema + lugares()
 /** O kit relê as cores e fotografa de novo quando este atributo é escrito, mesmo com o valor de antes. */
 const fotografar = () => (raiz.dataset.theme = raiz.dataset.tema === 'escuro' ? 'dark' : 'light')
+
+/** Quando algo muda de lugar atrás do vidro, a foto é tirada de novo: logo, e outra vez quando tudo assentou. */
+function refotografar() {
+  let antes = lugares()
+  let relogio = 0
+  const olhar = () => {
+    const agora = lugares()
+    if (agora === antes) return
+    antes = agora
+    if (cena.ler().fase === 'fora' || !emCasa()) return
+    clearTimeout(relogio)
+    requestAnimationFrame(fotografar)
+    relogio = window.setTimeout(fotografar, VOLTA)
+  }
+  const parados = [tela, abertura, config].map((l) => l.ouvir(olhar))
+  return () => {
+    clearTimeout(relogio)
+    for (const parar of parados) parar()
+  }
+}
+
+// ------------------------------------------------------------- com um site aberto
 
 /**
  * Fora da tela inicial, o vidro dorme com o desenho pronto. Na volta ele já está lá, e só torna a desenhar quando a
@@ -193,13 +219,13 @@ let ouvindo: (() => void) | null = null
 let perdas = 0
 
 async function entrar(vale: () => boolean, { semPlaca }: Pedido) {
-  const sossego = async () => {
-    while (vale() && !(emCasa() && parada(SOSSEGO))) await (emCasa() ? espera(60) : chegarEmCasa())
+  const sossego = async (onde: () => boolean, calma: (ms: number) => boolean) => {
+    while (vale() && !(onde() && calma(SOSSEGO))) await (onde() ? espera(60) : chegar(onde))
     return vale()
   }
   let pronto: Awaited<ReturnType<typeof prepararMotor>>
   for (let vezes = 0; ; vezes++) {
-    if (!(await sossego())) return
+    if (!(await sossego(emCasa, quieta))) return
     pronto = await prepararMotor(config.ler().vidro === 'ligado')
     if (!vale()) return
     // Quem guarda o app no meio do preparo perde a placa. Não é defeito do aparelho.
@@ -208,18 +234,18 @@ async function entrar(vale: () => boolean, { semPlaca }: Pedido) {
   }
   if (pronto !== 'pronto') return semPlaca(pronto === 'webgl2' ? 'nenhuma' : 'fraca')
   while (vale()) {
-    if (!(await sossego())) return
+    if (!(await sossego(comBarras, parada))) return
     if (!ligarMotor()) return semPlaca('nenhuma')
     mudar({ fase: 'montando', ensaio: false, pecas: pecasDeVidro() })
-    const fica = () => vale() && emCasa()
+    const fica = () => vale() && comBarras()
     while (fica() && !desenhado()) await espera(30)
-    const quieta = async () => {
+    const parou = async () => {
       while (fica() && !parada(SOSSEGO)) await espera(60)
       return fica()
     }
     let ensaiado = false
-    while (!ensaiado && (await quieta())) ensaiado = await ensaiar(vale)
-    while (await quieta()) {
+    while (!ensaiado && (await parou())) ensaiado = await ensaiar(vale)
+    while (await parou()) {
       const toque = marcos.toque
       if (!(await aparecer(() => fica() && marcos.toque === toque))) continue
       marcos.vidro ||= performance.now()
@@ -233,12 +259,16 @@ async function entrar(vale: () => boolean, { semPlaca }: Pedido) {
 async function sair(vale: () => boolean) {
   const { motivo } = vidroLigado.ler()
   const sozinho = motivo === 'lento' || motivo === 'placa'
-  const fechando = () => aberto.ler().menu || !!document.querySelector('[data-vidro] [data-ending-style]')
-  // Outro estilo, ou o fim das animações, muda a tela inteira na hora. O resto espera o que está aberto fechar.
-  if (cena.ler().fase === 'vidro' && motivo !== 'estilo' && motivo !== 'movimento')
-    while (vale() && emCasa() && (sozinho ? !parada(SOSSEGO) : aberto.ler().tela !== null || fechando() || !parada(BREVE))) await espera(60)
-  if (!vale()) return
-  trocar({ fase: 'fora', ensaio: false, pecas: null })
+  const largar = () => trocar({ fase: 'fora', ensaio: false, pecas: null })
+  // Estilo, fim das animações e a escolha feita em Ajustes mudam a tela inteira na hora: quem pediu já esmaece a
+  // troca. O resto espera o que está aberto fechar, e esmaece aqui.
+  if (cena.ler().fase !== 'vidro' || motivo === 'estilo' || motivo === 'movimento' || (motivo === 'escolha' && aberto.ler().tela !== null)) largar()
+  else {
+    while (vale() && emCasa() && !(parada(sozinho ? SOSSEGO : BREVE) && !document.querySelector('[data-vidro] [data-ending-style]'))) await espera(60)
+    if (!vale()) return
+    if (emCasa()) await trocarTela(() => vale() && largar())
+    else largar()
+  }
   await espera(300)
   if (!vale()) return
   soltarMotor()
@@ -265,7 +295,7 @@ function ligar(pedido: Pedido) {
     trocar({ fase: 'fora', ensaio: false })
     acertar(pedido)
   }
-  const parados = [sentirToques(), medirMenu(), guardarFora(refazer)]
+  const parados = [sentirToques(), medirMenu(), refotografar(), guardarFora(refazer)]
   return () => {
     for (const parar of parados) parar()
     olho.disconnect()
