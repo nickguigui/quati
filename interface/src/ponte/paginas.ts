@@ -24,6 +24,8 @@ export const paginas = {
   responder: (pedido: number, sim: boolean, texto?: string) => p('responder', { pedido, sim, texto }),
   layout: (cima: number, baixo: number) => p('layout', { cima, baixo }),
   areas: (retangulos: Retangulo[]) => p('areas', { modo: 'cheia', retangulos }),
+  /** O que os sites veem em `prefers-color-scheme`. `null` segue o aparelho. */
+  tema: (escuro: boolean | null) => p('tema', { escuro }),
   barraDoSistema: (escura: boolean) => p('barra_do_sistema', { escura }),
   esconderMiniatura: (sim: boolean) => p('esconder_miniatura', { sim }),
   menuAbrir: (tecnica: 'foto' | 'foto-pronta') => p<{ foto?: string }>('menu_abrir', { tecnica, retangulo: [0, 0, 0, 0] }),

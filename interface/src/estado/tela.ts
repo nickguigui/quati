@@ -1,22 +1,45 @@
 // O tamanho da tela, os recortes e o que está aberto por cima.
 
-import type { Margens } from '../ponte/tipos'
+import type { Config, Margens } from '../ponte/tipos'
+import { config } from './config'
 import { criarLoja } from './loja'
 
 /** No Android, os sites ficam atrás da interface. No computador, na frente dela. */
 export const SITES_NA_FRENTE = !/Android/i.test(navigator.userAgent)
 
-export type Tela = { margens: Margens; largura: number; altura: number; deitado: boolean }
+/** O que a pessoa escolheu em Ajustes. */
+type Arranjo = Pick<Config, 'barra' | 'organizacao'>
+export type Tela = Arranjo & {
+  margens: Margens
+  largura: number
+  altura: number
+  deitado: boolean
+  /** A barra saiu da frente da página, ou está saindo. Quem decide é a função `barra_some`. */
+  escondida: boolean
+  /** A página já ocupa o lugar dela. Só muda no fim do movimento, para a página não mudar de tamanho a cada quadro. */
+  recolhida: boolean
+}
 export type Caixa = { x: number; y: number; largura: number; altura: number }
 
 const DEITADO = matchMedia('(orientation: landscape), (min-width: 900px)')
 
 const medir = () => ({ largura: innerWidth, altura: innerHeight, deitado: DEITADO.matches })
-export const tela = criarLoja<Tela>({ margens: { cima: 0, baixo: 0, esquerda: 0, direita: 0, teclado: 0 }, ...medir() })
+export const tela = criarLoja<Tela>({
+  margens: { cima: 0, baixo: 0, esquerda: 0, direita: 0, teclado: 0 },
+  ...medir(),
+  barra: 'dividida',
+  organizacao: 'classica',
+  escondida: false,
+  recolhida: false,
+})
 
 export function comecarTela() {
   addEventListener('resize', () => tela.mudar(medir()))
   DEITADO.addEventListener('change', () => tela.mudar(medir()))
+  config.ouvir(() => {
+    const { barra, organizacao } = config.ler()
+    tela.mudar({ barra, organizacao })
+  })
 }
 
 export function mudarMargens({ cima, baixo, esquerda, direita, teclado }: Margens) {
@@ -27,8 +50,25 @@ export function mudarMargens({ cima, baixo, esquerda, direita, teclado }: Margen
   }
 }
 
-/** Deitado, tudo fica em uma linha só, e mais fina se a tela for baixa. */
-export const alturaDasBarras = ({ deitado, altura }: Tela) => (deitado ? { cima: altura < 480 ? 56 : 64, baixo: 0 } : { cima: 64, baixo: 64 })
+type Alturas = { cima: number; baixo: number }
+const NADA: Alturas = { cima: 0, baixo: 0 }
+
+/** Se tudo fica em uma linha só: deitado, para sobrar altura, e na enxuta, que tem menos botões. */
+export const umaLinha = ({ deitado, barra, organizacao }: Pick<Tela, 'deitado'> & Arranjo) => deitado || (organizacao === 'enxuta' && barra !== 'dividida')
+
+/** Quanto a barra mede de cada lado, à vista ou não. Dividida só existe em pé: deitado, fica toda em cima. */
+export function tamanhoDasBarras(t: Pick<Tela, 'deitado' | 'altura'> & Arranjo): Alturas {
+  const linha = t.organizacao === 'enxuta' || (t.deitado && t.altura < 480) ? 56 : 64
+  if (t.barra === 'dividida' && !t.deitado) return { cima: linha, baixo: linha }
+  const tudo = umaLinha(t) ? linha : 112
+  return t.barra === 'baixo' ? { cima: 0, baixo: tudo } : { cima: tudo, baixo: 0 }
+}
+
+/** Quanto a barra tira da página. */
+export const alturaDasBarras = (t: Tela) => (t.recolhida ? NADA : tamanhoDasBarras(t))
+
+/** Quanto da tela é da barra para o toque: ela já o recebe enquanto volta por cima da página. */
+export const barrasAVista = (t: Tela) => (t.recolhida && t.escondida ? NADA : tamanhoDasBarras(t))
 
 /** Onde o site aparece. Precisa dar o mesmo que o plugin calcula com `layout` e as margens. */
 export function areaDaPagina(t: Tela): Caixa {

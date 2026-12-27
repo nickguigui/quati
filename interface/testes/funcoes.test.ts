@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const REGRAS: [string, string[]][] = [
-  ['abas', []], ['anonima', ['abas']], ['favoritos', []], ['historico', []], ['downloads', []], ['player_html', []], ['suspender_abas', ['abas']], ['vibracao', []], ['efeitos_sonoros', []],
+  ['abas', []], ['anonima', ['abas']], ['favoritos', []], ['historico', []], ['downloads', []], ['player_html', []], ['suspender_abas', ['abas']], ['vibracao', []], ['efeitos_sonoros', []], ['barra_some', []],
 ]
 
 function navegador() {

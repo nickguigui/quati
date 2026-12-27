@@ -17,7 +17,7 @@ pub enum Erro {
     NaoEncontrado,
     #[error("arquivo_grande")]
     ArquivoGrande,
-    /// Não é .html, .htm nem .zip.
+    /// Não é do tipo pedido, ou não deu para ler.
     #[error("arquivo_recusado")]
     ArquivoRecusado,
     #[error("funcao_desligada")]

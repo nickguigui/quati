@@ -29,6 +29,7 @@ permissions = [
   "allow-motor-atualizar",
   "allow-barra-do-sistema",
   "allow-esconder-miniatura",
+  "allow-tema",
 ]
 
 [[set]]

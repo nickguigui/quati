@@ -45,6 +45,15 @@ use windows::{
 };
 
 const MAXIMO_RECEBIDO: u64 = 200 * 1024 * 1024;
+const MAXIMO_SOM: u64 = 1024 * 1024;
+
+/// O que a pessoa está escolhendo.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Escolha {
+    Pagina,
+    /// Um MP3. O nome não conta: quem confere o conteúdo é o app.
+    Som,
+}
 
 pub fn segundos() -> u64 {
     SystemTime::now()
@@ -162,13 +171,17 @@ pub fn do_abrir_com() -> Option<PathBuf> {
 }
 
 /// `None` se a pessoa desistir.
-pub fn escolher(dono: isize) -> Resultado<Option<PathBuf>> {
+pub fn escolher(dono: isize, qual: Escolha) -> Resultado<Option<PathBuf>> {
+    let (nome, filtro) = match qual {
+        Escolha::Pagina => (w!("HTML, ZIP"), w!("*.html;*.htm;*.zip")),
+        Escolha::Som => (w!("MP3"), w!("*.mp3")),
+    };
     let mostrar = || unsafe {
         let janela: IFileOpenDialog =
             CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
         janela.SetFileTypes(&[COMDLG_FILTERSPEC {
-            pszName: w!("HTML, ZIP"),
-            pszSpec: w!("*.html;*.htm;*.zip"),
+            pszName: nome,
+            pszSpec: filtro,
         }])?;
         janela.SetOptions(FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_NOCHANGEDIR)?;
         match janela.Show(Some(HWND(dono as _))) {
@@ -182,17 +195,21 @@ pub fn escolher(dono: isize) -> Resultado<Option<PathBuf>> {
 }
 
 /// Copia para uma pasta do app: o original pode mudar ou sumir enquanto é lido.
-pub fn receber(origem: &Path, temporario: &Temporario) -> Resultado<Value> {
+pub fn receber(origem: &Path, qual: Escolha, temporario: &Temporario) -> Resultado<Value> {
     let nome = nome_de(origem);
-    if !regras::e_html_ou_zip(&nome) {
+    if qual == Escolha::Pagina && !regras::e_html_ou_zip(&nome) {
         return Err(Erro::ArquivoRecusado);
     }
+    let maximo = match qual {
+        Escolha::Pagina => MAXIMO_RECEBIDO,
+        Escolha::Som => MAXIMO_SOM,
+    };
     // Conteúdo e nada mais: "só leitura" e outras marcas do original atrapalhariam apagar a cópia.
     let copiar = || -> io::Result<Option<PathBuf>> {
         let fim = regras::extensao(&nome).unwrap_or_default();
         let destino = temporario.lugar(&format!("recebido.{fim}"))?;
-        let mut origem = File::open(origem)?.take(MAXIMO_RECEBIDO + 1);
-        if io::copy(&mut origem, &mut File::create_new(&destino)?)? > MAXIMO_RECEBIDO {
+        let mut origem = File::open(origem)?.take(maximo + 1);
+        if io::copy(&mut origem, &mut File::create_new(&destino)?)? > maximo {
             fs::remove_file(&destino)?;
             return Ok(None);
         }

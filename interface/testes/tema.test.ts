@@ -7,6 +7,8 @@ let trocarAparelho: () => void
 let guardado: Record<string, string>
 let raiz: { dataset: Record<string, string> }
 let t: typeof import('../src/estado/tema')
+const motor = vi.hoisted(() => ({ tema: vi.fn(() => Promise.resolve()) }))
+vi.mock('../src/ponte/paginas', () => ({ paginas: motor }))
 
 const NOITE = { de: 19 * 60, ate: 7 * 60 }
 const carregar = async () => {
@@ -16,6 +18,7 @@ const carregar = async () => {
 
 beforeEach(async () => {
   vi.useFakeTimers()
+  motor.tema.mockClear()
   aparelhoEscuro = false
   guardado = {}
   raiz = { dataset: {} }
@@ -87,4 +90,23 @@ it('o app reaberto já começa no tema escolhido, antes de o Rust responder', as
   await carregar()
   t.comecarTema()
   expect(raiz.dataset.tema).toBe('claro')
+})
+
+it('os sites recebem o mesmo tema, só quando muda, e "sistema" devolve a vez ao aparelho', () => {
+  const contou = () => motor.tema.mock.calls.flat()
+  t.comecarTema()
+  expect(contou()).toEqual([null])
+  aparelhoEscuro = true
+  trocarAparelho()
+  expect(contou()).toEqual([null])
+  t.aplicarTema({ tema: 'escuro', noite: NOITE })
+  t.aplicarTema({ tema: 'escuro', noite: { de: 0, ate: 60 } })
+  t.aplicarTema({ tema: 'claro', noite: NOITE })
+  expect(contou()).toEqual([null, true, false])
+  vi.setSystemTime(new Date(2027, 0, 5, 18, 59, 0))
+  t.aplicarTema({ tema: 'horario', noite: NOITE })
+  expect(contou()).toEqual([null, true, false])
+  vi.advanceTimersByTime(60_000)
+  t.aplicarTema({ tema: 'sistema', noite: NOITE })
+  expect(contou()).toEqual([null, true, false, true, null])
 })

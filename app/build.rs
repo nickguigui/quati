@@ -25,6 +25,10 @@ const COMANDOS: &[&str] = &[
     "recentes_listar",
     "recente_abrir",
     "recente_remover",
+    "som_escolher",
+    "som_ler",
+    "sons_listar",
+    "som_remover",
     "avisos_ler",
 ];
 

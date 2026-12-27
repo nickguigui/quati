@@ -13,10 +13,11 @@ use qoto_nucleo::{
     },
     destino::{self, Destino},
     funcoes::{Escolhas, Funcao, Pacote},
+    sons::{Som, Tipo},
 };
 use serde::Serialize;
-use tauri::{AppHandle, Manager, Runtime, async_runtime::spawn_blocking, command};
-use tauri_plugin_paginas::{Arquivo, Erro as ErroPaginas, Paginas};
+use tauri::{AppHandle, Manager, Runtime, async_runtime::spawn_blocking, command, ipc::Response};
+use tauri_plugin_paginas::{Arquivo, Erro as ErroPaginas, Paginas, conferir_escutas};
 
 /// A resposta de quem não tem o que devolver: `{}`.
 #[derive(Serialize)]
@@ -105,13 +106,15 @@ pub async fn funcao_ligar<R: Runtime>(
     id: String,
     ligada: bool,
 ) -> Resultado<Vec<Funcao>> {
-    no_banco(&app, move |b| {
+    let lista = no_banco(&app, move |b| {
         let mut escolhas = b.escolhas()?;
         escolhas.mudar(&id, ligada)?;
         b.escolhas_guardar(&escolhas)?;
         Ok(escolhas.listar())
     })
-    .await
+    .await?;
+    conferir_escutas(&app).await;
+    Ok(lista)
 }
 
 #[command]
@@ -131,11 +134,13 @@ async fn trocar_escolhas<R: Runtime>(
     app: &AppHandle<R>,
     escolhas: Escolhas,
 ) -> Resultado<Vec<Funcao>> {
-    no_banco(app, move |b| {
+    let lista = no_banco(app, move |b| {
         b.escolhas_guardar(&escolhas)?;
         Ok(escolhas.listar())
     })
-    .await
+    .await?;
+    conferir_escutas(app).await;
+    Ok(lista)
 }
 
 /// Abrir páginas é sempre ligado: sem banco, vale o buscador padrão.
@@ -339,6 +344,40 @@ pub async fn recente_remover<R: Runtime>(app: AppHandle<R>, id: String) -> Resul
         e.com_banco(|b| b.recente_remover(&id))
     })
     .await
+}
+
+const EFEITOS: &str = "efeitos_sonoros";
+
+/// `null` se a pessoa desistir de escolher.
+#[command]
+pub async fn som_escolher<R: Runtime>(app: AppHandle<R>, tipo: Tipo) -> Resultado<Option<Som>> {
+    na_funcao(&app, EFEITOS, |_| Ok(())).await?;
+    let Some(arquivo) = app.state::<Paginas<R>>().escolher_som().await? else {
+        return Ok(None);
+    };
+    let som = fora(&app, move |e| e.trocar_som(tipo, &arquivo)).await?;
+    Ok(Some(som))
+}
+
+/// Só os bytes, que a interface recebe como `ArrayBuffer`. O arquivo não ganha endereço nenhum: site não
+/// tem o que pedir.
+#[command]
+pub async fn som_ler<R: Runtime>(app: AppHandle<R>, tipo: Tipo) -> Resultado<Response> {
+    na_funcao(&app, EFEITOS, |_| Ok(())).await?;
+    fora(&app, move |e| e.sons.ler(tipo))
+        .await
+        .map(Response::new)
+}
+
+#[command]
+pub async fn sons_listar<R: Runtime>(app: AppHandle<R>) -> Resultado<Vec<Som>> {
+    na_funcao(&app, EFEITOS, |_| Ok(())).await?;
+    fora(&app, |e| Ok(e.sons.listar())).await
+}
+
+#[command]
+pub async fn som_remover<R: Runtime>(app: AppHandle<R>, tipo: Tipo) -> Resultado<Vec<Som>> {
+    fora(&app, move |e| e.sons.remover(tipo)).await
 }
 
 #[command]

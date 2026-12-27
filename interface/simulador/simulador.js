@@ -1,7 +1,8 @@
 // Faz as vezes do Rust e dos sites, para ver a interface em um navegador comum. Só existe no
 // desenvolvimento: `npm run build` não olha esta pasta, e um teste confere (SIMULADOR-DO-QOTO).
 //
-// `__sim` no console: `emitir(evento)`, `pedir(especie, campos)`, `baixar(nome)`, `chamadas`, `contar()`.
+// `__sim` no console: `emitir(evento)`, `pedir(especie, campos)`, `baixar(nome)`, `rolar(sentido)`, `chamadas`,
+// `contar()`. A roda do mouse sobre o site também rola.
 ;(() => {
   const NO_ANDROID = /Android/i.test(navigator.userAgent)
   const inicio = window.__simInicio ?? {}
@@ -100,6 +101,16 @@
     }
     for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) ouvir.call(window, t, doSite, { capture: true, passive: false })
   }
+
+  /** A pessoa rolou a página da frente. Como o plugin, só avisa quando o sentido muda. */
+  sim.rolar = (sentido) => emitir({ tipo: 'rolagem', aba: ativa, sentido })
+  let sentidoDaRoda = ''
+  ouvir.call(window, 'wheel', ({ clientX, clientY, deltaY }) => {
+    const r = palco.getBoundingClientRect()
+    if (!deltaY || clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return
+    const agora = deltaY > 0 ? 'baixo' : 'cima'
+    if (agora !== sentidoDaRoda) sim.rolar((sentidoDaRoda = agora))
+  }, { passive: true })
 
   // Desenhar a foto pesa na linha da interface, e no aparelho quem faz isso é o plugin: guardada, não atrapalha as medidas.
   const fotosProntas = new Map()
@@ -224,7 +235,7 @@
   const REGRAS = [
     ['abas', 1, 'scz'], ['favoritos', 1, 'scz'], ['historico', 1, 'scz'], ['downloads', 1, 'scz'], ['anonima', 1, 'scz', ['abas']], ['player_html', 1, 'scz'],
     ['sugestoes', 0, 'c'], ['grupos_abas', 0, 'c', ['abas']], ['barra_lateral', 0, 'cz'], ['importacao', 0, 'scz'], ['zen', 0, 'cz'], ['som_ambiente', 0, ''], ['lembretes', 0, ''],
-    ['painel_desempenho', 0, 'c'], ['limitadores', 0, ''], ['suspender_abas', 1, 'scz', ['abas']], ['ia', 0, ''], ['efeitos_sonoros', 1, ''], ['vibracao', 1, 'scz'], ['barra_some', 0, 'scz'],
+    ['painel_desempenho', 0, 'c'], ['limitadores', 0, ''], ['suspender_abas', 1, 'scz', ['abas']], ['ia', 0, ''], ['efeitos_sonoros', 1, ''], ['vibracao', 1, 'scz'], ['barra_some', 1, 'scz'],
   ]
   const PACOTES = { s: 'simples', c: 'completo', z: 'zen' }
   /** As que nenhum pacote traz só ligam quando a pessoa pede. */
@@ -343,6 +354,7 @@
     'plugin:paginas|foto': ({ aba: n, largura }) => ({ foto: n === ativa ? foto(aba(n), largura) : '' }),
     'plugin:paginas|responder': (r) => void (pedidos.delete(r.pedido), sim.respostas.push(r)),
     'plugin:paginas|barra_do_sistema': () => ({}),
+    'plugin:paginas|tema': () => ({}),
     'plugin:paginas|esconder_miniatura': () => ({}),
     'plugin:paginas|layout': (b) => ((barras = b), arrumar()),
     'plugin:paginas|areas': ({ retangulos }) => void (areas = retangulos),

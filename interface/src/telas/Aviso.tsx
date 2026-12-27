@@ -7,7 +7,7 @@ import { aparar } from '../estado/endereco'
 import { usePeca } from '../estado/frente'
 import { usar } from '../estado/loja'
 import { useTemJanela } from '../estado/pilha'
-import { alturaDasBarras, tela } from '../estado/tela'
+import { tamanhoDasBarras, tela } from '../estado/tela'
 import { Fechar } from '../marca/icones'
 import { BotaoIcone } from '../pecas/Botao'
 import { useT } from '../textos'
@@ -53,7 +53,7 @@ function Tira({ aviso }: { aviso: TipoAviso }) {
     <div
       ref={caixa}
       className={`pointer-events-none fixed right-[calc(var(--m-dir)+8px)] left-[calc(var(--m-esq)+8px)] mx-auto max-w-[520px] py-2 ${janela ? 'z-60' : 'z-25'}`}
-      style={{ bottom: `calc(var(--m-fundo) + ${janela ? 0 : alturaDasBarras(medidas).baixo}px)` }}
+      style={{ bottom: `calc(var(--m-fundo) + ${janela ? 0 : tamanhoDasBarras(medidas).baixo}px)` }}
     >
       <m.div
         initial={fora}

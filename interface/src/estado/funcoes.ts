@@ -35,6 +35,7 @@ const CODIGO: Record<IdDeFuncao, () => Promise<{ default: Modulo }>> = {
   suspender_abas: () => import('../funcoes/suspender'),
   vibracao: () => import('../funcoes/vibracao'),
   efeitos_sonoros: () => import('../funcoes/efeitos'),
+  barra_some: () => import('../funcoes/barraSome'),
 }
 /** Também é a ordem no menu. */
 const ORDEM = Object.keys(CODIGO) as IdDeFuncao[]

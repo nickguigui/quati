@@ -7,6 +7,7 @@ mod erro;
 pub mod funcoes;
 pub mod html;
 mod pacote;
+pub mod sons;
 mod texto;
 
 pub use erro::{Erro, Resultado};
