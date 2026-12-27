@@ -13,6 +13,9 @@ use std::{
 
 const MAXIMO: u64 = 1024 * 1024;
 
+/// O som, e ao lado o nome dele. Cada um com o de antes, até a interface tocar o novo.
+const PARTES: [(&str, &str); 2] = [("mp3", "mp3.antes"), ("nome", "nome.antes")];
+
 /// Os sons que a pessoa pode trocar. Vira nome de arquivo, e por isso é uma lista fechada.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -86,11 +89,17 @@ impl Sons {
         };
         fs::create_dir_all(&self.pasta)?;
         let (novo, do_nome) = (self.caminho(tipo, "novo"), self.caminho(tipo, "nome"));
-        fs::write(&novo, dados)
-            .and_then(|()| fs::rename(&novo, self.caminho(tipo, "mp3")))
-            .inspect_err(|_| {
-                let _ = fs::remove_file(&novo);
-            })?;
+        fs::write(&novo, dados).inspect_err(|_| {
+            let _ = fs::remove_file(&novo);
+        })?;
+        for (este, antes) in PARTES {
+            self.mover(tipo, este, antes)?;
+        }
+        if let Err(e) = fs::rename(&novo, self.caminho(tipo, "mp3")) {
+            let _ = fs::remove_file(novo);
+            self.remover(tipo, true)?;
+            return Err(e.into());
+        }
         // Sem espaço para o nome, melhor nenhum do que o do som de antes.
         if fs::write(&do_nome, &som.nome).is_err() {
             let _ = fs::remove_file(do_nome);
@@ -116,15 +125,32 @@ impl Sons {
             .collect()
     }
 
-    /// Volta ao som do app.
-    pub fn remover(&self, tipo: Tipo) -> Resultado<Vec<Som>> {
-        for final_ in ["mp3", "nome"] {
-            match fs::remove_file(self.caminho(tipo, final_)) {
-                Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e.into()),
-                _ => {}
+    /// Volta ao som do app. `recusado`: a interface não aceitou o último que entrou, e volta o de antes.
+    pub fn remover(&self, tipo: Tipo, recusado: bool) -> Resultado<Vec<Som>> {
+        for (este, antes) in PARTES {
+            if !recusado {
+                apagar(&self.caminho(tipo, antes))?;
             }
+            self.mover(tipo, antes, este)?;
         }
         Ok(self.listar())
+    }
+
+    /// Sem o que mover, o destino também fica vazio.
+    fn mover(&self, tipo: Tipo, de: &str, para: &str) -> io::Result<()> {
+        let para = self.caminho(tipo, para);
+        match fs::rename(self.caminho(tipo, de), &para) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => apagar(&para),
+            outro => outro,
+        }
+    }
+}
+
+/// O que já não existe está apagado.
+fn apagar(caminho: &Path) -> io::Result<()> {
+    match fs::remove_file(caminho) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+        outro => outro,
     }
 }
 
@@ -240,9 +266,12 @@ mod testes {
         // Outro no lugar troca o som e o nome.
         c.guardar(Tipo::Tema, &um, "gota.mp3").unwrap();
         assert_eq!(c.sons.ler(Tipo::Tema).unwrap(), um);
-        assert_eq!(c.sons.remover(Tipo::AbasAbrir).unwrap().len(), 1);
-        assert_eq!(c.sons.remover(Tipo::AbasAbrir).unwrap()[0].nome, "gota.mp3");
-        assert!(c.sons.remover(Tipo::Tema).unwrap().is_empty());
+        assert_eq!(c.sons.remover(Tipo::AbasAbrir, false).unwrap().len(), 1);
+        assert_eq!(
+            c.sons.remover(Tipo::AbasAbrir, false).unwrap()[0].nome,
+            "gota.mp3"
+        );
+        assert!(c.sons.remover(Tipo::Tema, false).unwrap().is_empty());
         assert_eq!(fs::read_dir(&c.sons.pasta).unwrap().count(), 0);
     }
 
@@ -294,6 +323,36 @@ mod testes {
         let r = c.guardar(Tipo::Botoes, &dados, "b.mp3");
         assert!(matches!(r, Err(Erro::ArquivoGrande)));
         assert_eq!(c.sons.ler(Tipo::Botoes).unwrap().len() as u64, MAXIMO);
+    }
+
+    #[test]
+    fn recusado_pela_interface_devolve_o_de_antes() {
+        let c = cena();
+        let nomes = |l: Vec<Som>| l.into_iter().map(|s| s.nome).collect::<Vec<_>>();
+        let (a, b) = (quadros(2), quadros(3));
+
+        c.guardar(Tipo::Tema, &a, "a.mp3").unwrap();
+        assert!(
+            c.sons.remover(Tipo::Tema, true).unwrap().is_empty(),
+            "não havia outro"
+        );
+
+        c.guardar(Tipo::Tema, &a, "a.mp3").unwrap();
+        c.guardar(Tipo::Tema, &b, "b.mp3").unwrap();
+        assert_eq!(nomes(c.sons.remover(Tipo::Tema, true).unwrap()), ["a.mp3"]);
+        assert_eq!(c.sons.ler(Tipo::Tema).unwrap(), a);
+        assert!(
+            c.sons.remover(Tipo::Tema, true).unwrap().is_empty(),
+            "só um passo"
+        );
+
+        // Depois de aceito, o de antes não volta quando a pessoa tira o som.
+        c.guardar(Tipo::Tema, &a, "a.mp3").unwrap();
+        c.guardar(Tipo::Tema, &b, "b.mp3").unwrap();
+        assert!(c.sons.remover(Tipo::Tema, false).unwrap().is_empty());
+        c.guardar(Tipo::Tema, &b, "b.mp3").unwrap();
+        assert!(c.sons.remover(Tipo::Tema, true).unwrap().is_empty());
+        assert_eq!(fs::read_dir(&c.sons.pasta).unwrap().count(), 0);
     }
 
     #[test]

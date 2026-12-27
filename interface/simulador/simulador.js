@@ -435,7 +435,7 @@
       exigir('efeitos_sonoros')
       if (!sim.mp3) return null
       if (sim.mp3.dados.byteLength > 1024 * 1024) throw 'arquivo_grande'
-      guardado.sons.set(tipo, { tipo, ...sim.mp3 })
+      guardado.sons.set(tipo, { tipo, ...sim.mp3, antes: guardado.sons.get(tipo) })
       return { tipo, nome: sim.mp3.nome }
     },
     som_ler: ({ tipo }) => {
@@ -443,7 +443,12 @@
       if (!guardado.sons.has(tipo)) throw 'nao_encontrado'
       return guardado.sons.get(tipo).dados.slice(0)
     },
-    som_remover: ({ tipo }) => (guardado.sons.delete(tipo), [...guardado.sons.values()].map(({ tipo, nome }) => ({ tipo, nome }))),
+    som_remover: ({ tipo, recusado }) => {
+      const antes = recusado && guardado.sons.get(tipo)?.antes
+      guardado.sons.delete(tipo)
+      if (antes) guardado.sons.set(tipo, { ...antes, antes: undefined })
+      return [...guardado.sons.values()].map(({ tipo, nome }) => ({ tipo, nome }))
+    },
   }
 
   let resposta = 1

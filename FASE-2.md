@@ -57,7 +57,7 @@ sons: { volume: number; abas: boolean; menus: boolean; botoes: boolean; chaves: 
 | plugin | `tema` | `escuro`: `true`, `false` ou `null` (segue o aparelho) | os sites veem o mesmo tema do app em `prefers-color-scheme` |
 | plugin | evento `rolagem` | `aba`, `sentido`: `baixo`, `cima` ou `topo` | a barra que some. Só quando o sentido muda, nunca a cada quadro |
 | plugin | campo `silencioso` em `informacoes`, e evento `silencioso` | `ligado` | efeito sonoro não toca com o celular no silencioso ou só vibrando |
-| app | `som_escolher`, `som_ler`, `som_remover`, `sons_listar` | `tipo` | o MP3 da pessoa no lugar de um som do app: até 1 MB e 5 segundos. `som_ler` devolve os bytes, e a interface confere a duração |
+| app | `som_escolher`, `som_ler`, `som_remover`, `sons_listar` | `tipo` | o MP3 da pessoa no lugar de um som do app: até 1 MB e 5 segundos. `som_ler` devolve os bytes, e a interface confere a duração. Se não aceitar, chama `som_remover` com `recusado`, e o MP3 de antes volta |
 
 `tipo` é um dos seis sons: `abas_abrir`, `abas_fechar`, `menus`, `botoes`, `chaves`, `tema`. Nos Ajustes são cinco chaves, porque abrir e fechar aba ficam juntos.
 

@@ -80,6 +80,40 @@ def resposta(avaliar, chave, prazo=10):
     return esperar(lambda: avaliar(f"window.respostas?.[{json.dumps(chave)}] ?? null"), prazo)
 
 
+# ---------------------------------------------------------------------------- sons
+
+def contar_sons(q):
+    """Conta cada som que o app manda tocar e guarda a saída de áudio que ele abre."""
+    q.tela.avaliar("""(() => {
+      if (window.__mesas) return;
+      const Comum = AudioContext, tocar = AudioBufferSourceNode.prototype.start;
+      window.__mesas = []; window.__sons = 0;
+      window.AudioContext = class extends Comum {
+        constructor(...a) { super(...a); __mesas.push(this); }
+        get state() { return window.__semSaida && super.state === 'suspended' ? 'running' : super.state; }
+      };
+      AudioBufferSourceNode.prototype.start = function (...a) { __sons++; return tocar.apply(this, a); };
+    })()""")
+
+
+def sons(q):
+    return q.tela.avaliar("window.__sons")
+
+
+def saida_de_som(q):
+    """A saída que o app tem aberta: `running`, `suspended` ou nenhuma. Em uma máquina sem áudio ela nunca começa,
+    e então a conta passa a ser das ordens de tocar."""
+    return q.tela.avaliar("__mesas.map((m) => m.state).find((s) => s !== 'closed') ?? null")
+
+
+def esperar_saida(q):
+    """Depois de um toque, a saída de áudio leva um instante para começar. Diz se a máquina tem uma."""
+    if esperar(lambda: saida_de_som(q) == "running", 4):
+        return True
+    q.tela.avaliar("void (window.__semSaida = true)")
+    return False
+
+
 # ------------------------------------------------------------------------ arquivos
 
 def figura(cor=(200, 90, 20), lado=96):

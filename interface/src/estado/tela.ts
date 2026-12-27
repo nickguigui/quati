@@ -16,7 +16,7 @@ export type Tela = Arranjo & {
   deitado: boolean
   /** A barra saiu da frente da página, ou está saindo. Quem decide é a função `barra_some`. */
   escondida: boolean
-  /** A página já ocupa o lugar dela. Só muda no fim do movimento, para a página não mudar de tamanho a cada quadro. */
+  /** A página já ocupa o lugar dela: desde antes de a barra sair, até a barra voltar inteira. A página não muda de tamanho a cada quadro. */
   recolhida: boolean
 }
 export type Caixa = { x: number; y: number; largura: number; altura: number }
@@ -87,6 +87,9 @@ type Aberto = { menu: boolean; grade: boolean; tela: NomeDaTela | null; motorAnt
 export const aberto = criarLoja<Aberto>({ menu: false, grade: false, tela: null, motorAntigo: false })
 export const abrirTela = (nome: NomeDaTela) => aberto.mudar({ menu: false, tela: nome })
 export const fecharTudo = () => aberto.mudar({ menu: false, grade: false, tela: null })
+
+/** A primeira abertura guarda as barras, e as mostra no passo em que a pessoa as escolhe. */
+export const abertura = criarLoja<{ escolheBarra: boolean }>({ escolheBarra: false })
 
 /** Onde foi o último toque: é dali que as telas nascem. */
 export const ultimoToque = { x: 0, y: 0 }

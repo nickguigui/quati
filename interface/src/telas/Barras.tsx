@@ -1,15 +1,15 @@
 import { AnimatePresence, useIsPresent } from 'motion/react'
 import * as m from 'motion/react-m'
-import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { inicio, voltar } from '../acoes'
 import { avancar, useAbaAtual, useAbaNaTela } from '../estado/abas'
-import { useMovimento } from '../estado/config'
+import { config, useMovimento } from '../estado/config'
 import { useModulo } from '../estado/funcoes'
 import { indicador } from '../estado/indicador'
 import { usar } from '../estado/loja'
-import { aberto, tamanhoDasBarras, tela, umaLinha, type Tela } from '../estado/tela'
+import { aberto, abertura, alturaDasBarras, tamanhoDasBarras, tela, umaLinha, type Tela } from '../estado/tela'
 import * as I from '../marca/icones'
-import { emQuadros, MOLAS } from '../movimento/molas'
+import { useDeslizar } from '../movimento/deslizar'
 import { BotaoIcone } from '../pecas/Botao'
 import { SimboloDoMenu } from '../pecas/SimboloDoMenu'
 import { useT } from '../textos'
@@ -80,17 +80,24 @@ function Borda({ lado, altura, solto, carga, children }: PropsDaBorda) {
   const escondida = usar(tela, (e) => e.escondida)
   // Sumir e voltar ao rolar usam a mola curta: a página só acerta o tamanho quando ela para.
   const rolando = usar(tela, (e) => e.escondida || e.recolhida)
+  // Na primeira abertura, ela só aparece no passo em que a pessoa escolhe onde ela fica, e passa na frente dele.
+  const primeira = usar(config, (c) => c.primeiraVez)
+  const escolhendo = usar(abertura, (a) => a.escolheBarra)
+  const longe = escondida || (primeira && !escolhendo)
   const { move, entrar, sair } = useMovimento()
   const alvo = useRef<HTMLDivElement>(null)
-  useSubir(alvo, lado === 'baixo')
+  // O teclado muda a margem de uma vez só: a barra sobe junto com ele.
+  useDeslizar(alvo, usar(tela, ({ margens: { baixo, teclado } }) => (lado === 'baixo' ? Math.max(baixo, teclado) : 0)))
   const cima = lado === 'cima'
   const dentro = { opacity: 1, transform: 'translateY(0%)' }
-  const fora = { opacity: move ? 1 : 0, transform: `translateY(${!move ? 0 : cima ? -100 : 100}%)` }
+  // Solta, ela leva a sombra junto, que passa da borda dela.
+  const longa = solto ? 150 : 100
+  const fora = { opacity: move ? 1 : 0, transform: `translateY(${!move ? 0 : cima ? -longa : longa}%)` }
   return (
-    <div ref={alvo} inert={!presente} data-barra={presente ? lado : undefined} className={`fixed inset-x-0 z-20 ${cima ? 'top-0' : 'bottom-0'}`}>
+    <div ref={alvo} inert={!presente} data-barra={presente ? lado : undefined} className={`fixed inset-x-0 ${primeira || escolhendo ? 'z-46' : 'z-20'} ${cima ? 'top-0' : 'bottom-0'}`}>
       <m.div
         initial={fora}
-        animate={escondida ? fora : dentro}
+        animate={longe ? fora : dentro}
         exit={{ ...fora, transition: sair }}
         transition={rolando ? sair : entrar}
         onAnimationComplete={() => presente && tela.mudar({ recolhida: tela.ler().escondida })}
@@ -110,34 +117,21 @@ function Borda({ lado, altura, solto, carga, children }: PropsDaBorda) {
   )
 }
 
-/** O teclado muda a margem de uma vez só. A barra vai do lugar antigo ao novo com mola, junto com ele. */
-function useSubir(alvo: RefObject<HTMLElement | null>, embaixo: boolean) {
-  const fundo = usar(tela, ({ margens: { baixo, teclado } }) => Math.max(baixo, teclado))
-  const { move } = useMovimento()
-  const antes = useRef(fundo)
-  useLayoutEffect(() => {
-    const falta = fundo - antes.current
-    antes.current = fundo
-    if (falta && move && embaixo) alvo.current!.animate({ transform: [`translateY(${falta}px)`, 'translateY(0px)'] }, emQuadros(MOLAS.seca))
-  }, [alvo, embaixo, fundo, move])
-}
-
 /**
  * O que o site não alcança: o recorte da câmera, o relógio e a faixa dos gestos. Sem isto, ali apareceria
- * o fundo do sistema. O lugar das barras também fica pintado até a página crescer sobre ele.
+ * o fundo do sistema. O lugar das barras também é pintado, para quando elas trocam de lado.
  */
 function Beiradas() {
   const t = usar(tela, (e) => e)
-  const barras = tamanhoDasBarras(t)
+  const barras = alturaDasBarras(t)
   if (!useAbaNaTela()) return null
-  const vaga = `troca-cor inset-x-0 z-10 ${t.recolhida ? 'opacity-0' : ''}`
   return (
     <div aria-hidden className="pointer-events-none *:fixed *:bg-superficie">
       <div className="inset-y-0 left-0 z-10 w-(--m-esq)" />
       <div className="inset-y-0 right-0 z-10 w-(--m-dir)" />
       <div className="inset-x-0 bottom-0 z-10 h-(--m-fundo)" />
-      <div className={`${vaga} top-(--m-cima)`} style={{ height: barras.cima }} />
-      <div className={`${vaga} bottom-(--m-fundo)`} style={{ height: barras.baixo }} />
+      <div className="inset-x-0 top-(--m-cima) z-10" style={{ height: barras.cima }} />
+      <div className="inset-x-0 bottom-(--m-fundo) z-10" style={{ height: barras.baixo }} />
       {/* Por cima da barra: ela some por trás do relógio e dos gestos. */}
       <div className="inset-x-0 top-0 z-21 h-(--m-cima)" />
       <div className="inset-x-0 bottom-0 z-21 h-(--m-baixo)" />

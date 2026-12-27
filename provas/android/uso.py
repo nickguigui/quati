@@ -76,7 +76,8 @@ def teclado_some(q):
     q.digitar(endereco[12:])
     esperar(lambda: campo()[0] == endereco, 8)
     q.digitar("\n")
-    exigir(q.servidor_de_provas.chegou(lambda p: p["dados"].get("de") == "teclado", 10, inicio), "o endereço não abriu")
+    exigir(q.servidor_de_provas.chegou(lambda p: p["dados"].get("de") == "teclado", 10, inicio),
+           f"digitei {endereco}, e o servidor recebeu {q.servidor_de_provas.recebidos(inicio)}")
     # Sem nada digitado, o Voltar que fecha o teclado também sai da barra, como sempre. A pessoa vê o teclado
     # antes de fechar: `aberto` só diz que o Android mandou abrir, e o desenho pode levar mais de um segundo.
     def visivel():
@@ -507,7 +508,7 @@ def limpar(q):
     q.fotografar("limpar")
     q.tocar("radio", "limpar.tudo")
     for chave in ("limpar.historico", "limpar.sites"):
-        if not marcada(q, chave):
+        if not q.marcada("switch", chave):
             q.tocar("switch", chave)
     q.tocar("button", "geral.apagar")
     exigir(esperar(lambda: "sessao" not in (site.avaliar(ver) and "" or cookie()), 10, 0.5), "o cookie continua")
@@ -517,13 +518,6 @@ def limpar(q):
     site = q.abrir(A + "/nada.html")
     exigir(site.avaliar(ver) is None and "sessao" not in cookie(), "voltou depois de fechar o app")
     return "cookies, dados dos sites e histórico, e não voltam"
-
-
-def marcada(q, chave):
-    no = q.achar("switch", chave)
-    objeto = q.tela.pedir("DOM.resolveNode", backendNodeId=no)["object"]["objectId"]
-    return q.tela.pedir("Runtime.callFunctionOn", objectId=objeto, returnByValue=True,
-                        functionDeclaration="function () { return this.checked }")["result"]["value"]
 
 
 # ------------------------------------------------------------- tela refeita e quedas

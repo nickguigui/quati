@@ -1,40 +1,57 @@
+// As escolhas de aparência. Aparecem em Ajustes e na primeira abertura.
+
 import { config, mudarConfig } from '../estado/config'
 import { usar } from '../estado/loja'
+import { trocarVisual } from '../movimento/troca'
 import { Desenho } from '../pecas/Desenho'
-import { EscolhaDeCor } from '../pecas/Destaque'
-import { Cartoes, Grupo, Opcoes, Parte } from '../pecas/Escolhas'
+import { DesenhoDoEstilo } from '../pecas/DesenhoDoEstilo'
+import { Cartoes, Parte, Pilulas } from '../pecas/Escolhas'
 import { useT } from '../textos'
 
-const BARRAS = ['dividida', 'cima', 'baixo'] as const
-const ORGANIZACOES = ['classica', 'enxuta'] as const
+const ESTILOS = ['vidro', 'console', 'pontos', 'estudio'] as const
+const TEMAS = ['claro', 'escuro', 'horario', 'sistema'] as const
+export const BARRAS = ['dividida', 'cima', 'baixo'] as const
+export const ORGANIZACOES = ['classica', 'enxuta'] as const
 
-export function Aparencia() {
+export function EscolhaDeEstilo() {
   const t = useT()
-  const { tema, noite, barra, organizacao } = usar(config, (c) => c)
+  const valor = usar(config, (c) => c.estilo)
   return (
-    <Grupo titulo={t('aparencia.titulo')}>
-      <Parte titulo={t('tema.titulo')}>
-        <Opcoes
-          nome={t('tema.titulo')}
-          valor={tema}
-          aoMudar={(tema) => void mudarConfig({ tema })}
-          opcoes={[
-            { valor: 'sistema', nome: t('tema.sistema') },
-            { valor: 'claro', nome: t('tema.claro') },
-            { valor: 'escuro', nome: t('tema.escuro') },
-            { valor: 'horario', nome: t('tema.horario'), nota: t('tema.horario_nota') },
-          ]}
-        />
-        {tema === 'horario' && (
-          <div className="flex flex-wrap gap-x-6 gap-y-1 px-borda pt-1 pl-12">
+    <Cartoes
+      largos
+      nome={t('aparencia.estilo')}
+      valor={valor}
+      aoMudar={(estilo) => trocarVisual({ estilo })}
+      opcoes={ESTILOS.map((e) => ({ valor: e, nome: t(`estilo.${e}`), desenho: <DesenhoDoEstilo estilo={e} /> }))}
+    />
+  )
+}
+
+export function EscolhaDeTema() {
+  const t = useT()
+  const { tema, noite } = usar(config, (c) => c)
+  return (
+    <div className="px-borda">
+      <Pilulas pares nome={t('tema.titulo')} valor={tema} aoMudar={(tema) => trocarVisual({ tema })} opcoes={TEMAS.map((v) => ({ valor: v, nome: t(`tema.${v}`) }))} />
+      {tema === 'horario' && (
+        <>
+          <p className="mt-2 text-nota text-quieto">{t('tema.horario_nota')}</p>
+          <div className="mt-1 flex flex-wrap gap-x-6 gap-y-1">
             <Hora nome={t('tema.de')} minuto={noite.de} aoMudar={(de) => void mudarConfig({ noite: { ...noite, de } })} />
             <Hora nome={t('tema.ate')} minuto={noite.ate} aoMudar={(ate) => void mudarConfig({ noite: { ...noite, ate } })} />
           </div>
-        )}
-      </Parte>
-      <Parte titulo={t('aparencia.cor')}>
-        <EscolhaDeCor />
-      </Parte>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Em Ajustes, onde a barra de verdade está atrás da janela: os desenhos a mostram. */
+export function BarraEBotoes() {
+  const t = useT()
+  const { barra, organizacao } = usar(config, (c) => c)
+  return (
+    <>
       <Parte titulo={t('aparencia.barra')}>
         <Cartoes
           nome={t('aparencia.barra')}
@@ -52,7 +69,7 @@ export function Aparencia() {
           opcoes={ORGANIZACOES.map((o) => ({ valor: o, nome: t(`aparencia.${o}`), nota: t(`aparencia.${o}_nota`), desenho: <Desenho barra={barra} organizacao={o} /> }))}
         />
       </Parte>
-    </Grupo>
+    </>
   )
 }
 

@@ -6,7 +6,7 @@ import { criarLoja, usar } from '../estado/loja'
 import { useEscuro } from '../estado/tema'
 import { Certo } from '../marca/icones'
 import type { Config } from '../ponte/tipos'
-import { useT } from '../textos'
+import { useT, type Chave } from '../textos'
 import { deHsl, legivel, paraHsl } from './cor'
 
 type Cor = Config['destaque']
@@ -83,6 +83,12 @@ export const PRONTAS = {
 type Pronta = keyof typeof PRONTAS
 const NOMES = Object.keys(PRONTAS) as Pronta[]
 
+/** O nome da cor que está valendo. */
+export const nomeDaCor = (cor: Cor): Chave => {
+  const pronta = NOMES.find((n) => PRONTAS[n] === cor)
+  return pronta ? `cor.${pronta}` : cor === 'padrao' ? 'aparencia.cor_padrao' : 'aparencia.outra_cor'
+}
+
 const daTrilha = (matiz: number) => deHsl({ matiz, saturacao: 0.7, claridade: 0.5 }) as Cor
 /** Para dizer em palavras uma cor da trilha. O cinza não tem matiz. */
 const maisPerto = (matiz: number) => {
@@ -112,7 +118,7 @@ export function EscolhaDeCor() {
   )
   return (
     <>
-      <div role="radiogroup" aria-label={t('aparencia.cor')} className="grid grid-cols-5 gap-y-1 px-2 min-[560px]:grid-cols-10">
+      <div role="radiogroup" aria-label={t('aparencia.cor')} className="grid grid-cols-5 gap-y-1 px-2">
         {bolinha('padrao', t('aparencia.cor_padrao'), padrao)}
         {NOMES.map((n) => bolinha(PRONTAS[n], t(`cor.${n}`), vista(PRONTAS[n])))}
       </div>

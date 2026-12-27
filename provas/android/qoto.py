@@ -82,11 +82,19 @@ class Qoto(App):
     def clicar(self, x, y):
         aparelho.tocar(x, y)
 
+    def rolar(self, site, sentido, ms=300):
+        """O dedo arrasta a página pelo meio dela e solta com embalo. Para ela descer, o dedo sobe."""
+        x, y, largura, altura = self.lugar(site)
+        de, ate = (0.75, 0.3) if sentido == "baixo" else (0.3, 0.75)
+        meio = round(x + largura / 2)
+        shell(f"input swipe {meio} {round(y + altura * de)} {meio} {round(y + altura * ate)} {ms}")
+
     def digitar(self, texto):
         if texto == "\n":
-            aparelho.tecla("ENTER")
-        else:
-            shell(f"input text '{texto}'")
+            return aparelho.confirmar(self.observacoes)
+        antes, de, ate = self.tela.avaliar("(({ value, selectionStart, selectionEnd }) => [value, selectionStart, selectionEnd])(document.activeElement)")
+        aparelho.digitar(texto, antes[:de] + texto + antes[ate:],
+                         lambda: self.tela.avaliar("document.activeElement?.value ?? null"), self.observacoes)
 
     @contextlib.contextmanager
     def tela_refeita(self):

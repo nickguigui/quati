@@ -1,5 +1,6 @@
 """O emulador visto de fora: toques, telas do Android, arquivos e processos."""
 
+import html
 import re
 import shlex
 import subprocess
@@ -7,6 +8,7 @@ import time
 from collections import Counter
 
 from comum.qoto import SemAparelho, esperar
+from comum.relatorio import Reprovou
 
 PASTA = "/sdcard/Download"
 
@@ -45,8 +47,51 @@ def tocar(x, y):
     shell(f"input tap {round(x)} {round(y)}")
 
 
-def tecla(nome):
-    shell(f"input keyevent {nome}")
+def tecla(*nomes):
+    shell(f"input keyevent {' '.join(nomes)}")
+
+
+#: Quantas letras vão em cada `input text`. Ele dá a mesma hora a todas e espera uma por uma, e o Android joga fora
+#: a tecla que passa de 10 segundos de idade. Com o teclado do emulador lento, um endereço inteiro passava.
+PEDACO = 8
+
+
+def teclar(comando):
+    """Manda as teclas e diz quantas o Android jogou fora, pelo registro dele."""
+    shell("log -t Provas teclas; " + comando)
+    registro = adb("logcat", "-d", "-s", "Provas:I", "InputManager:W").rpartition("Provas")[2]
+    return len(re.findall(r"Input event injection from pid \d+ failed", registro))
+
+
+def digitar(texto, certo, no_campo, observacoes):
+    """Digita e só volta com o campo como devia ficar, em `certo`. `no_campo()` diz como ele está.
+
+    Tecla que o próprio Android recusou não é defeito do app: aí apaga e digita tudo de novo, até duas vezes, e
+    conta em `observacoes`. Letra que some sem isso é defeito nosso, e reprova na hora."""
+    for vez in range(3):
+        falta = certo if vez else texto
+        recusadas = teclar("; ".join(f"input text {shlex.quote(falta[i:i + PEDACO])}" for i in range(0, len(falta), PEDACO)))
+        if esperar(lambda: no_campo() == certo, 8):
+            return
+        ficou = no_campo()
+        if not recusadas:
+            raise Reprovou(f"o campo devia ficar com “{certo}” e ficou com “{ficou}”, e o Android não recusou nenhuma tecla")
+        observacoes.append(f"o Android recusou teclas ({recusadas}), e no campo ficou “{ficou}”")
+        if vez < 2:
+            tecla("MOVE_END", *["DEL"] * len(ficou or certo))
+            if not esperar(lambda: no_campo() == "", 8):
+                raise Reprovou(f"não consegui apagar o que ficou no campo: “{no_campo()}”")
+            observacoes.append("digitei de novo")
+    raise Reprovou(f"nas três vezes em que digitei “{certo}”, o Android recusou teclas")
+
+
+def confirmar(observacoes):
+    """O Enter. Se foi ele que o Android recusou, de novo."""
+    for _ in range(3):
+        if not teclar("input keyevent ENTER"):
+            return
+        observacoes.append("o Android recusou o Enter")
+    raise Reprovou("o Android recusou o Enter três vezes")
 
 
 def na_frente():
@@ -97,6 +142,15 @@ def no_da_tela(xml, texto=None, codigo=None):
             x1, y1, x2, y2 = map(int, medida.groups())
             if x2 > x1 and y2 > y1:
                 return (x1 + x2) / 2, (y1 + y2) / 2
+    return None
+
+
+def campo_na_tela():
+    """O que está escrito no campo de texto, ou `None` se não há um. Vazio, ele pode vir com o convite no lugar."""
+    for no in re.findall(r"<node [^>]*>", arvore()):
+        if 'class="android.widget.EditText"' in no:
+            texto, convite = (html.unescape(achado[1]) if (achado := re.search(rf' {nome}="([^"]*)"', no)) else "" for nome in ("text", "hint"))
+            return "" if texto == convite else texto
     return None
 
 
