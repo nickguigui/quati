@@ -4,7 +4,7 @@
 type Rgb = [number, number, number]
 
 /** O contraste pedido para texto. O resto do app usa a mesma régua, em `estilos/LEIA.md`. */
-export const PARA_LER = 4.5
+const PARA_LER = 4.5
 
 const deHex = (cor: string) => [1, 3, 5].map((i) => parseInt(cor.slice(i, i + 2), 16)) as Rgb
 const paraHex = (cor: Rgb) => '#' + cor.map((n) => Math.round(n).toString(16).padStart(2, '0')).join('')

@@ -24,11 +24,15 @@ const presa = () =>
   pedidos.ler().lista.some((p) => p.aba === abaAtual()?.nativa) ||
   focoNaBarra()
 
+function daFrente() {
+  const aba = abaAtual()
+  return { aba: aba?.id ?? 0, dono: maquina(aba?.url ?? ''), carregando: !!aba?.carregando, progresso: aba?.progresso ?? 0 }
+}
+
 function ligar() {
-  let antes = { aba: 0, dono: '', carregando: false, progresso: 0 }
+  let antes = daFrente()
   const olharPagina = () => {
-    const aba = abaAtual()
-    const agora = { aba: aba?.id ?? 0, dono: maquina(aba?.url ?? ''), carregando: !!aba?.carregando, progresso: aba?.progresso ?? 0 }
+    const agora = daFrente()
     // O progresso só recua quando a página começa de novo.
     const comecou = agora.carregando && (!antes.carregando || agora.progresso < antes.progresso)
     if (comecou || agora.aba !== antes.aba || agora.dono !== antes.dono) mostrar()

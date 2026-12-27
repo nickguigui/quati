@@ -207,7 +207,6 @@ describe('a barra que some', () => {
     ['outra página, sem avisar que começou', () => pagina({ url: 'https://falso.exemplo/' })],
     ['um erro', () => pagina({ erro: 'sem_internet' })],
     ['a página que parou', () => app.abas.aoCair({ tipo: 'caiu', aba: 1, quebrou: true })],
-    ['outra aba', () => app.abas.abrirUrl('https://b.exemplo/')],
     ['a tela inicial', () => app.abas.irAoInicio()],
     ['uma pergunta do site', () => app.pedidos.aoPedir({ tipo: 'pedido', pedido: 1, aba: 1, origem: 'https://a.exemplo', especie: 'camera' })],
     ['o teclado', () => app.tela.tela.mudar({ margens: { ...t().margens, teclado: 290 } })],
@@ -219,6 +218,19 @@ describe('a barra que some', () => {
     expect(t().escondida).toBe(false)
     await chegou()
     expect(app.tela.alturaDasBarras(t())).toEqual({ cima: 64, baixo: 64 })
+  })
+
+  it('volta com outra aba, mesmo que seja do mesmo site e já esteja pronta', async () => {
+    const primeira = app.abas.abas.ler().atual
+    app.abas.novaAba()
+    app.abas.abrirUrl('https://a.exemplo/')
+    await assentar()
+    pagina({ aba: 2 })
+    app.abas.mostrar(primeira)
+    await assentar()
+    await sumir()
+    app.abas.mostrar(app.abas.abas.ler().lista[1].id)
+    expect(t().escondida).toBe(false)
   })
 
   it('uma página que recomeça enquanto ainda carregava também a traz', async () => {

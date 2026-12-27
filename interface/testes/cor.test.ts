@@ -3,8 +3,10 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { contraste, deHsl, legivel, PARA_LER, paraHsl } from '../src/pecas/cor'
+import { contraste, deHsl, legivel, paraHsl } from '../src/pecas/cor'
 
+/** O que a WCAG pede para texto. */
+const PARA_LER = 4.5
 const ESTILOS = join(import.meta.dirname, '../src/estilos')
 const css = readdirSync(ESTILOS).filter((a) => a.endsWith('.css')).map((a) => [a, readFileSync(join(ESTILOS, a), 'utf8')] as const)
 /** Os três fundos de cada estilo e tema, como estão escritos em `estilos/`. */
