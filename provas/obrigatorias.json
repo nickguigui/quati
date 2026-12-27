@@ -84,6 +84,15 @@
     "MP3 da pessoa, e o recusado devolve o de antes",
     "O app não fechou nem travou durante as provas"
   ],
+  "android-16-vidro": [
+    "O vidro fica só na tela inicial, e volta com ela",
+    "Usar versão simples tira o vidro na hora, e a escolha fica",
+    "Sem vidro, nenhum arquivo dele é pedido",
+    "No Automático, vidro que trava vira versão simples, com aviso",
+    "Guardar o app e voltar não some com as barras do vidro",
+    "Na primeira abertura, as barras de vidro mostram a escolha",
+    "O app não fechou nem travou durante as provas"
+  ],
   "android-14": [
     "O app abre e se reconhece sem proteção",
     "Motor antigo recusa abrir sites",
@@ -161,6 +170,12 @@
     "Cada estilo cabe em seis idiomas",
     "Cada barra com cada organização não cobre a página",
     "MP3 da pessoa, e o recusado devolve o de antes",
+    "O vidro fica só na tela inicial, e volta com ela",
+    "Usar versão simples tira o vidro na hora, e a escolha fica",
+    "Sem vidro, nenhum arquivo dele é pedido",
+    "No Automático, vidro que trava vira versão simples, com aviso",
+    "Guardar o app e voltar não some com as barras do vidro",
+    "Na primeira abertura, as barras de vidro mostram a escolha",
     "Pedaço de download sai ao reabrir, e o arquivo da pessoa fica",
     "Fechar no X com um download andando",
     "Fechar no X guarda as abas e não deixa nada rodando",

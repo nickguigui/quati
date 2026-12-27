@@ -34,6 +34,7 @@ class Qoto(App):
     # sobre a pior, 7,1 s.
     TETO_DA_BARRA = 10
     FORMAS, ESTREITA, TECLADO = ("em pé", "deitado"), "em pé", True
+    GUARDAR = ("ir para a tela inicial do aparelho", "o Android pedir a memória de volta")
     pid = ""
     #: Como a pessoa deixou a rotação, enquanto uma prova mexe nela.
     rotacao = None
@@ -123,6 +124,27 @@ class Qoto(App):
             self.capturar(self.saida / "seletor.png")
             raise Reprovou(f"“{nome}” não aparece no seletor do Android")
         exigir(esperar(self.na_frente, 10), "escolher o arquivo não voltou ao app")
+
+    def cores_na_tela(self, pontos):
+        largura, cru = aparelho.imagem_crua()
+        return [tuple(cru[i:i + 3]) for i in ((round(y) * largura + round(x)) * 4 for x, y in pontos)]
+
+    def guardar(self, como):
+        aparelho.tecla("HOME")
+        exigir(esperar(lambda: not self.na_frente(), 8), f"o app não foi para trás: na frente está {aparelho.na_frente()}")
+        if como == self.GUARDAR[1]:
+            # É quando o motor devolve a placa de vídeo.
+            saida = shell(f"am send-trim-memory {APP} COMPLETE").strip()
+            if saida:
+                self.observacoes.append(f"ao pedir a memória, o Android disse: {saida[:120]}")
+
+    def trazer_de_volta(self):
+        self.lancar()
+        if not esperar(self.na_frente, 8):
+            # Um app que ainda estava abrindo tomou a vez de novo.
+            shell(f"am force-stop {aparelho.na_frente().split('/')[0]}")
+            self.lancar()
+            exigir(esperar(self.na_frente, 10), f"não consegui voltar ao app; na frente está {aparelho.na_frente()}")
 
     @contextlib.contextmanager
     def tela_refeita(self):

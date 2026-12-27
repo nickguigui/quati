@@ -19,6 +19,7 @@ sys.stderr.reconfigure(encoding="utf-8")
 import comum.aparencia  # noqa: E402, F401
 import comum.seguranca  # noqa: E402, F401
 import comum.uso  # noqa: E402, F401
+import comum.vidro  # noqa: E402, F401
 from comum.relatorio import Relatorio  # noqa: E402
 from comum.rodada import conferir_lista, rodada  # noqa: E402
 from comum.roteiro import PROVAS, W  # noqa: E402
@@ -54,7 +55,7 @@ def main():
             q.do_zero()
 
     try:
-        passou = rodada(q, relatorio, PROVAS[W], comecar, a.so)
+        passou = rodada(q, relatorio, PROVAS[W], comecar, a.so, limite=35 * 60)
     finally:
         q.matar()
         if q.programa:

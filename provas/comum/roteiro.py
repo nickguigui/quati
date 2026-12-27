@@ -11,7 +11,7 @@ from .relatorio import exigir
 from .servidor import A, PAGINAS
 
 S, U, W = "android-16-seguranca", "android-16-uso", "windows"
-BARRA, APARENCIA = "android-16-barra", "android-16-aparencia"
+BARRA, APARENCIA, VIDRO = "android-16-barra", "android-16-aparencia", "android-16-vidro"
 PROVAS = {}
 
 

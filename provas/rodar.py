@@ -21,6 +21,7 @@ from android.arquivos import Arquivos  # noqa: E402
 import comum.aparencia  # noqa: E402, F401
 import comum.seguranca  # noqa: E402, F401
 import comum.uso  # noqa: E402, F401
+import comum.vidro  # noqa: E402, F401
 from comum.qoto import esperar  # noqa: E402
 from comum.relatorio import Relatorio  # noqa: E402
 from comum.rodada import conferir_lista, rodada  # noqa: E402

@@ -5,7 +5,7 @@ import json
 import re
 import time
 
-from comum.qoto import esperar
+from comum.qoto import a_vista, esperar
 from comum.relatorio import NaoDeu, controle, exigir
 from comum.roteiro import BARRA, prova
 from comum.servidor import A
@@ -233,7 +233,7 @@ def volta_sozinha(q):
 
     esconder(q, site)
     # Escondida, ninguém alcança o botão com o dedo. O leitor de tela e o teclado, sim.
-    q.tela.avaliar("document.querySelector('[data-abre-menu]').click()")
+    q.tela.avaliar(f"document.querySelector('{a_vista('[data-abre-menu]')}').click()")
     exigir(q.achar("menuitem", "ajustes.titulo"), "o menu não abriu")
     exigir_volta("menu")
     fechar_menu(q)

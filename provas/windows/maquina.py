@@ -201,6 +201,10 @@ def minimizar(janela):
     user32.ShowWindow(janela, 6)
 
 
+def restaurar(janela):
+    user32.ShowWindow(janela, 9)
+
+
 def minimizada(janela):
     return bool(user32.IsIconic(janela))
 

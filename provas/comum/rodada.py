@@ -12,8 +12,9 @@ from .inspecao import Desligou, ErroNaPagina
 from .qoto import Recusou, SemAparelho
 from .relatorio import NaoDeu, Reprovou
 
-#: Uma máquina presa não pode gastar a tarde toda. O que faltar aparece como obrigatória sem resultado.
-LIMITE = 20 * 60
+#: Uma máquina presa não pode gastar a tarde toda. O que faltar aparece como obrigatória sem resultado. No
+#: `fase-1.yml`, o emulador tem 35 minutos, e ainda precisa ligar.
+LIMITE = 25 * 60
 INTEIRO = "O app não fechou nem travou durante as provas"
 SEM_CONVERSA = (Desligou, ErroNaPagina, SemAparelho)
 
@@ -87,13 +88,13 @@ def parar(*_):
     raise Tempo
 
 
-def rodada(q, relatorio, provas, preparar, so=None, limpo=True):
+def rodada(q, relatorio, provas, preparar, so=None, limpo=True, limite=LIMITE):
     """`preparar` deixa o app pronto para a primeira prova. Sem `limpo`, cada prova cuida do app sozinha.
     A ordem é a de `obrigatorias.json`, e as opcionais ficam para o fim."""
     ordem = {nome: n for n, nome in enumerate(relatorio.obrigatorias)}
     provas = sorted(provas, key=lambda p: ordem.get(p[0], len(ordem)))
     signal.signal(signal.SIGTERM, parar)
-    relogio = threading.Timer(LIMITE, lambda: signal.raise_signal(signal.SIGTERM))
+    relogio = threading.Timer(limite, lambda: signal.raise_signal(signal.SIGTERM))
     relogio.daemon = True
     relogio.start()
     try:

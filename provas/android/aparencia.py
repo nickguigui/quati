@@ -11,7 +11,7 @@ from comum.uso import abrir_menu, faz_som, fechar_menu
 
 from .aparelho import adb, na_frente, shell, tecla
 from .qoto import TELA
-from .uso import no_app, voltar_ao_app
+from .uso import no_app
 
 # ------------------------------------------------------------------ primeira pintura
 
@@ -136,7 +136,7 @@ def silencioso(q):
         tecla("HOME")
         exigir(esperar(lambda: not no_app(), 8), f"o app não foi para trás: na frente está {na_frente()}")
         mudar_toque(modo)
-        voltar_ao_app(q)
+        q.trazer_de_volta()
 
     with toque_de_volta():
         try:

@@ -44,6 +44,12 @@ PADRAO = {
     "sons": {"volume": 60, "abas": True, "menus": True, "botoes": True, "chaves": True, "tema": True},
 }
 
+def a_vista(seletor):
+    """Só o que é do conjunto de barras que a pessoa vê. O de vidro é montado escondido, com o outro à vista, e fica
+    guardado enquanto há um site aberto: nos dois casos ele é `inert`."""
+    return f"{seletor}:not([data-vidro][inert] *)"
+
+
 # O canal dos eventos é o que sobra na lista de chamadas depois que os comandos respondem.
 PRONTA = "document.getElementById('raiz')?.childElementCount > 0 && window.__TAURI_INTERNALS__?.callbacks?.size > 0"
 
@@ -76,7 +82,8 @@ class App:
     """O que cada sistema completa: `processo`, `lancar`, `matar`, `conectar`, `_alvos`, `_sessao`,
     `digitar(texto)`, `clicar(x, y)` em pixels da tela, `rolar(site, sentido)` como a pessoa, e onde a página de
     um site começa nela, em `canto(site)`. O Enter vai em `digitar` como quebra de linha. Para a aparência,
-    `dar_forma(forma)`, `tema_do_aparelho(escuro)` e `escolher_arquivo(nome, endereco)` no seletor já pedido."""
+    `dar_forma(forma)`, `tema_do_aparelho(escuro)`, `escolher_arquivo(nome, endereco)` no seletor já pedido,
+    `cores_na_tela(pontos)`, `guardar(como)` e `trazer_de_volta()`."""
 
     #: Respostas à página hostil que mudam neste sistema.
     HOSTIL = {}
@@ -100,6 +107,8 @@ class App:
     ESTREITA = None
     #: O sistema abre um teclado na tela.
     TECLADO = False
+    #: Os jeitos de tirar o app da frente que `guardar` conhece.
+    GUARDAR = ()
 
     def __init__(self, servidor):
         self.servidor = servidor
@@ -413,13 +422,13 @@ class App:
 
     def barra(self):
         """Quanto está à vista da barra mais escondida e da mais visível, de 0 a 1. Dividida, são duas."""
-        return self.tela.avaliar("""(() => {
-          const vistas = [...document.querySelectorAll('[data-barra]')].map(({ firstElementChild: e }) => {
+        return self.tela.avaliar("""((quais) => {
+          const vistas = [...document.querySelectorAll(quais)].map(({ firstElementChild: e }) => {
             const r = e.getBoundingClientRect();
             return Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / r.height * getComputedStyle(e).opacity;
           });
           return [Math.min(...vistas), Math.max(...vistas)];
-        })()""")
+        })(""" + json.dumps(a_vista("[data-barra]")) + ")")
 
     def barra_some(self, prazo=4):
         return bool(esperar(lambda: self.barra()[1] < 0.02, prazo))

@@ -4,7 +4,7 @@ import json
 import re
 import time
 
-from comum.qoto import esperar
+from comum.qoto import a_vista, esperar
 from comum.relatorio import NaoDeu, controle, exigir
 from comum.roteiro import U, prova
 from comum.servidor import A, B, GRANDE, PORTA, resumo
@@ -17,15 +17,6 @@ from .qoto import APP, BOTOES, GESTOS
 
 def no_app():
     return na_frente().startswith(APP)
-
-
-def voltar_ao_app(q):
-    q.lancar()
-    if not esperar(no_app, 8):
-        # Um app que ainda estava abrindo tomou a vez de novo.
-        shell(f"am force-stop {na_frente().split('/')[0]}")
-        q.lancar()
-        exigir(esperar(no_app, 10), f"não consegui voltar ao app; na frente está {na_frente()}")
 
 
 # ------------------------------------------------------------------- pela tela
@@ -48,7 +39,7 @@ def voltar_ate_sair(q):
     exigir(no_app(), "saiu do app antes de passar pela tela inicial")
     tecla("BACK")
     exigir(esperar(lambda: not no_app(), 8), "na tela inicial, Voltar não saiu")
-    voltar_ao_app(q)
+    q.trazer_de_volta()
     exigir(q.processo() == pid and site.aba in q.abas()[1], "sair pelo Voltar perdeu a aba")
     return "menu, página, início, fora; e a aba continua lá"
 
@@ -60,7 +51,7 @@ def teclado_some(q):
         return "mInputShown=true" in shell("dumpsys input_method")
 
     def campo():
-        return q.tela.avaliar("[document.querySelector('[data-campo] input').value, document.activeElement?.tagName === 'INPUT']")
+        return q.tela.avaliar(f"[document.querySelector('{a_vista('[data-campo]')} input').value, document.activeElement?.tagName === 'INPUT']")
 
     endereco, inicio = A + "/nada.html?de=teclado", len(q.servidor_de_provas.pedidos)
     comeco = time.monotonic()
@@ -223,7 +214,7 @@ def download(q):
     q.pagina("baixa_abrir", id=pequeno["id"])
     exigir(esperar(lambda: not no_app(), 10), "abrir o arquivo pronto não abriu outro app")
     quem = na_frente()
-    voltar_ao_app(q)
+    q.trazer_de_volta()
     return f"50 MB com {len(meio)} avisos de progresso; abre em {quem.split('/')[0]}"
 
 
@@ -484,7 +475,7 @@ def motor(q):
     if codigo is None:
         exigir(esperar(lambda: not no_app(), 10), "aceitou, mas nada abriu")
         quem = na_frente().split("/")[0]
-        voltar_ao_app(q)
+        q.trazer_de_volta()
         return f"abriu em {quem}"
     # Este emulador não tem a loja. Sem navegador também, recusar é o certo.
     exigir(codigo == "sem_suporte" and no_app(), f"recusou com {codigo}")
@@ -547,7 +538,7 @@ def tela_refeita(q):
             if nome == "não manter telas":
                 tecla("HOME")
                 esperar(lambda: not no_app(), 6)
-                voltar_ao_app(q)
+                q.trazer_de_volta()
             time.sleep(1.5)
             q.conectar()
             exigir(q.processo() == pid, f"{nome}: o app fechou")

@@ -6,7 +6,7 @@ import secrets
 import time
 from urllib.parse import quote
 
-from .qoto import IDIOMAS, PADRAO, esperar
+from .qoto import IDIOMAS, PADRAO, a_vista, esperar
 from .relatorio import Reprovou, controle, exigir
 from .roteiro import U, W, contar_sons, esperar_saida, prova, saida_de_som, sons
 from .servidor import A, B, PEQUENO, PRIVADO, resumo
@@ -38,11 +38,11 @@ VISUAL = """(() => {
   return [estilo, tema, [h.fontFamily.split(',')[0], h.color, b.borderRadius, b.backgroundColor].join(' ')];
 })()"""
 #: As barras à vista, com quantos botões cada uma tem. Na frente da folha, mas sem toque: ali elas só mostram a escolha.
-BARRAS = """[...document.querySelectorAll('[data-barra]')].map((e) => {
+BARRAS = f"""[...document.querySelectorAll('{a_vista("[data-barra]")}')].map((e) => {{
   const botoes = [...e.querySelectorAll('button')], r = (e.querySelector('[data-campo]') ?? botoes[0])?.getBoundingClientRect();
   const folha = document.querySelector('[role=dialog]'), altura = (x) => +getComputedStyle(x).zIndex;
   return r && r.top >= 0 && r.bottom <= innerHeight && (!folha || altura(e) > altura(folha)) && [e.dataset.barra, botoes.length];
-}).filter(Boolean).sort()"""
+}}).filter(Boolean).sort()"""
 
 
 @prova(U, W, "Primeira abertura")
@@ -70,6 +70,7 @@ def primeira_abertura(q):
     q.tocar("button", "primeira.continuar")
 
     passo("estilo", "estilo.vidro", "tema.sistema")
+    q.parada()
     exigir(not q.tela.avaliar(BARRAS), f"as barras apareceram antes do passo delas: {q.tela.avaliar(BARRAS)}")
     vistos = {}
     for estilo in ("estudio", "pontos", "vidro", "console"):
@@ -93,7 +94,7 @@ def primeira_abertura(q):
     q.tocar("button", "primeira.continuar")
 
     passo("busca")
-    exigir(not q.tela.avaliar(BARRAS), f"as barras continuaram na frente depois do passo delas: {q.tela.avaliar(BARRAS)}")
+    exigir(esperar(lambda: not q.tela.avaliar(BARRAS), 5), f"as barras continuaram na frente depois do passo delas: {q.tela.avaliar(BARRAS)}")
     q.fotografar("04-primeira-pesquisa")
     q.tocar_nome("radio", "Google")
     q.tocar("button", "primeira.continuar")
@@ -111,8 +112,10 @@ def primeira_abertura(q):
         exigir(not q.ha("heading", "primeira.idioma"), f"{quando}, perguntou tudo de novo")
         config = q.cmd("config_ler")
         exigir(config | escolhas == config, f"{quando}, as escolhas não ficaram: escolhi {escolhas}, e ficou {config}")
-        na_tela = [q.tela.avaliar("[document.documentElement.dataset.estilo, document.documentElement.dataset.tema]"), [lado for lado, _ in q.tela.avaliar(BARRAS)]]
-        exigir(na_tela == [["console", "escuro"], ["baixo"]], f"{quando}, a tela não tem as escolhas: {na_tela}")
+
+        def na_tela():
+            return [q.tela.avaliar("[document.documentElement.dataset.estilo, document.documentElement.dataset.tema]"), [lado for lado, _ in q.tela.avaliar(BARRAS)]]
+        exigir(esperar(lambda: na_tela() == [["console", "escuro"], ["baixo"]], 6), f"{quando}, a tela não tem as escolhas: {na_tela()}")
         if quando == "depois de Começar":
             q.reabrir()
 

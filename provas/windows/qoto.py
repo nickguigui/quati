@@ -38,6 +38,7 @@ class Qoto(App):
     BAIXA_COM_OUTRO_PEDIDO = False
     PROIBIDO_FICA = True
     FORMAS, ESTREITA = ("janela larga", "janela estreita"), "janela estreita"
+    GUARDAR = ("minimizar",)
 
     def __init__(self, servidor, instalador):
         super().__init__(servidor)
@@ -212,6 +213,18 @@ class Qoto(App):
         maquina.colar(str(endereco))
         maquina.tecla(maquina.ENTER)
         exigir(esperar(lambda: not self.seletor(), 10), f"o seletor do Windows não aceitou {endereco}")
+
+    def cores_na_tela(self, pontos):
+        maquina.levantar(self.janela())
+        return [maquina.cor(round(x), round(y)) for x, y in pontos]
+
+    def guardar(self, _):
+        maquina.minimizar(self.janela())
+        exigir(esperar(lambda: maquina.minimizada(self.janela()), 6), "a janela não minimizou")
+
+    def trazer_de_volta(self):
+        maquina.restaurar(self.janela())
+        exigir(esperar(lambda: not maquina.minimizada(self.janela()) and maquina.levantar(self.janela()), 8), "a janela não voltou de minimizada")
 
     def seletor(self):
         """A janela do Windows de escolher arquivo, se está aberta."""

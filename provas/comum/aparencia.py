@@ -2,7 +2,7 @@
 
 import json
 
-from .qoto import PADRAO, esperar
+from .qoto import PADRAO, a_vista, esperar
 from .relatorio import Reprovou, controle, exigir
 from .roteiro import APARENCIA, BARRA, W, contar_sons, esperar_saida, prova, saida_de_som, sons
 from .servidor import A, PAGINAS
@@ -160,7 +160,7 @@ def estilos(q):
                        f"o app não passou para o estilo {estilo} no {tema}")
                 for nome, site in abas.items():
                     q.pagina("trocar", aba=site.aba)
-                    exigir(esperar(lambda: q.tela.avaliar("!!document.querySelector('[data-anonima] [data-barra]')") is (nome == "anônima"), 5),
+                    exigir(esperar(lambda: q.tela.avaliar(f"!!document.querySelector('[data-anonima] {a_vista('[data-barra]')}')") is (nome == "anônima"), 5),
                            f"{estilo}: a barra não mostra que a aba é {nome}")
                     onde = f"{estilo}-{tema}-{nome}"
                     abrir_menu(q)
@@ -216,13 +216,13 @@ def encaixe(q, site):
     escala, (x0, y0) = q.tela.avaliar("devicePixelRatio"), q.canto_da_interface()
     x, y, largura, altura = q.lugar(site)
     pagina = [(x - x0) / escala, (y - y0) / escala, (x - x0 + largura) / escala, (y - y0 + altura) / escala]
-    t = q.tela.avaliar("""(() => {
+    t = q.tela.avaliar("""((quais) => {
       const margem = (n) => parseFloat(document.documentElement.style.getPropertyValue(n)) || 0;
-      const barras = [...document.querySelectorAll('[data-barra]')].map((e) => [e.dataset.barra, e.firstElementChild.getBoundingClientRect()]);
+      const barras = [...document.querySelectorAll(quais)].map((e) => [e.dataset.barra, e.firstElementChild.getBoundingClientRect()]);
       const cima = barras.find(([lado]) => lado === 'cima'), baixo = barras.find(([lado]) => lado === 'baixo');
       return { lados: barras.map(([lado]) => lado).sort().join(' e '), certo: [margem('--m-esq'), cima ? cima[1].bottom : margem('--m-cima'),
         innerWidth - margem('--m-dir'), baixo ? baixo[1].top : innerHeight - margem('--m-fundo')] };
-    })()""")
+    })(""" + json.dumps(a_vista("[data-barra]")) + ")")
     # Um ponto e meio é o arredondamento de quem mede em pontos e em pixels.
     if all(abs(p - c) <= 1.5 for p, c in zip(pagina, t["certo"])):
         return None
@@ -304,7 +304,7 @@ def barras(q):
                     q.dar_forma(forma)
                     junta = q.tela.avaliar("matchMedia('(orientation: landscape), (min-width: 900px)').matches")
                     lados = {"dividida": ["cima"] if junta else ["baixo", "cima"]}.get(barra, [barra])
-                    na_tela = "[...document.querySelectorAll('[data-barra]')].map((e) => e.dataset.barra).sort()"
+                    na_tela = f"[...document.querySelectorAll('{a_vista('[data-barra]')}')].map((e) => e.dataset.barra).sort()"
                     exigir(esperar(lambda: q.tela.avaliar(na_tela) == lados, 6), f"{onde}: há barra em {q.tela.avaliar(na_tela)}, e devia haver em {lados}")
                     exigir_encaixe(q, site, onde)
                     tocar_nas_bordas(q, site, onde)

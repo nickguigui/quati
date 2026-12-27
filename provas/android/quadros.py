@@ -17,8 +17,9 @@ CORES = [(r, g, b) for r in TONS for g in TONS for b in TONS if not r == g == b]
 LINHA = 40
 #: Uma coluna lida vira um texto: uma letra por cor de linha, `=` para o fundo da barra e `.` para o que não é nenhum dos dois.
 LETRAS = string.ascii_lowercase[:len(CORES)]
-#: De cima para baixo: a barra, que acaba no risco dela; as linhas, com até dois pontos borrados entre uma e outra; a barra de baixo.
-INTEIRA = re.compile(r"(?:=*\.{1,3})?[a-x]+(?:\.{1,2}[a-x]+)*(?:\.{1,3}=*)?")
+#: De cima para baixo: a barra, que acaba no risco dela; as linhas, com até dois pontos borrados entre uma e outra; a
+#: barra de baixo. O risco tem um ponto, às vezes partido em dois, e o filme encolhido borra mais um de cada lado.
+INTEIRA = re.compile(r"(?:=*\.{1,4})?[a-x]+(?:\.{1,2}[a-x]+)*(?:\.{1,4}=*)?")
 
 
 def gravar(largura, altura, comandos):
