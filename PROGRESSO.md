@@ -4,8 +4,8 @@ Navegador próprio para Android e computador, em Rust + Tauri 2, que também abr
 
 **O que importa mais, nas palavras do dono:** "Ele foca mais em visual e performance. Pra provar que os dois podem ter a mesma coisa." Na dúvida entre duas soluções, vale a bonita que também seja leve, com o custo medido.
 
-**Situação em 26/12/2026:** plano aprovado pelo dono. Fase 0 entregue, com todas as provas automáticas passando. Faltam os testes no celular do dono.
-**Próximo passo:** Fase 1, em andamento, sem esperar ok (veja "Autorização para seguir"). O resultado dos testes no celular entra assim que o dono mandar.
+**Situação em 27/12/2026:** Fases 0 e 1 entregues, com todas as provas automáticas passando. Faltam os testes no celular do dono.
+**Próximo passo:** Fase 2, em andamento, com o contrato em [FASE-2.md](FASE-2.md). O resultado dos testes no celular entra assim que o dono mandar.
 
 ## Como retomar em outra sessão
 
@@ -33,8 +33,8 @@ Uma fase só começa depois que as provas da anterior passarem.
 | Fase | Entrega | Situação |
 |---|---|---|
 | 0 | Prova do WebView separado no Android e no Windows | entregue em 25/12/2026; falta o teste no celular do dono |
-| 1 | Navegador básico, player de HTML, base das animações, idiomas, liga/desliga, APK | em andamento desde 25/12/2026 |
-| 2 | Organização da tela, quatro estilos, temas, efeitos sonoros | não começou |
+| 1 | Navegador básico, player de HTML, base das animações, idiomas, liga/desliga, APK | entregue em 27/12/2026; falta o teste no celular do dono |
+| 2 | Organização da tela, quatro estilos, temas, efeitos sonoros | em andamento desde 27/12/2026 |
 | 3 | Grupos de abas, importação, barra lateral | não começou |
 | 4 | Modo zen, som ambiente e controle de desempenho | não começou |
 | 5 | IA para personalizar | não começou |
@@ -362,6 +362,37 @@ Todas as provas obrigatórias passaram na rodada 51729234053 do GitHub, código 
 - Quadros por segundo, vibração, toque e login real só valem no aparelho do dono.
 - **Regra do Android no Brasil:** desde 30/09/2026 há exigência de desenvolvedor verificado, mas só nas lojas participantes. Instalar o APK direto continua igual. A regra geral chega em 2027; para isso existe uma conta gratuita de distribuição limitada, para até 50 aparelhos.
 
+### Relatório da Fase 1
+
+As 136 provas passaram na rodada 52033078039 do GitHub, código `44a5a71`, em emuladores e no Windows do próprio GitHub. O Supervisor aprovou esse mesmo código antes de o link ser trocado.
+
+**Baixar:** [APK](https://github.com/nickguigui/quati/releases/download/fase-1/qoto-teste.apk) e [programa do Windows](https://github.com/nickguigui/quati/releases/download/fase-1/qoto-teste-windows.exe), compilação 13. Os dois foram baixados pelo link público e são iguais aos que saíram da rodada. O APK se chama "Qoto Teste", tem a assinatura de teste e serve para celular com Android 8 ou mais novo.
+
+| Parte | Provas que passaram |
+|---|---|
+| Android 16, uso | 35 de 35 |
+| Android 16, segurança | 27 de 27 |
+| Windows | 66 de 66 |
+| Android 14, só o aviso de motor antigo | 5 de 5 |
+| O arquivo do celular: nome, versão e assinatura | 3 de 3 |
+
+O que não funciona está em "Limites conhecidos da Fase 1", e o que só o celular mostra, logo depois deles.
+
+**Testes no celular do dono**
+
+| | O que fazer | O que deve aparecer |
+|---|---|---|
+| Obrigatório | Instalar, abrir e passar pelas três telas do começo | a tela inicial, com a cobra no nome Qoto |
+| Obrigatório | Tocar na barra logo ao abrir, digitar `wikipedia.org` e ir | o texto não some, e o site abre |
+| Obrigatório | Tocar nos três pontinhos, e tocar de novo | eles viram a cobra, e voltam a ser pontinhos |
+| Obrigatório | Abrir três abas, fechar o app pelos recentes e abrir de novo | as três abas continuam lá |
+| Obrigatório | Dentro de um site, apertar Voltar várias vezes | volta as páginas, depois a tela inicial, e só então sai |
+| Obrigatório | Rolar um site comprido e abrir e fechar o menu algumas vezes | tudo liso, sem travar |
+| Opcional | Baixar uma foto ou um PDF e abrir por Downloads | o arquivo abre |
+| Opcional | Abrir um arquivo .html do celular em "Abrir HTML" | a página aparece |
+| Opcional | Nova aba anônima, e depois a lista de apps recentes | a miniatura do app fica em branco |
+| Opcional | Entrar na página de login do Google só com o e-mail, sem a senha | a página aceita e pede a senha; parar ali |
+
 ## Equipe
 
 Vale a partir da Fase 1. Na Fase 0, a sessão principal fez a maior parte. No fim, a pedido do dono, entraram Back-end Windows, Back-end Android e Design.
@@ -496,6 +527,8 @@ Vale a partir da Fase 1. Na Fase 0, a sessão principal fez a maior parte. No fi
 - 27/12/2026: a rodada 12 reprovou duas provas de 136, por motivos diferentes.
   - No Windows, era defeito do app: uma pergunta feita pelo site logo depois de outra abria por baixo dele, e o toque em "Cancelar" caía no site. Consertado, com teste, e a prova agora faz cinco seguidas.
   - No Android, era erro da prova nova: ela anotou a aba da frente antes de o motor dizer qual era. O registro do aparelho mostra que o app não saiu da página. O segundo Voltar fechou a barra nas três vezes apressadas.
+- 27/12/2026: a rodada 13 passou nas 136 provas, com o sim do Supervisor, e saiu no link. Fase 1 entregue.
+- 27/12/2026: a pedido do dono, a Fase 2 começou enquanto a rodada 13 terminava, em uma cópia separada. Entrou o tema: menu, Ajustes e por horário.
 
 ## Fontes conferidas
 
