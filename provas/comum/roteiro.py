@@ -117,13 +117,18 @@ def esperar_saida(q):
 
 # ------------------------------------------------------------------------ arquivos
 
-def figura(cor=(200, 90, 20), lado=96):
-    """Um PNG de uma cor só."""
-    linha = b"\0" + bytes(cor) * lado
+def png(largura, altura, pontos):
+    """Um PNG a partir dos pontos, com três bytes cada."""
     def parte(nome, dados):
         return struct.pack(">I", len(dados)) + nome + dados + struct.pack(">I", zlib.crc32(nome + dados))
-    return (b"\x89PNG\r\n\x1a\n" + parte(b"IHDR", struct.pack(">IIBBBBB", lado, lado, 8, 2, 0, 0, 0))
-            + parte(b"IDAT", zlib.compress(linha * lado)) + parte(b"IEND", b""))
+    linhas = b"".join(b"\0" + pontos[i:i + largura * 3] for i in range(0, largura * altura * 3, largura * 3))
+    return (b"\x89PNG\r\n\x1a\n" + parte(b"IHDR", struct.pack(">IIBBBBB", largura, altura, 8, 2, 0, 0, 0))
+            + parte(b"IDAT", zlib.compress(linhas)) + parte(b"IEND", b""))
+
+
+def figura(cor=(200, 90, 20), lado=96):
+    """Um PNG de uma cor só."""
+    return png(lado, lado, bytes(cor) * lado * lado)
 
 
 def montar_zip(destino):

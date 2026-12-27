@@ -18,13 +18,17 @@ VIGIAR = f"""(() => {{
 }})()"""
 
 
-def escolher(q, *opcoes):
-    """Vai a Ajustes, marca cada opção com um toque e volta para onde estava."""
+def escolher(q, *opcoes, janela=None):
+    """Vai a Ajustes, marca cada opção com um toque e volta para onde estava. Umas ficam em uma janela dali."""
     q.menu("ajustes.titulo")
     exigir(q.achar("heading", "ajustes.titulo"), "a tela Ajustes não abriu")
+    if janela:
+        q.tocar("button", janela)
     for chave in opcoes:
         q.tocar("radio", chave)
         exigir(esperar(lambda: q.marcada("radio", chave), 5), f"o toque em “{q.texto(chave)}” não marcou")
+    if janela:
+        q.tocar("button", "geral.fechar")
     q.recuar()
     exigir(esperar(lambda: not q.ha("heading", "ajustes.titulo"), 6), "a tela Ajustes não fechou")
 
@@ -284,7 +288,7 @@ def barras(q):
     try:
         for organizacao in ("classica", "enxuta"):
             for barra in ("dividida", "cima", "baixo"):
-                escolher(q, "aparencia." + organizacao, "aparencia." + barra)
+                escolher(q, "aparencia." + organizacao, "aparencia." + barra, janela="ajustes.barra")
                 for forma in q.FORMAS:
                     onde = f"{q.texto('aparencia.' + barra)} e {q.texto('aparencia.' + organizacao)}, {forma}"
                     q.dar_forma(forma)

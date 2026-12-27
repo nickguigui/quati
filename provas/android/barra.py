@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import re
 import time
 
 from comum.qoto import esperar
@@ -10,7 +11,7 @@ from comum.roteiro import BARRA, prova
 from comum.servidor import A
 from comum.uso import abrir_menu, fechar_menu
 
-from . import aparelho
+from . import aparelho, quadros
 from .aparelho import na_frente, shell, tecla
 
 LONGA = A + "/longa.html"
@@ -267,11 +268,13 @@ def fronteira():
     return next((y for y in range(1, altura) if cores[y] == 1 and cores[y - 1] == 0), None)
 
 
-def arrastar(q, x, de, ate):
-    """O dedo anda e para antes de soltar: sem embalo, a página para onde ele a deixou."""
-    passos = [de + (ate - de) * n / 8 for n in range(1, 9)]
-    shell("; ".join([f"input motionevent DOWN {x} {round(de)}", *(f"input motionevent MOVE {x} {round(y)}" for y in passos),
-                     "sleep 0.3", f"input motionevent MOVE {x} {round(ate)}", f"input motionevent UP {x} {round(ate)}"]))
+def arraste(x, de, ate, passos=8):
+    """Os comandos de um dedo que anda, chega devagar e só então solta: a página para onde ele a deixou. Quem
+    solta de repente deixa um embalo, e o motor adianta alguns pontos para acompanhar um dedo rápido."""
+    perto = ate + (8 if de > ate else -8)
+    lugares = [*(de + (perto - de) * n / passos for n in range(1, passos + 1)), *(perto + (ate - perto) * n / 4 for n in range(1, 5))]
+    return "; ".join([f"input motionevent DOWN {x} {round(de)}", *(f"input motionevent MOVE {x} {round(y)}" for y in lugares),
+                      "sleep 0.3", f"input motionevent UP {x} {round(ate)}"])
 
 
 @prova(BARRA, "O texto fica parado quando a barra some e volta")
@@ -289,7 +292,7 @@ def texto_parado(q):
         x, y, largura, altura = q.lugar(site)
         x, passos = round(x + largura / 2), []
         for nome, de, ate in (("descer", 0.7, 0.35), ("subir", 0.35, 0.7)):
-            arrastar(q, x, y + altura * de, y + altura * ate)
+            shell(arraste(x, y + altura * de, y + altura * ate))
             sumiu = q.barra_some(4) if ligada and nome == "descer" else False
             exigir(sumiu or q.barra_volta(), f"ao {nome}, a barra ficou no meio do caminho: {q.barra()}")
             controle(sumiu is (ligada and nome == "descer"), f"ao {nome}, com a função {'ligada' if ligada else 'desligada'}, a barra {'sumiu' if sumiu else 'não sumiu'}")
@@ -313,6 +316,80 @@ def texto_parado(q):
         q.cmd("funcao_ligar", id="barra_some", ligada=True)
         q.mudar_config()
     return f"três idas e voltas; a mesma linha da tela, {alturas[True]}, com e sem a barra sumir"
+
+
+@prova(BARRA, "Quadro a quadro, a página cresce sob a barra sem pular nem deixar vão")
+def quadro_a_quadro(q):
+    """Com o dedo ainda arrastando, a página cresce por baixo da barra, e só então a barra sai. Um pulo de um quadro
+    só não aparece no lugar em que o texto para: aqui, cada quadro da tela é lido."""
+    escala = q.tela.avaliar("devicePixelRatio")
+    largura, altura = (int(n) // quadros.FATOR for n in re.search(r"(\d+)x(\d+)\s*$", shell("wm size").strip()).groups())
+    linha, x = quadros.LINHA * escala / quadros.FATOR, round(3 * escala / quadros.FATOR)
+
+    def filmar(site, sentido):
+        """O dedo desce ou sobe a tela devagar, sem parar. Devolve os quadros e o que há neles."""
+        lado, alto, larga, alta = q.lugar(site)
+        de, ate = (0.8, 0.25) if sentido == "descer" else (0.25, 0.8)
+        filme = quadros.gravar(largura, altura, arraste(round(lado + larga / 2), alto + alta * de, alto + alta * ate, 40))
+        margens = q.tela.avaliar("['--m-cima', '--m-baixo'].map((n) => parseFloat(document.documentElement.style.getPropertyValue(n)) || 0)")
+        comeca, acaba = (int(margens[0] * escala / quadros.FATOR) + 1, altura - int(margens[1] * escala / quadros.FATOR) - 1)
+        textos = [quadros.ler(quadros.coluna(f, largura, x)[comeca:acaba], fundo) for f in filme]
+        site.parou()
+        return filme, textos
+
+    q.mudar_config(estilo="console", tema="claro")
+    # O fundo da barra, como a tela o mostra. Neste estilo, o risco dela é quase preto e a separa da página.
+    fundo = q.tela.avaliar("""(() => {
+      const tela = document.createElement('canvas').getContext('2d');
+      tela.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--color-superficie');
+      tela.fillRect(0, 0, 1, 1);
+      return [...tela.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    })()""")
+    problemas, no_caminho, lidos, andou = [], 0, 0, {}
+    try:
+        site = q.abrir(A + "/linhas.html")
+        for vez in range(6):
+            # Na primeira, a barra fica parada: é a conta de quanto o dedo leva a página.
+            ligada = vez > 0
+            if vez < 2:
+                q.cmd("funcao_ligar", id="barra_some", ligada=ligada)
+                q.mudar_config()
+            no_meio(q, site)
+            for sentido in ("descer", "subir"):
+                filme, textos = filmar(site, sentido)
+                escondida = q.barra_some(4) if ligada and sentido == "descer" else False
+                controle(escondida or not ligada or sentido == "subir", "a barra não sumiu com o dedo arrastando")
+                exigir(escondida or q.barra_volta(), f"ao {sentido}, a barra ficou no meio do caminho: {q.barra()}")
+                barras = [len(t) - len(t.lstrip("=")) for t in textos]
+                controle(sentido == "subir" or barras[0] > 20 and quadros.INTEIRA.fullmatch(textos[0]),
+                         f"não sei ler a barra parada no começo do filme: {quadros.resumir(textos[0])}")
+                errados, anda = quadros.olhar(textos, linha, sentido == "descer")
+                lidos += len(filme)
+                no_caminho += sum(0 < b < max(barras) - 1 for b in barras)
+                if not ligada:
+                    andou[sentido] = anda
+                    controle(anda > 100, f"ao {sentido}, o dedo quase não levou a página: {anda * quadros.FATOR:.0f} pixels em {len(filme)} quadros")
+                elif abs(anda - andou[sentido]) > 3:
+                    errados[len(filme) - 1] = f"{errados.get(len(filme) - 1, '')} o texto andou {anda * quadros.FATOR:.0f} pixels, e com a barra parada anda {andou[sentido] * quadros.FATOR:.0f}".strip()
+                if errados:
+                    quais = sorted({m for n in list(errados)[:4] for m in range(n - 2, n + 3)})
+                    quadros.guardar(q, f"quadro-{vez}-{sentido}", filme, largura, altura, quais)
+                    problemas += [f"vez {vez}, ao {sentido}, quadro {n} de {len(filme)}: {o_que}" for n, o_que in errados.items()]
+                elif vez == 1:
+                    quadros.guardar(q, f"quadro-bom-{sentido}", filme, largura, altura, [n for n, b in enumerate(barras) if 0 < b < max(barras) - 1][:6])
+        exigir(not problemas, f"{len(problemas)} quadros errados: " + "; ".join(problemas[:6]))
+        controle(no_caminho >= 5, f"só {no_caminho} dos {lidos} quadros pegaram a barra a caminho: isto não prova nada")
+        # E esta leitura vê mesmo os dois defeitos, quando a página os tem.
+        site = q.abrir(A + "/linhas.html?estraga")
+        no_meio(q, site)
+        filme, textos = filmar(site, "descer")
+        errados, _ = quadros.olhar(textos, linha, True)
+        ditos = " ".join(errados.values())
+        controle("recuou" in ditos and "faixa vazia" in ditos, f"a página que pula e some passou por boa: {errados}")
+    finally:
+        q.cmd("funcao_ligar", id="barra_some", ligada=True)
+        q.mudar_config(estilo="vidro", tema="sistema")
+    return f"{lidos} quadros em 5 idas e voltas, {no_caminho} com a barra a caminho; o texto só anda com o dedo, e a página encosta na barra"
 
 
 @prova(BARRA, "No fim da página, a barra escondida não volta sozinha")

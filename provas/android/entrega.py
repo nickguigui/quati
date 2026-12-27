@@ -71,10 +71,7 @@ def fumaca(q):
     """Pela tela, como a pessoa, no arquivo que ela vai baixar."""
     q.idioma = "en" if (IDIOMAS / "en.json").exists() else "pt-BR"
     exigir(tocar_na_tela(q.texto("primeira.pular"), prazo=30), "a primeira abertura não apareceu")
-    exigir(esperar(lambda: no_da_tela(arvore(), q.texto("primeira.busca")), 10), "Pular não foi para o segundo passo")
-    tocar_na_tela(q.texto("primeira.pular"))
-    exigir(tocar_na_tela(q.texto("primeira.comecar")), "o último passo não apareceu")
-    exigir(esperar(lambda: no_da_tela(arvore(), q.texto("barra.menu")), 10), "a tela inicial não apareceu")
+    exigir(esperar(lambda: no_da_tela(arvore(), q.texto("barra.menu")), 10), "Pular tudo não levou à tela inicial")
     q.fotografar("inicio")
     s = q.servidor_de_provas
     inicio = len(s.pedidos)

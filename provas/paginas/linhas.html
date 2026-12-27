@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="figura.png">
+<title>Linhas numeradas</title>
+<style>
+  /* O fundo não se parece com nenhuma linha nem com o app: onde ele aparece, falta página. */
+  html { background: rgb(0, 255, 255); }
+  body { margin: 0; }
+  p { margin: 0; height: 40px; font: 20px/40px sans-serif; text-align: center; color: #000; }
+</style>
+</head>
+<body>
+<script>
+  // A cor diz qual é a linha. `android/quadros.py` monta a mesma lista.
+  const tons = [60, 150, 240]
+  const cores = tons.flatMap((r) => tons.flatMap((g) => tons.map((b) => [r, g, b]))).filter(([r, g, b]) => r !== g || g !== b)
+  for (let n = 0; n < 300; n++) {
+    const linha = document.createElement('p')
+    linha.textContent = n
+    linha.style.background = `rgb(${cores[n % cores.length]})`
+    document.body.append(linha)
+  }
+  // Para a prova saber que veria os dois defeitos, esta página os imita quando muda de tamanho.
+  if (location.search === '?estraga') {
+    addEventListener('resize', () => {
+      scrollBy(0, -64)
+      setTimeout(() => { document.body.style.visibility = 'hidden' }, 100)
+      setTimeout(() => { document.body.style.visibility = '' }, 300)
+    }, { once: true })
+  }
+</script>
+</body>
+</html>
