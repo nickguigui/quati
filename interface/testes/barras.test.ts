@@ -18,6 +18,8 @@ let app: { [M in 'abas' | 'eventos' | 'config' | 'pedidos' | 'loja']: any } & { 
 let foco: Element | null
 let janela: EventTarget
 let proxima: number
+/** O que segura a resposta do motor a `layout`. */
+let demora: Promise<void>
 
 const assentar = (ms = 50) => vi.advanceTimersByTimeAsync(ms)
 const ultima = (nome: string) => chamadas.filter(([c]) => c === nome).at(-1)?.[1]
@@ -47,6 +49,7 @@ async function comecar(aparelho = 'Android') {
   vi.resetModules()
   chamadas = []
   proxima = 1
+  demora = Promise.resolve()
   foco = null
   vi.stubGlobal('navigator', { userAgent: aparelho, languages: ['pt-BR'] })
   const { React, montar } = reactDeMentira()
@@ -82,6 +85,7 @@ beforeEach(async () => {
     invoke: async (comando: string, d: any) => {
       chamadas.push([comando.replace('plugin:paginas|', ''), d])
       if (comando === 'baixas_listar') return []
+      if (comando === 'plugin:paginas|layout') await demora
       return comando === 'plugin:paginas|abrir' ? { aba: proxima++ } : {}
     },
   }))
@@ -164,6 +168,7 @@ describe('a barra que some', () => {
   const pagina = (campos: object) => app.eventos.repartir({ tipo: 'pagina', aba: 1, url: 'https://a.exemplo/', carregando: false, progresso: 1, ...campos })
   const sumir = async () => {
     rolar('baixo')
+    await assentar()
     expect(t().escondida).toBe(true)
     await chegou()
   }
@@ -172,16 +177,19 @@ describe('a barra que some', () => {
     parar = funcao.ligar()
   })
 
-  it('a página só muda de tamanho no fim do movimento, na ida e na volta', async () => {
-    const layouts = () => chamadas.filter(([c]) => c === 'layout').length
+  const layouts = () => chamadas.filter(([c]) => c === 'layout').length
+
+  it('a página cresce por baixo antes de a barra sair, e encolhe só depois de ela voltar', async () => {
     const antes = layouts()
     rolar('baixo')
-    await assentar(200)
-    expect(layouts()).toBe(antes)
-    expect(quemRecebe(28 + 30)).toBe(true)
-    await chegou()
+    // O pedido já foi, e a barra espera a resposta. O toque ali ainda é dela.
     expect(ultima('layout')).toEqual({ cima: 0, baixo: 0 })
+    expect(t().escondida).toBe(false)
+    await assentar()
+    expect(t().escondida).toBe(true)
+    await chegou()
     expect(quemRecebe(28 + 30)).toBe(false)
+    expect(layouts()).toBe(antes + 1)
     rolar('cima')
     await assentar(200)
     expect(layouts()).toBe(antes + 1)
@@ -192,13 +200,44 @@ describe('a barra que some', () => {
     expect(layouts()).toBe(antes + 2)
   })
 
-  it('mudar de ideia no meio não mexe na página', async () => {
-    const antes = chamadas.length
+  it('a barra só sai quando o motor responde, por mais que ele demore', async () => {
+    let responder = () => {}
+    demora = new Promise<void>((ok) => (responder = ok))
+    rolar('baixo')
+    await assentar(500)
+    expect([t().recolhida, t().escondida]).toEqual([true, false])
+    expect(quemRecebe(28 + 30)).toBe(true)
+    responder()
+    await assentar()
+    expect(t().escondida).toBe(true)
+  })
+
+  it.each<[string, () => unknown]>([
+    ['a pessoa sobe', () => rolar('cima')],
+    ['o teclado abre', () => app.tela.tela.mudar({ margens: { ...t().margens, teclado: 290 } })],
+    ['a função é desligada', () => parar()],
+  ])('se %s enquanto o motor não responde, a barra nem sai', async (_, f) => {
+    let responder = () => {}
+    demora = new Promise<void>((ok) => (responder = ok))
     rolar('baixo')
     await assentar()
+    f()
+    responder()
+    await assentar(500)
+    expect([t().recolhida, t().escondida]).toEqual([false, false])
+    expect(ultima('layout')).toEqual({ cima: 64, baixo: 64 })
+  })
+
+  it('descer de novo com a barra voltando não mexe na página', async () => {
+    await sumir()
+    const antes = layouts()
     rolar('cima')
+    await assentar()
+    rolar('baixo')
+    await assentar()
+    expect(t().escondida).toBe(true)
     await chegou()
-    expect(chamadas.length).toBe(antes)
+    expect(layouts()).toBe(antes)
   })
 
   it.each<[string, () => unknown]>([
@@ -247,14 +286,16 @@ describe('a barra que some', () => {
     ['um erro', () => pagina({ erro: 'certificado' })],
     ['o teclado', () => app.tela.tela.mudar({ margens: { ...t().margens, teclado: 290 } })],
     ['o foco na barra', () => (foco = {} as Element)],
-  ])('não sai com %s', (_, f) => {
+  ])('não sai com %s', async (_, f) => {
     f()
     rolar('baixo')
-    expect(t().escondida).toBe(false)
+    await assentar()
+    expect([t().recolhida, t().escondida]).toEqual([false, false])
   })
 
   it('uma aba de trás não manda nela', async () => {
     rolar('baixo', 7)
+    await assentar()
     expect(t().escondida).toBe(false)
     await sumir()
     rolar('cima', 7)
@@ -268,6 +309,7 @@ describe('a barra que some', () => {
     expect([t().escondida, t().recolhida]).toEqual([false, false])
     expect(app.loja.escutasAbertas()).toBe(escutas - 5)
     rolar('baixo')
+    await assentar()
     expect(t().escondida).toBe(false)
   })
 

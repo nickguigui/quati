@@ -2,15 +2,34 @@
 //
 // Um site não pode esconder de quem é a página: na dúvida, a barra fica à vista.
 
+import { flushSync } from 'react-dom'
 import { abaAtual, abas } from '../estado/abas'
 import { maquina } from '../estado/endereco'
 import { aoChegar } from '../estado/eventos'
-import { frente, siteAVista } from '../estado/frente'
+import { frente, layoutEmDia, siteAVista } from '../estado/frente'
 import type { Modulo } from '../estado/funcoes'
 import { pedidos } from '../estado/pedidos'
 import { SITES_NA_FRENTE, tela } from '../estado/tela'
 
-const mostrar = () => tela.mudar({ escondida: false })
+/** A página já toma o lugar, e a barra ainda não saiu do dela. */
+let saindo = false
+
+/** A página cresce por baixo da barra, e só então ela sai: por trás aparece a página, e não um buraco. */
+async function sumir() {
+  if (saindo || tela.ler().escondida) return
+  saindo = true
+  // Na mesma hora, para o pedido ao motor já estar feito na linha de baixo.
+  flushSync(() => tela.mudar({ recolhida: true }))
+  await layoutEmDia()
+  if (!saindo) return
+  saindo = false
+  tela.mudar({ escondida: true, recolhida: true })
+}
+function mostrar() {
+  if (!saindo) return tela.mudar({ escondida: false })
+  saindo = false
+  tela.mudar({ recolhida: false })
+}
 
 /** Quem anda pelo teclado, ou com um leitor de tela, está na barra. O toque também deixa o foco, mas não o contorno. */
 const focoNaBarra = () => document.hasFocus() && !!document.querySelector('[data-barra] :focus-visible')
@@ -39,13 +58,13 @@ function ligar() {
     if (comecou || agora.aba !== antes.aba || agora.dono !== antes.dono) mostrar()
     antes = agora
   }
-  const olhar = () => void (tela.ler().escondida && presa() && mostrar())
+  const olhar = () => void ((saindo || tela.ler().escondida) && presa() && mostrar())
 
   const parar = [
     aoChegar('rolagem', ({ aba, sentido }) => {
       if (aba !== abaAtual()?.nativa) return
       if (sentido !== 'baixo') mostrar()
-      else if (!presa()) tela.mudar({ escondida: true })
+      else if (!presa()) void sumir()
     }),
     abas.ouvir(() => (olharPagina(), olhar())),
     ...[frente, tela, pedidos].map((loja) => loja.ouvir(olhar)),
@@ -54,6 +73,7 @@ function ligar() {
   return () => {
     parar.forEach((f) => f())
     removeEventListener('focusin', olhar)
+    saindo = false
     tela.mudar({ escondida: false, recolhida: false })
   }
 }
