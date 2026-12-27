@@ -6,7 +6,7 @@
 // 3. O botão que recebe o menu de volta balança ainda por um segundo e meio, menos do que o olho vê. Esse resto não
 //    é desenhado.
 //
-// Com um site aberto, ele dorme: nenhum quadro é pedido nem desenhado.
+// Com um site aberto, ele dorme: nenhum quadro é pedido nem desenhado, e a tela em que desenha devolve a memória.
 //
 // Tudo o que é trocado na janela e nos elementos volta ao que era quando o vidro sai.
 
@@ -184,6 +184,7 @@ export function poupar(motor: GlassEngine, tela: HTMLCanvasElement) {
   const todas = new Set<GlassView>()
   /** Dormindo: quem estava à vista quando ele dormiu. */
   let dormindo: GlassView[] | null = null
+  let tamanho: [number, number] = [1, 1]
   motor.wake = () => dormindo || wake()
   motor.add = (v) => {
     todas.add(v)
@@ -249,9 +250,14 @@ export function poupar(motor: GlassEngine, tela: HTMLCanvasElement) {
       if (dormindo) return
       dormindo = [...todas].filter((v) => v.visible)
       for (const v of dormindo) v.visible = false
+      // O que já foi desenhado está copiado no lugar de cada vidro.
+      tamanho = [tela.width, tela.height]
+      tela.width = tela.height = 1
     },
     acordar() {
       if (!dormindo) return
+      // Volta do tamanho de antes, para não crescer no meio do próximo movimento.
+      ;[tela.width, tela.height] = tamanho
       for (const v of dormindo) v.visible = true
       dormindo = null
       wake()
