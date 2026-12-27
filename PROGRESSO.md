@@ -66,7 +66,7 @@ Uma fase só começa depois que as provas da anterior passarem.
 | Quarto estilo, Estúdio | Opção extra, inspirada no Photon Studio, o editor de fotos que o dono já usou de referência no OmniAnimate. Entra na Fase 2 com os outros; antes, na amostra. O nome Estúdio é provisório: Photon Studio é o produto de outra empresa | dono, 25/12/2026 |
 | Favoritos | Ficam no menu de três pontinhos, em um grupo só deles. Nunca em uma barra embaixo das abas, como no Chrome, nem no computador | dono, 25/12/2026 |
 | Botão do menu | Três pontinhos que viram a logo com uma animação ao abrir, como no Chrome, e voltam ao fechar | dono, 25/12/2026 |
-| Logo | Em aberto. O dono sugeriu uma cobra enrolada em forma de Q. O Design faz uma amostra com opções, e nada muda no app antes da escolha | dono decide |
+| Logo | Coral: a cobra-coral dá uma volta em forma de Q, com a cabeça sobre a cauda. Vale para o ícone, os três pontinhos do menu e o Q do nome | dono, 27/12/2026 |
 | Amostra 3 do vidro | Aprovada: "as animações estão muito boas". O vidro demora um pouco a entrar, e nesse tempo parece que falta algo; a Fase 2 resolve na abertura | dono, 25/12/2026 |
 | Vidro em aparelho fraco ou sem animação | O estilo inteiro troca para uma versão simples. É uma exceção à skill, que pede para não criar substituto | dono, 25/12/2026 |
 
@@ -167,7 +167,7 @@ Lembretes, limitadores, IA, efeitos sonoros e som ambiente só ligam quando o do
 
 ### Visual
 
-- **Identidade:** o rabo listrado, que nasceu do nome antigo, Quati, e combina com a cobra que o dono sugeriu para a logo. O logo é um Q em que a cauda da letra é o rabo com anéis. Os anéis viram os grupos de abas: cada anel, uma cor.
+- **Identidade:** o rabo listrado, que nasceu do nome antigo, Quati, e combina com a cobra que o dono sugeriu para a logo. O logo é a Coral, uma cobra enrolada em Q, com os mesmos anéis. Os anéis viram os grupos de abas: cada anel, uma cor.
 - **Liquid Glass:** componentes oficiais da skill, copiados sem alteração (licença MIT). Só nos controles, com um fundo de faixas largas para o vidro ter o que curvar. Sobre sites, barra simples.
 - **Console retrô:** cores e fonte pedidas pelo dono. O verde #bef23c sobre #e6e4da tem contraste de só 1,03:1, então no tema claro ele é usado como preenchimento com texto escuro, nunca como texto. O ZyperOS é GPL-3.0: serve de inspiração, sem copiar código, ícone ou arte.
 - **Pontos:** preto, branco, cinza e um vermelho. Títulos em Doto, linhas finas.
@@ -490,6 +490,7 @@ Vale a partir da Fase 1. Na Fase 0, a sessão principal fez a maior parte. No fi
 - 26/12/2026: a rodada 7 passou em todas as provas e publicou sozinha uma versão com um defeito grave, que o Supervisor achou logo depois: quando o Android refazia a tela, as abas guardadas que ainda não tinham sido abertas sumiam. A causa começava em uma linha errada do `FASE-1.md`. O dono foi avisado de que aquela não era a versão para testar. Consertado e provado na rodada 9.
 - 26/12/2026: a amostra 4 do vidro foi ao dono com dois defeitos: um contorno sozinho no botão Menu e, às vezes, um toque perdido logo ao abrir. Corrigidos na amostra 5, que também traz o estilo Estúdio como opção extra.
 - 26/12/2026: na segunda revisão, o Supervisor devolveu de novo. No Android, um site podia abrir uma janela para o endereço de outro e escrever nela antes de ele responder, e a barra ficava com o domínio do outro. O defeito vinha desde 25/12, e nem as provas nem a primeira revisão o viram. Corrigido no app e na interface, com prova nova. A rodada 10 foi parada antes de publicar.
+- 27/12/2026: o dono escolheu a logo Coral. Ela entra no app depois da versão da Fase 1, para não repetir as provas dela.
 
 ## Fontes conferidas
 

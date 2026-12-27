@@ -16,6 +16,9 @@ export const MOLAS = {
   seca: { type: 'spring', visualDuration: 0.22, bounce: 0.06 },
   /** Modo zen. */
   lenta: { type: 'spring', visualDuration: 0.9, bounce: 0 },
+  /** A logo no botão do menu: passa do ponto ao se enrolar, e é aí que a língua sai. */
+  enrolar: { type: 'spring', visualDuration: 0.6, bounce: 0.3 },
+  desenrolar: { type: 'spring', visualDuration: 0.42, bounce: 0.12 },
 } as const satisfies Record<string, Transition>
 
 /** Aparecer e sumir não têm mola: opacidade não passa do ponto. */
@@ -62,7 +65,5 @@ export function levarAoCss(raiz: HTMLElement, { move }: Movimento) {
   raiz.style.setProperty('--mola-rapida', css(MOLAS.rapida))
   raiz.style.setProperty('--aperto', move ? '0.9' : '1')
   raiz.style.setProperty('--aperto-pouco', move ? '0.97' : '1')
-  raiz.style.setProperty('--giro', move ? '90deg' : '0deg')
-  raiz.style.setProperty('--miudo', move ? '0.3' : '1')
   raiz.style.setProperty('--esmaecer', `${ESMAECER.duration}s linear`)
 }
