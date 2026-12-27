@@ -7,7 +7,10 @@ use crate::{
 use qoto_nucleo::{
     Erro as ErroNucleo, Resultado as ResultadoNucleo,
     banco::{Aba, Baixa, BaixaGuardada, Banco, Estado as EstadoDaBaixa, Favorito, Recente, Visita},
-    config::{Animacoes, Busca, Config, Idioma, Modo, Mudanca, Noite, Tema},
+    config::{
+        Animacoes, Barra, Busca, Config, Destaque, Estilo, Idioma, Modo, Mudanca, Noite,
+        Organizacao, Sons, Tema, Vidro,
+    },
     destino::{self, Destino},
     funcoes::{Escolhas, Funcao, Pacote},
 };
@@ -56,6 +59,7 @@ pub async fn config_ler<R: Runtime>(app: AppHandle<R>) -> Resultado<Config> {
 }
 
 #[command]
+#[allow(clippy::too_many_arguments)]
 pub async fn config_mudar<R: Runtime>(
     app: AppHandle<R>,
     idioma: Option<Idioma>,
@@ -64,6 +68,12 @@ pub async fn config_mudar<R: Runtime>(
     modo: Option<Modo>,
     tema: Option<Tema>,
     noite: Option<Noite>,
+    estilo: Option<Estilo>,
+    vidro: Option<Vidro>,
+    destaque: Option<Destaque>,
+    barra: Option<Barra>,
+    organizacao: Option<Organizacao>,
+    sons: Option<Sons>,
     primeira_vez: Option<bool>,
 ) -> Resultado<Config> {
     let mudanca = Mudanca {
@@ -73,6 +83,12 @@ pub async fn config_mudar<R: Runtime>(
         modo,
         tema,
         noite,
+        estilo,
+        vidro,
+        destaque,
+        barra,
+        organizacao,
+        sons,
         primeira_vez,
     };
     no_banco(&app, |b| b.config_mudar(mudanca)).await

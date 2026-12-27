@@ -176,21 +176,26 @@ fn respostas_no_formato_do_contrato() {
     let t = abrir();
     let padrao = json!({
         "idioma": "sistema", "busca": "duckduckgo", "animacoes": "completas",
-        "modo": "navegador", "tema": "sistema", "noite": { "de": 1140, "ate": 420 }, "primeiraVez": true,
+        "modo": "navegador", "tema": "sistema", "noite": { "de": 1140, "ate": 420 }, "estilo": "vidro", "vidro": "auto", "destaque": "padrao", "barra": "dividida", "organizacao": "classica",
+        "sons": { "volume": 60, "abas": true, "menus": true, "botoes": true, "chaves": true, "tema": true },
+        "primeiraVez": true,
     });
     assert_eq!(t.ok("config_ler", json!({})), padrao);
     let nova = t.ok(
         "config_mudar",
         json!({
             "idioma": "pt-BR", "busca": "google", "tema": "horario",
-            "noite": { "de": 1260, "ate": 360 }, "primeiraVez": false,
+            "noite": { "de": 1260, "ate": 360 }, "destaque": "#00AAFF", "primeiraVez": false,
         }),
     );
     assert_eq!(
         nova,
         json!({
             "idioma": "pt-BR", "busca": "google", "animacoes": "completas",
-            "modo": "navegador", "tema": "horario", "noite": { "de": 1260, "ate": 360 }, "primeiraVez": false,
+            "modo": "navegador", "tema": "horario", "noite": { "de": 1260, "ate": 360 },
+            "estilo": "vidro", "vidro": "auto", "destaque": "#00aaff", "barra": "dividida", "organizacao": "classica",
+            "sons": { "volume": 60, "abas": true, "menus": true, "botoes": true, "chaves": true, "tema": true },
+            "primeiraVez": false,
         })
     );
     assert_eq!(t.ok("config_ler", json!({})), nova);

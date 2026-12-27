@@ -7,6 +7,9 @@ export type Pacote = 'simples' | 'completo' | 'zen'
 export type Tema = 'sistema' | 'claro' | 'escuro' | 'horario'
 /** Minutos do dia, de 0 a 1439. Pode virar o dia. */
 export type Noite = { de: number; ate: number }
+export type Estilo = 'vidro' | 'console' | 'pontos' | 'estudio'
+/** `volume` vai de 0 a 100. Quem liga o som inteiro é a função `efeitos_sonoros`. */
+export type Sons = { volume: number; abas: boolean; menus: boolean; botoes: boolean; chaves: boolean; tema: boolean }
 
 export type Config = {
   idioma: 'sistema' | Idioma
@@ -15,6 +18,13 @@ export type Config = {
   modo: 'navegador' | 'player'
   tema: Tema
   noite: Noite
+  estilo: Estilo
+  /** `auto`: o app mede e decide. */
+  vidro: 'auto' | 'ligado' | 'simples'
+  destaque: 'padrao' | `#${string}`
+  barra: 'dividida' | 'cima' | 'baixo'
+  organizacao: 'classica' | 'enxuta'
+  sons: Sons
   primeiraVez: boolean
 }
 

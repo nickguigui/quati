@@ -7,7 +7,21 @@ import { criarFila } from './fila'
 import { criarLoja, usar } from './loja'
 import { aplicarTema } from './tema'
 
-const DE_FABRICA: Config = { idioma: 'sistema', busca: 'duckduckgo', animacoes: 'completas', modo: 'navegador', tema: 'sistema', noite: { de: 19 * 60, ate: 7 * 60 }, primeiraVez: false }
+const DE_FABRICA: Config = {
+  idioma: 'sistema',
+  busca: 'duckduckgo',
+  animacoes: 'completas',
+  modo: 'navegador',
+  tema: 'sistema',
+  noite: { de: 19 * 60, ate: 7 * 60 },
+  estilo: 'vidro',
+  vidro: 'auto',
+  destaque: 'padrao',
+  barra: 'dividida',
+  organizacao: 'classica',
+  sons: { volume: 60, abas: true, menus: true, botoes: true, chaves: true, tema: true },
+  primeiraVez: false,
+}
 
 export const config = criarLoja<Config>(DE_FABRICA)
 
@@ -27,10 +41,14 @@ function aplicarMovimento() {
   movimentoAtual.mudar({ m })
 }
 
+/** `estilos/` troca cores, letra, raios e sombras por aqui. */
+const aplicarEstilo = () => void (document.documentElement.dataset.estilo = config.ler().estilo)
+
 export async function comecarConfig() {
   try {
     config.mudar(await app.configLer())
     aplicarTema(config.ler())
+    aplicarEstilo()
   } catch (e) {
     avisarErro(e)
   }
@@ -48,6 +66,7 @@ export async function mudarConfig(campos: Partial<Config>) {
   const aplicar = (c: Partial<Config>) => {
     config.mudar(c)
     aplicarMovimento()
+    aplicarEstilo()
     if ('tema' in campos || 'noite' in campos) aplicarTema(config.ler())
     if ('idioma' in campos) void trocarIdioma(config.ler().idioma)
   }
