@@ -88,6 +88,9 @@ export const aberto = criarLoja<Aberto>({ menu: false, grade: false, tela: null,
 export const abrirTela = (nome: NomeDaTela) => aberto.mudar({ menu: false, tela: nome })
 export const fecharTudo = () => aberto.mudar({ menu: false, grade: false, tela: null })
 
+/** A primeira abertura guarda as barras, e as mostra no passo em que a pessoa as escolhe. */
+export const abertura = criarLoja<{ escolheBarra: boolean }>({ escolheBarra: false })
+
 /** Onde foi o último toque: é dali que as telas nascem. */
 export const ultimoToque = { x: 0, y: 0 }
 export function lembrarToques() {
