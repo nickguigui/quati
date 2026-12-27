@@ -533,5 +533,18 @@ fn som_da_pessoa_chega_em_bytes_e_a_copia_some() {
     assert!(estado.trocar_som(Tipo::Tema, &arquivo).is_err());
     assert!(!copia.exists());
     assert_eq!(t.ok("sons_listar", json!({})), lista);
-    assert_eq!(t.ok("som_remover", json!({ "tipo": "tema" })), json!([]));
+
+    // A interface recusa o novo pela duração, e o de antes volta. Tirar tira os dois.
+    for (como, sobra) in [
+        (json!({ "tipo": "tema", "recusado": true }), lista),
+        (json!({ "tipo": "tema" }), json!([])),
+    ] {
+        fs::write(&copia, &mp3).unwrap();
+        let novo = Arquivo {
+            caminho: copia.clone(),
+            nome: "longo.mp3".into(),
+        };
+        estado.trocar_som(Tipo::Tema, &novo).unwrap();
+        assert_eq!(t.ok("som_remover", como), sobra);
+    }
 }
