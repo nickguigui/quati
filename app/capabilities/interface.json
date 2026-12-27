@@ -31,6 +31,10 @@
     "allow-recentes-listar",
     "allow-recente-abrir",
     "allow-recente-remover",
+    "allow-som-escolher",
+    "allow-som-ler",
+    "allow-sons-listar",
+    "allow-som-remover",
     "allow-avisos-ler"
   ]
 }

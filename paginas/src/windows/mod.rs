@@ -10,7 +10,7 @@ mod pedidos;
 
 use crate::{Erro, Locais, Resultado, regras, sobras::Caderno};
 use base64::{Engine, prelude::BASE64_STANDARD};
-use casca::Temporario;
+use casca::{Escolha, Temporario};
 use eventos::Visita;
 use local::Local;
 use serde::de::DeserializeOwned;
@@ -299,9 +299,11 @@ impl<R: Runtime> Paginas<R> {
             return Ok(json!({}));
         };
         let casa = self.0.clone();
-        async_runtime::spawn_blocking(move || casca::receber(&origem, &casa.temporario))
-            .await
-            .map_err(interno)?
+        async_runtime::spawn_blocking(move || {
+            casca::receber(&origem, Escolha::Pagina, &casa.temporario)
+        })
+        .await
+        .map_err(interno)?
     }
 }
 
@@ -533,9 +535,13 @@ impl<R: Runtime> Tarefa<R> {
             "escolherArquivo" => {
                 let dono = self.janela.hwnd().map_err(interno)?.0 as isize;
                 let (casa, tx) = (self.casa.clone(), tx.clone());
+                let qual = match dados["som"].as_bool() {
+                    Some(true) => Escolha::Som,
+                    _ => Escolha::Pagina,
+                };
                 casca::em_outro_fio(
-                    move || match casca::escolher(dono)? {
-                        Some(caminho) => casca::receber(&caminho, &casa.temporario),
+                    move || match casca::escolher(dono, qual)? {
+                        Some(caminho) => casca::receber(&caminho, qual, &casa.temporario),
                         None => Ok(json!({})),
                     },
                     move |r| {

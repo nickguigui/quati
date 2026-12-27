@@ -40,6 +40,10 @@ fn montar<R: Runtime>(construtor: Builder<R>) -> Builder<R> {
             comandos::recentes_listar,
             comandos::recente_abrir,
             comandos::recente_remover,
+            comandos::som_escolher,
+            comandos::som_ler,
+            comandos::sons_listar,
+            comandos::som_remover,
             comandos::avisos_ler,
         ])
         // Vazio até o primeiro uso: a janela já pode chamar comandos antes do `setup` terminar.

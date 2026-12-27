@@ -20,6 +20,13 @@ impl<R: Runtime> Paginas<R> {
         ler(self.executar("escolherArquivo", json!({})).await?)
     }
 
+    /// O mesmo, para um MP3. O conteúdo ainda não foi conferido.
+    pub async fn escolher_som(&self) -> Resultado<Option<Arquivo>> {
+        ler(self
+            .executar("escolherArquivo", json!({ "som": true }))
+            .await?)
+    }
+
     /// O arquivo que chegou pelo "Abrir com". Devolve uma vez só.
     pub async fn arquivo_recebido(&self) -> Resultado<Option<Arquivo>> {
         ler(self.executar("arquivoRecebido", json!({})).await?)

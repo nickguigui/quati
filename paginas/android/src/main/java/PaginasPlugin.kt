@@ -117,6 +117,12 @@ class PedidoEscutas {
 }
 
 @InvokeArg
+class PedidoEscolha {
+    /** Um MP3, e não um HTML. */
+    var som: Boolean = false
+}
+
+@InvokeArg
 class PedidoBaixa {
     var id: Int = 0
 }
@@ -188,10 +194,11 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
     private val freioBaixa = Freio(10, 60_000)
 
     private var respostaArquivo: ValueCallback<Array<Uri>>? = null
-    private var escolhaHtml: Invoke? = null
+    private var escolha: Invoke? = null
+    private var escolheSom = false
     private var aoSistema: (() -> Unit)? = null
     private var seletor: ActivityResultLauncher<Intent>? = null
-    private var seletorHtml: ActivityResultLauncher<Array<String>>? = null
+    private var seletorDaPessoa: ActivityResultLauncher<Array<String>>? = null
     private var permissoes: ActivityResultLauncher<Array<String>>? = null
 
     private val relogio = Handler(Looper.getMainLooper())
@@ -249,12 +256,12 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         canal = null
         sairDaTelaCheia()
         entregarArquivos(Activity.RESULT_CANCELED, null)
-        escolhaHtml?.resolve(JSObject())
-        escolhaHtml = null
+        escolha?.resolve(JSObject())
+        escolha = null
         aoSistema = null
-        listOf(seletor, seletorHtml, permissoes).forEach { it?.unregister() }
+        listOf(seletor, seletorDaPessoa, permissoes).forEach { it?.unregister() }
         seletor = null
-        seletorHtml = null
+        seletorDaPessoa = null
         permissoes = null
         medidor.parar()
         relogio.removeCallbacks(limpar)
@@ -329,10 +336,10 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
             "paginas-arquivo",
             ActivityResultContracts.StartActivityForResult(),
         ) { r -> entregarArquivos(r.resultCode, r.data) }
-        seletorHtml = componente.activityResultRegistry.register(
+        seletorDaPessoa = componente.activityResultRegistry.register(
             "paginas-html",
             ActivityResultContracts.OpenDocument(),
-        ) { uri -> entregarHtml(uri) }
+        ) { uri -> entregarEscolha(uri) }
         permissoes = componente.activityResultRegistry.register(
             "paginas-permissoes",
             ActivityResultContracts.RequestMultiplePermissions(),
@@ -702,27 +709,32 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         null
     }
 
-    // ------------------------------------------------------------ HTML da pessoa
+    // -------------------------------------------------------- arquivos da pessoa
 
     @Command
-    fun escolherArquivo(invoke: Invoke) = depois(invoke) {
-        escolhaHtml?.resolve(JSObject())
-        escolhaHtml = invoke
-        try {
-            seletorHtml!!.launch(TIPOS_HTML)
-        } catch (_: ActivityNotFoundException) {
-            escolhaHtml = null
-            throw IllegalStateException("sem_suporte")
+    fun escolherArquivo(invoke: Invoke) {
+        val som = invoke.parseArgs(PedidoEscolha::class.java).som
+        depois(invoke) {
+            escolha?.resolve(JSObject())
+            escolha = invoke
+            escolheSom = som
+            try {
+                seletorDaPessoa!!.launch(if (som) TIPOS_SOM else TIPOS_HTML)
+            } catch (_: ActivityNotFoundException) {
+                escolha = null
+                throw IllegalStateException("sem_suporte")
+            }
         }
     }
 
-    private fun entregarHtml(uri: Uri?) {
-        val invoke = escolhaHtml ?: return
-        escolhaHtml = null
+    private fun entregarEscolha(uri: Uri?) {
+        val invoke = escolha ?: return
+        escolha = null
         if (uri == null) return invoke.resolve(JSObject())
+        val som = escolheSom
         thread {
             try {
-                invoke.resolve(recebidos.copiar(uri))
+                invoke.resolve(if (som) recebidos.copiar(uri, Recebidos.MAXIMO_SOM) else recebidos.copiar(uri))
             } catch (e: IOException) {
                 invoke.reject(e.message)
             }
@@ -1256,5 +1268,6 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         val TIPOS_HTML = arrayOf(
             "text/html", "application/xhtml+xml", "application/zip", "application/x-zip-compressed",
         )
+        val TIPOS_SOM = arrayOf("audio/mpeg", "audio/mp3")
     }
 }

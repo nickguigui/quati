@@ -2,11 +2,12 @@
 //! configuração e as permissões de verdade.
 
 use crate::{estado::Estado, montar};
+use qoto_nucleo::sons::Tipo;
 use serde_json::{Value, json};
 use std::{fs, path::Path};
 use tauri::{
     App, Manager, WebviewWindow,
-    ipc::{CallbackFn, InvokeBody},
+    ipc::{CallbackFn, InvokeBody, InvokeResponseBody},
     test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder},
     utils::config::AppDirectoriesOverride,
     webview::InvokeRequest,
@@ -47,7 +48,12 @@ fn abrir() -> Teste {
 }
 
 impl Teste {
-    fn pedir_de(&self, origem: &str, comando: &str, dados: Value) -> Result<Value, Value> {
+    fn responder_a(
+        &self,
+        origem: &str,
+        comando: &str,
+        dados: Value,
+    ) -> Result<InvokeResponseBody, Value> {
         let pedido = InvokeRequest {
             cmd: comando.into(),
             callback: CallbackFn(0),
@@ -57,7 +63,12 @@ impl Teste {
             headers: Default::default(),
             invoke_key: INVOKE_KEY.to_string(),
         };
-        get_ipc_response(&self.janela, pedido).map(|r| r.deserialize().unwrap())
+        get_ipc_response(&self.janela, pedido)
+    }
+
+    fn pedir_de(&self, origem: &str, comando: &str, dados: Value) -> Result<Value, Value> {
+        self.responder_a(origem, comando, dados)
+            .map(|r| r.deserialize().unwrap())
     }
 
     fn pedir(&self, comando: &str, dados: Value) -> Result<Value, Value> {
@@ -113,6 +124,10 @@ fn exemplos() -> Vec<(&'static str, Value)> {
         ("recentes_listar", json!({})),
         ("recente_abrir", json!({ "id": id })),
         ("recente_remover", json!({ "id": id })),
+        ("som_escolher", json!({ "tipo": "tema" })),
+        ("som_ler", json!({ "tipo": "tema" })),
+        ("sons_listar", json!({})),
+        ("som_remover", json!({ "tipo": "tema" })),
         ("avisos_ler", json!({})),
     ]
 }
@@ -146,10 +161,16 @@ fn todo_comando_responde_a_interface_e_a_mais_ninguem() {
     );
 
     for (comando, dados) in exemplos {
+        // Desligada em todos os pacotes, e os exemplos de antes aplicaram um.
+        if comando.starts_with("som") {
+            let ligar = json!({ "id": "efeitos_sonoros", "ligada": true });
+            t.ok("funcao_ligar", ligar);
+        }
         if let Err(e) = t.pedir(comando, dados.clone()) {
             // Códigos esperados aqui: o Linux não abre páginas, aquele recente não existe, e no
             // Windows o seletor de arquivos precisa de uma janela de verdade, que o teste não tem.
-            let sem_janela = cfg!(windows) && comando == "html_escolher" && e == "falha_interna";
+            let escolhe = matches!(comando, "html_escolher" | "som_escolher");
+            let sem_janela = cfg!(windows) && escolhe && e == "falha_interna";
             assert!(
                 e == "sem_suporte" || e == "nao_encontrado" || sem_janela,
                 "{comando}: {e}"
@@ -257,7 +278,7 @@ fn respostas_no_formato_do_contrato() {
 
 #[test]
 fn funcao_desligada_recusa_menos_para_apagar() {
-    let casos: [(&str, &[&str], &[&str]); 5] = [
+    let casos: [(&str, &[&str], &[&str]); 6] = [
         (
             "favoritos",
             &["favoritos_listar", "favorito_criar", "favorito_mudar"],
@@ -283,6 +304,11 @@ fn funcao_desligada_recusa_menos_para_apagar() {
                 "recente_abrir",
             ],
             &["recente_remover"],
+        ),
+        (
+            "efeitos_sonoros",
+            &["som_escolher", "som_ler", "sons_listar"],
+            &["som_remover"],
         ),
     ];
     let t = abrir();
@@ -466,4 +492,46 @@ fn arquivo_importado_entra_nos_recentes_e_a_copia_some() {
     let sobra = t.ok("recente_remover", json!({ "id": recente.id }));
     assert_eq!(sobra.as_array().unwrap().len(), 1);
     assert!(!salvo.exists());
+}
+
+#[test]
+fn som_da_pessoa_chega_em_bytes_e_a_copia_some() {
+    let t = abrir();
+    t.ok(
+        "funcao_ligar",
+        json!({ "id": "efeitos_sonoros", "ligada": true }),
+    );
+    let mut mp3 = [vec![0xFF, 0xFB, 0x90, 0x00], vec![0; 413]].concat();
+    mp3.extend(mp3.clone());
+    let copia = t.pasta.path().join("caches/recebidos/2");
+    fs::create_dir_all(copia.parent().unwrap()).unwrap();
+    fs::write(&copia, &mp3).unwrap();
+    let arquivo = Arquivo {
+        caminho: copia.clone(),
+        nome: "sino.mp3".into(),
+    };
+    let estado = Estado::de(t.app.handle()).unwrap();
+    estado.trocar_som(Tipo::Tema, &arquivo).unwrap();
+    assert!(!copia.exists());
+
+    let lista = json!([{ "tipo": "tema", "nome": "sino.mp3" }]);
+    assert_eq!(t.ok("sons_listar", json!({})), lista);
+    let InvokeResponseBody::Raw(bytes) = t
+        .responder_a(DA_INTERFACE, "som_ler", json!({ "tipo": "tema" }))
+        .unwrap()
+    else {
+        panic!("a interface receberia texto, e não bytes");
+    };
+    assert_eq!(bytes, mp3);
+    // Fora da lista, o texto nem chega ao comando.
+    for ruim in ["abas", "../tema", ""] {
+        assert!(t.pedir("som_ler", json!({ "tipo": ruim })).is_err());
+    }
+
+    // Recusado, o arquivo também não fica para trás, e o som de antes continua.
+    fs::write(&copia, "isto não é um som").unwrap();
+    assert!(estado.trocar_som(Tipo::Tema, &arquivo).is_err());
+    assert!(!copia.exists());
+    assert_eq!(t.ok("sons_listar", json!({})), lista);
+    assert_eq!(t.ok("som_remover", json!({ "tipo": "tema" })), json!([]));
 }
