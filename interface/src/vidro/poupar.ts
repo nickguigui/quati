@@ -11,6 +11,7 @@
 // Tudo o que é trocado na janela e nos elementos volta ao que era quando o vidro sai.
 
 import type { GlassEngine, GlassLens, GlassView } from './components/liquid-glass/engine'
+import { vigiar } from './avista'
 import { nitidez, ritmo } from './ritmo'
 
 let dentro = false
@@ -186,8 +187,10 @@ export function poupar(motor: GlassEngine, tela: HTMLCanvasElement) {
   let dormindo: GlassView[] | null = null
   let tamanho: [number, number] = [1, 1]
   motor.wake = () => dormindo || wake()
+  const avista = vigiar(() => motor.wake())
   motor.add = (v) => {
     todas.add(v)
+    avista.ver(v)
     const el = v.canvas.parentElement
     const painel = el?.matches('[data-glass-popup]') ? el : null
     for (const preso of document.querySelectorAll<HTMLElement>('#raiz .fixed')) presos.add(fixar(preso, false))
@@ -242,12 +245,14 @@ export function poupar(motor: GlassEngine, tela: HTMLCanvasElement) {
     vistas.delete(v)
     baixos.delete(v)
     todas.delete(v)
+    avista.esquecer(v)
     remove(v)
   }
 
   return {
     dormir() {
       if (dormindo) return
+      avista.dormir(true)
       dormindo = [...todas].filter((v) => v.visible)
       for (const v of dormindo) v.visible = false
       // O que já foi desenhado está copiado no lugar de cada vidro.
@@ -260,10 +265,12 @@ export function poupar(motor: GlassEngine, tela: HTMLCanvasElement) {
       ;[tela.width, tela.height] = tamanho
       for (const v of dormindo) v.visible = true
       dormindo = null
+      avista.dormir(false)
       wake()
     },
     desligar() {
       for (const f of voltar) f()
+      avista.parar()
       for (const el of [...fixos.keys()]) desafixar(el)
       presos.clear()
       vistas.clear()
