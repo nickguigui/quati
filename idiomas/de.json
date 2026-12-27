@@ -199,6 +199,7 @@
   "limpar.pronto": "Daten gelöscht",
   "aviso.banco_refeito": "Die Daten von Qoto waren beschädigt. Es hat neu begonnen und eine Kopie der alten Daten behalten.",
   "aviso.vidro_lento": "Glas war auf diesem Gerät langsam. Jetzt ist die einfache Version an. Im Menü lässt sich Glas wieder einschalten.",
+  "aviso.vidro_placa": "Glas ist auf diesem Gerät ausgefallen. Jetzt ist die einfache Version an. Im Menü lässt sich Glas wieder einschalten.",
   "erro.endereco_recusado": "Diese Adresse kann nicht geöffnet werden.",
   "erro.sem_suporte": "Dieses Gerät unterstützt noch keine privaten Tabs. Aktualisiere Android System WebView.",
   "erro.aba_inexistente": "Dieser Tab wurde schon geschlossen.",

@@ -532,7 +532,8 @@ Vale a partir da Fase 1. Na Fase 0, a sessão principal fez a maior parte. No fi
 - 27/12/2026: entraram os quatro estilos, as barras e organizações, a cor de destaque, os sons, a primeira abertura em cinco telas, os Ajustes na ordem nova e o Liquid Glass na tela inicial, no menu e em Ajustes. Tudo conferido no simulador; falta o emulador, o Windows e o celular.
 - 27/12/2026: o Testador achou que trocar a posição da barra depressa deixava botões de vidro sem fundo. O kit lia só o primeiro de dois avisos do navegador. Consertado sem mexer no kit, e a peça sem desenho agora mostra um fundo liso.
 - 27/12/2026: o Supervisor achou que um site conseguiria prender a barra escondida no Android: um aviso de sumir cruzava com a altura da barra que voltava. Consertado, com a sequência em teste. Não chegou a nenhum APK.
-- 27/12/2026: o Supervisor também achou que um MP3 com a etiqueta adulterada enganava a conta da duração e abria centenas de MB. Agora é recusado nos dois lados. Os outros três achados, todos do vidro, estão com o Design.
+- 27/12/2026: o Supervisor também achou que um MP3 com a etiqueta adulterada enganava a conta da duração e abria centenas de MB. Agora é recusado nos dois lados. Um quarto achado, código baixado à toa no computador, também saiu.
+- 27/12/2026: os três achados do vidro foram consertados. O aviso de versão simples agora só aparece com a troca feita; se a placa de vídeo falha, o app tenta poucas vezes, desiste e conta; e o texto digitado não se perde na troca. No caminho, o Design achou e consertou outro: ir a um app e voltar apagava o que estava na barra.
 
 ## Fontes conferidas
 

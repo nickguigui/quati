@@ -201,6 +201,7 @@
   "limpar.pronto": "Datos borrados",
   "aviso.banco_refeito": "Los datos de Qoto estaban dañados. Empezó de nuevo y guardó una copia de los anteriores.",
   "aviso.vidro_lento": "El vidrio iba lento en este dispositivo. Quedó la versión simple y puedes volver a activarlo en el menú.",
+  "aviso.vidro_placa": "El vidrio falló en este dispositivo. Quedó la versión simple y puedes volver a activarlo en el menú.",
   "erro.endereco_recusado": "Esta dirección no se puede abrir.",
   "erro.sem_suporte": "Este dispositivo aún no admite pestañas privadas. Actualiza Android System WebView.",
   "erro.aba_inexistente": "Esta pestaña ya se cerró.",

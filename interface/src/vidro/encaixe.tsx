@@ -3,7 +3,7 @@
 
 import { createContext, useContext, type ComponentProps, type FC, type ReactNode } from 'react'
 import { abas, estaAnonimo } from '../estado/abas'
-import { config } from '../estado/config'
+import { config, mudarConfig } from '../estado/config'
 import { criarLoja, usar } from '../estado/loja'
 import { aberto } from '../estado/tela'
 import { decidir, type Decisao, type Placa, type Sistema } from './decidir'
@@ -85,18 +85,19 @@ export function ConjuntoDeVidro({ children }: { children: ReactNode }) {
 
 // ------------------------------------------------------------- o começo
 
-/** Que o aparelho não aguentou. Fica guardado aqui, e não na configuração: não foi a pessoa que escolheu. */
+/** Que o aparelho não aguentou, e por quê. Fica guardado aqui, e não na configuração: não foi a pessoa que escolheu. */
 const LEMBRANCA = 'vidro'
+type Lembranca = 'lento' | 'placa'
 const lembrado = () => {
   try {
-    return localStorage.getItem(LEMBRANCA) === 'lento'
+    return localStorage.getItem(LEMBRANCA)
   } catch {
-    return false
+    return null
   }
 }
-function lembrar(lento: boolean) {
+function lembrar(porque: Lembranca | null) {
   try {
-    if (lento) localStorage.setItem(LEMBRANCA, 'lento')
+    if (porque) localStorage.setItem(LEMBRANCA, porque)
     else localStorage.removeItem(LEMBRANCA)
   } catch {
     // Sem onde guardar, o app mede de novo na próxima abertura.
@@ -109,24 +110,40 @@ const CONSULTAS = {
   coresProprias: ['(forced-colors: active)'],
 } as const satisfies Record<keyof Sistema, readonly string[]>
 
+let deNovo = () => {}
+/** A chave que liga o vidro. Serve também com "Ligado" já escolhido, quando o app tinha desistido: ele tenta de novo. */
+export function usarVidro() {
+  void mudarConfig({ vidro: 'ligado' })
+  deNovo()
+}
+
 /**
  * Decide se o vidro vale e, valendo, vai buscá-lo depois que a primeira tela apareceu. `aoTrocar`: o app acabou de
- * passar para a versão simples sozinho, e precisa contar.
+ * passar para a versão simples sozinho, e precisa contar. Recebe por quê.
  */
-export function comecarVidro(aoTrocar: () => void) {
+export function comecarVidro(aoTrocar: (porque: Lembranca) => void) {
   const consultas = Object.entries(CONSULTAS).map(([nome, textos]) => [nome, textos.map((t) => matchMedia(t))] as const)
-  let lento = lembrado()
-  let placa: Placa = 'boa'
+  let lento = lembrado() === 'lento'
+  let placa: Placa = lembrado() === 'placa' ? 'falhou' : 'boa'
   let escolha = config.ler().vidro
   let buscando = false
 
+  /** O que o app achou antes não vale mais. */
+  const esquecer = () => {
+    if (placa !== 'nenhuma') placa = 'boa'
+    lento = false
+    lembrar(null)
+  }
+  const contar = (porque: Lembranca, guardar = true) => {
+    if (guardar) lembrar(porque)
+    acertar()
+    aoTrocar(porque)
+  }
   const acertar = () => {
     const { estilo, vidro, animacoes } = config.ler()
-    // A pessoa mexeu na chave: o que o app achou antes não vale mais.
     if (vidro !== escolha) {
       escolha = vidro
-      if (placa === 'fraca') placa = 'boa'
-      if (lento) lembrar((lento = false))
+      esquecer()
     }
     const sistema = Object.fromEntries(consultas.map(([nome, lista]) => [nome, lista.some((c) => c.matches)])) as Sistema
     vidroLigado.mudar(decidir({ estilo, vidro, animacoes, sistema, lento, placa }))
@@ -139,13 +156,14 @@ export function comecarVidro(aoTrocar: () => void) {
             reger({
               aoTravar() {
                 if (config.ler().vidro !== 'auto') return
-                lembrar((lento = true))
-                acertar()
-                aoTrocar()
+                lento = true
+                contar('lento')
               },
               semPlaca(qual) {
                 placa = qual
-                acertar()
+                if (qual !== 'falhou') return acertar()
+                // Com "Ligado", a próxima abertura tenta de novo: foi o que a pessoa pediu.
+                contar('placa', config.ler().vidro === 'auto')
               },
             }),
           // Sem o código, fica a versão simples. Na próxima mudança, tenta de novo.
@@ -153,6 +171,10 @@ export function comecarVidro(aoTrocar: () => void) {
         )
       }, 60),
     )
+  }
+  deNovo = () => {
+    esquecer()
+    acertar()
   }
   config.ouvir(acertar)
   for (const [, lista] of consultas) for (const c of lista) c.addEventListener('change', acertar)

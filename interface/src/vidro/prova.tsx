@@ -14,7 +14,7 @@ import { Fundo } from '../marca/Fundo'
 import { Ajustes, Buscar, Fechar, Inicio, Lua, NovaAba, Vidro } from '../marca/icones'
 import type { Config } from '../ponte/tipos'
 import { t } from '../textos'
-import { cena, comecarVidro, ConjuntoDeVidro, usePainelDeVidro, usePecas, vidroLigado } from './encaixe'
+import { cena, comecarVidro, ConjuntoDeVidro, usePainelDeVidro, usePecas, usarVidro, vidroLigado } from './encaixe'
 import { marcos } from './medir'
 import { motor } from './motor'
 import { nitidez } from './ritmo'
@@ -80,7 +80,7 @@ function Medidas() {
   const { vidro } = marcos
   return (
     <div data-glass-skip="" className="bg-superficie text-texto" style={{ position: 'fixed', left: 16, right: 16, bottom: 88, padding: 12, borderRadius: 16, overflowWrap: 'anywhere' }}>
-      <button type="button" style={{ ...alvo, float: 'right' }} aria-label={t('geral.ligar')} onClick={() => void mudarConfig({ vidro: decisao.ligado ? 'simples' : 'ligado' })}>
+      <button type="button" style={{ ...alvo, float: 'right' }} aria-label={t('geral.ligar')} onClick={() => (decisao.ligado ? void mudarConfig({ vidro: 'simples' }) : usarVidro())}>
         <Vidro />
       </button>
       <code>{JSON.stringify({ fase, ...decisao, placa: motor.placa, preparo: Math.round(motor.preparo), vidro: Math.round(vidro), degrau: nitidez.degrau })}</code>

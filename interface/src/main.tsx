@@ -49,7 +49,7 @@ async function comecar() {
   )
   await semTravar(comecarFuncoes())
   createRoot(document.getElementById('raiz')!).render(<App />)
-  comecarVidro(() => avisar('aviso.vidro_lento'))
+  comecarVidro((porque) => avisar(`aviso.vidro_${porque}`))
   const avisos = await app.avisosLer().catch((): string[] => [])
   if (avisos.includes('banco_refeito')) avisar('aviso.banco_refeito', { fica: true })
 }

@@ -15,7 +15,7 @@ import { caixaDe } from '../movimento/voo'
 import { BotaoIcone } from '../pecas/Botao'
 import { ItemDeMenu } from '../pecas/ItemDeMenu'
 import { useT } from '../textos'
-import { usePecas, useVidroAVista, vidroLigado } from '../vidro/encaixe'
+import { usarVidro, usePecas, useVidroAVista, vidroLigado } from '../vidro/encaixe'
 import { usePodeAvancar } from './Barras'
 
 export function Menu() {
@@ -93,7 +93,7 @@ export function Itens({ paraCima, espaco }: { paraCima: boolean; espaco: number 
     // Diz para onde vai, e não onde está: assim não precisa de marca de ligado.
     [
       <ItemDeMenu key="tema" icone={escuro ? <Sol /> : <Lua />} nome={t(escuro ? 'tema.usar_claro' : 'tema.usar_escuro')} aoTocar={() => void mudarConfig({ tema: escuro ? 'claro' : 'escuro' })} />,
-      ...(pode ? [<ItemDeMenu key="vidro" icone={<Vidro />} nome={t(ligado ? 'vidro.usar_simples' : 'vidro.usar')} aoTocar={() => void mudarConfig({ vidro: ligado ? 'simples' : 'ligado' })} />] : []),
+      ...(pode ? [<ItemDeMenu key="vidro" icone={<Vidro />} nome={t(ligado ? 'vidro.usar_simples' : 'vidro.usar')} aoTocar={() => (ligado ? void mudarConfig({ vidro: 'simples' }) : usarVidro())} />] : []),
     ],
     [
       <ItemDeMenu key="funcoes" icone={<Funcoes />} nome={t('funcoes.titulo')} aoTocar={() => abrirTela('funcoes')} />,

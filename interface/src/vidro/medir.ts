@@ -7,11 +7,10 @@ import { nitidez } from './ritmo'
 
 /** Uma animação é medida por este tempo, a partir do toque. */
 const JANELA = 700
-/** `vidro`: quando ele apareceu pela primeira vez. */
-export const marcos = { vidro: 0, toque: 0, aoTravar: () => {} }
+/** `vidro`: quando ele apareceu pela primeira vez. `vista`: quando o app foi guardado ou voltou pela última vez. */
+export const marcos = { vidro: 0, toque: 0, vista: -Infinity, aoTravar: () => {} }
 let taxa = 60
 let ruins = 0
-let escondeu = 0
 
 const quadro = () => new Promise<number>(requestAnimationFrame)
 
@@ -21,7 +20,7 @@ async function amostrar(desde: number, janela: number) {
   let antes = desde
   while (antes - desde < janela) {
     const t = await quadro()
-    if (document.hidden || escondeu > desde) return null
+    if (document.hidden || marcos.vista > desde) return null
     if (t > antes) passos.push(t - antes)
     antes = Math.max(antes, t)
   }
@@ -60,7 +59,7 @@ export function medirMenu() {
     menu = aberto.ler().menu
     void medir()
   })
-  const esconder = () => (escondeu = performance.now())
+  const esconder = () => (marcos.vista = performance.now())
   document.addEventListener('visibilitychange', esconder)
   return () => {
     parar()

@@ -201,6 +201,7 @@
   "limpar.pronto": "Dados apagados",
   "aviso.banco_refeito": "Os dados do Qoto estavam estragados. Ele começou de novo e guardou uma cópia dos antigos.",
   "aviso.vidro_lento": "O vidro estava lento neste aparelho. Ficou a versão simples, e dá para religar no menu.",
+  "aviso.vidro_placa": "O vidro falhou neste aparelho. Ficou a versão simples, e dá para religar no menu.",
   "erro.endereco_recusado": "Este endereço não pode ser aberto.",
   "erro.sem_suporte": "Este aparelho ainda não aceita abas anônimas. Atualize o Android System WebView.",
   "erro.aba_inexistente": "Esta aba já foi fechada.",

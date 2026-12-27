@@ -18,8 +18,11 @@ export type Motivo =
   | 'placa'
 
 export type Sistema = { menosMovimento: boolean; maisContraste: boolean; coresProprias: boolean }
-/** `nenhuma`: não há como desenhar. `fraca`: dá, mas sem placa de vídeo, e só se a pessoa pedir. */
-export type Placa = 'boa' | 'fraca' | 'nenhuma'
+/**
+ * `nenhuma`: não há como desenhar. `fraca`: dá, mas sem placa de vídeo, e só se a pessoa pedir. `falhou`: ela sumiu
+ * várias vezes ou não terminou o preparo, e o app desistiu até a pessoa pedir de novo.
+ */
+export type Placa = 'boa' | 'fraca' | 'falhou' | 'nenhuma'
 type Situacao = Pick<Config, 'estilo' | 'vidro' | 'animacoes'> & { sistema: Sistema; lento: boolean; placa: Placa }
 /** `pode`: se a chave do menu tem efeito. Sem isso, ela aparece desligada e com o motivo. */
 export type Decisao = { ligado: boolean; motivo: Motivo | null; pode: boolean }
@@ -32,6 +35,7 @@ export function decidir({ estilo, vidro, animacoes, sistema, lento, placa }: Sit
   if (sistema.coresProprias) return simples('contraste', false)
   if (placa === 'nenhuma') return simples('placa', false)
   if (vidro === 'simples') return simples('escolha', true)
+  if (placa === 'falhou') return simples('placa', true)
   if (vidro === 'auto') {
     if (sistema.maisContraste) return simples('contraste', true)
     if (lento) return simples('lento', true)

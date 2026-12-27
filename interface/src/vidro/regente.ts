@@ -14,6 +14,8 @@ import { cena, naTelaInicial, vidroLigado, type Cena } from './encaixe'
 import { marcos, medirMenu, medirTaxa } from './medir'
 import { dormir, ligarMotor, motor, pecasDeVidro, prepararMotor, soltarMotor } from './motor'
 import { ritmo } from './ritmo'
+import { criarTentativas, ESPERAS } from './tentativas'
+import { semDedos, sentirToques } from './toque'
 
 /** Para uma troca que ninguém pediu. */
 const SOSSEGO = 450
@@ -36,26 +38,9 @@ const folga = () => new Promise<void>((f) => requestAnimationFrame(() => setTime
 
 // ------------------------------------------------------------- a tela parada
 
-const dedos = new Set<number>()
-const TOQUES = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'keydown', 'wheel', 'popstate'] as const
-function sentir(e: Event) {
-  // O relógio do evento, porque a espera na fila também conta como travada.
-  marcos.toque = Math.min(e.timeStamp, performance.now())
-  if (e.type === 'pointerdown') dedos.add((e as PointerEvent).pointerId)
-  else if (e.type === 'pointerup' || e.type === 'pointercancel') dedos.delete((e as PointerEvent).pointerId)
-}
-function sentirToques() {
-  marcos.toque = performance.now()
-  for (const tipo of TOQUES) addEventListener(tipo, sentir, { capture: true, passive: true })
-  return () => {
-    dedos.clear()
-    for (const tipo of TOQUES) removeEventListener(tipo, sentir, { capture: true })
-  }
-}
-
 /** Ninguém toca e nada se mexe. Já dá para preparar a placa, mesmo com uma janela aberta. */
 const quieta = (calma: number) =>
-  !dedos.size && performance.now() - marcos.toque > calma && !voo.ler().voo && !document.getAnimations().some((a) => a.playState === 'running')
+  semDedos() && performance.now() - marcos.toque > calma && !voo.ler().voo && !document.getAnimations().some((a) => a.playState === 'running')
 
 /** Quieta, e sem nada aberto por cima nem sendo digitado. A primeira abertura é uma camada, e as barras aparecem na frente dela. */
 const parada = (calma: number) => quieta(calma) && pilha.ler().camadas.length <= (config.ler().primeiraVez ? 1 : 0) && !document.activeElement?.matches('input')
@@ -216,26 +201,47 @@ async function aparecer(livre: () => boolean) {
 
 let vez = 0
 let ouvindo: (() => void) | null = null
-let perdas = 0
+const tentativas = criarTentativas(() => performance.now())
+/** Guardar o app e voltar levam a placa embora. Ela pode sumir um pouco depois da volta. */
+const RETORNO = 3000
 
-async function entrar(vale: () => boolean, { semPlaca }: Pedido) {
+/** Quem escolheu "Ligado" quer o vidro: vale insistir mais. */
+const quantas = () => (config.ler().vidro === 'ligado' ? ESPERAS.length + 1 : 2)
+
+/**
+ * A placa falhou, no preparo ou já com o vidro à vista. Tenta de novo mais tarde, ou desiste na falha de número
+ * `limite`. `desde`: quando começou o que falhou.
+ */
+function falhou(pedido: Pedido, desde = performance.now(), limite = quantas()) {
+  const minha = ++vez
+  // Com o app guardado isto é normal, e não conta.
+  const guardado = document.hidden || marcos.vista > desde - RETORNO
+  const daqui = guardado ? ESPERAS[0] : tentativas.falhou(limite)
+  if (daqui === null) return pedido.semPlaca('falhou')
+  setTimeout(() => vez === minha && vidroLigado.ler().ligado && acertar(pedido), daqui)
+}
+
+async function entrar(vale: () => boolean, pedido: Pedido) {
   const sossego = async (onde: () => boolean, calma: (ms: number) => boolean) => {
     while (vale() && !(onde() && calma(SOSSEGO))) await (onde() ? espera(60) : chegar(onde))
     return vale()
   }
-  let pronto: Awaited<ReturnType<typeof prepararMotor>>
-  for (let vezes = 0; ; vezes++) {
-    if (!(await sossego(emCasa, quieta))) return
-    pronto = await prepararMotor(config.ler().vidro === 'ligado')
-    if (!vale()) return
-    // Quem guarda o app no meio do preparo perde a placa. Não é defeito do aparelho.
-    if (pronto !== 'perdido' || vezes === 3) break
-    await espera(1000)
+  if (!(await sossego(emCasa, quieta))) return
+  const comeco = performance.now()
+  const pronto = await prepararMotor(config.ler().vidro === 'ligado')
+  if (!vale()) return
+  if (pronto === 'software') {
+    // A pessoa escolheu "Ligado" no meio do preparo: agora também serve sem placa de vídeo.
+    if (config.ler().vidro === 'ligado') return acertar(pedido)
+    return pedido.semPlaca('fraca')
   }
-  if (pronto !== 'pronto') return semPlaca(pronto === 'webgl2' ? 'nenhuma' : 'fraca')
+  // Se já houve placa e agora não há, foi ela que falhou.
+  if (pronto === 'webgl2' && !motor.placa) return pedido.semPlaca('nenhuma')
+  // Um preparo longo demais seria longo de novo: não vale gastar a bateria.
+  if (pronto !== 'pronto') return falhou(pedido, comeco, pronto === 'demorou' ? 1 : undefined)
   while (vale()) {
     if (!(await sossego(comBarras, parada))) return
-    if (!ligarMotor()) return semPlaca('nenhuma')
+    if (!ligarMotor()) return falhou(pedido, comeco)
     mudar({ fase: 'montando', ensaio: false, pecas: pecasDeVidro() })
     const fica = () => vale() && comBarras()
     while (fica() && !desenhado()) await espera(30)
@@ -249,6 +255,7 @@ async function entrar(vale: () => boolean, { semPlaca }: Pedido) {
       const toque = marcos.toque
       if (!(await aparecer(() => fica() && marcos.toque === toque))) continue
       marcos.vidro ||= performance.now()
+      tentativas.apareceu()
       return
     }
     // A pessoa saiu da tela inicial antes de o vidro aparecer: sem as faixas, não há o que ele mostrar.
@@ -305,19 +312,19 @@ function ligar(pedido: Pedido) {
 
 export function reger(pedido: Pedido) {
   marcos.aoTravar = pedido.aoTravar
-  // O celular tomou o contexto de volta: fica a versão simples, e o vidro é refeito. Com o app guardado isso é
-  // normal; à vista, duas vezes, é sinal de que não cabe.
+  // O celular tomou o contexto de volta: fica a versão simples, e o vidro é refeito.
   motor.aoPerder = () => {
     if (cena.ler().fase !== 'fora') trocar({ fase: 'fora', ensaio: false, pecas: null })
-    if (!document.hidden && ++perdas > 1 && config.ler().vidro === 'auto') pedido.semPlaca('fraca')
-    // Um respiro para a placa voltar a si.
-    else setTimeout(() => vidroLigado.ler().ligado && cena.ler().fase === 'fora' && acertar(pedido), 1000)
+    // Se o vidro já não vale, a saída em andamento cuida do resto.
+    if (vidroLigado.ler().ligado) falhou(pedido)
   }
   let queria = false
   const olhar = () => {
     const { ligado } = vidroLigado.ler()
     if (ligado === queria) return
     queria = ligado
+    // Se voltou a valer, é um pedido novo.
+    if (ligado) tentativas.zerar()
     acertar(pedido)
   }
   vidroLigado.ouvir(olhar)
