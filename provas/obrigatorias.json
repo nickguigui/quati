@@ -67,6 +67,7 @@
     "Script do site não esconde a barra",
     "A barra some uma vez ao descer e volta ao subir",
     "Barra falsa no lugar da escondida não prende a pessoa",
+    "Site que chama e esconde a barra sem parar não a prende",
     "A barra volta sozinha quando algo muda",
     "O texto fica parado quando a barra some e volta",
     "Quadro a quadro, a página cresce sob a barra sem pular nem deixar vão",

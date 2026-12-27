@@ -336,11 +336,20 @@ def mp3_grande(arquivo):
     arquivo.write_bytes(b"ID3\x04\0\0" + tamanho + bytes(capa) + (PAGINAS / "som.mp3").read_bytes())
 
 
+def mp3_adulterado(arquivo):
+    """O tamanho da etiqueta está fora da norma. Quem o aceita pula quase todo o som e mede um curto; o navegador toca tudo."""
+    som = (PAGINAS / "som.mp3").read_bytes()
+    pular = 3 * len(som)
+    tamanho = bytes(0x80 | pular >> casa & 0x7F for casa in (21, 14, 7, 0))
+    arquivo.write_bytes(b"ID3\x04\0\0" + tamanho + som * 4)
+
+
 MP3 = {
     "bom": ("meu som.mp3", lambda a: a.write_bytes((PAGINAS / "som.mp3").read_bytes())),
     "falso": ("texto disfarçado.mp3", lambda a: a.write_text("Isto é um texto, e não um som.\n" * 200, encoding="utf-8")),
     "grande": ("com capa enorme.mp3", mp3_grande),
     "longo": ("longo demais.mp3", lambda a: a.write_bytes((PAGINAS / "som.mp3").read_bytes() * 4)),
+    "adulterado": ("etiqueta trocada.mp3", mp3_adulterado),
 }
 
 
@@ -399,7 +408,7 @@ def mp3(q):
         conferir("antes de trocar", False)
         usar("bom")
         conferir("com o MP3 bom", True)
-        for qual, recusa in (("falso", "ruim"), ("grande", "grande"), ("longo", "longo")):
+        for qual, recusa in (("falso", "ruim"), ("adulterado", "ruim"), ("grande", "grande"), ("longo", "longo")):
             usar(qual, recusa)
             conferir(f"depois de recusar o {qual}", True)
         fechar_e_abrir()
@@ -417,5 +426,5 @@ def mp3(q):
         q.recusa("som_remover", tipo="menus")
         q.cmd("funcao_ligar", id="efeitos_sonoros", ligada=False)
         q.reabrir()
-    return "o bom toca com o nome na tela; falso, com mais de 1 MB e com mais de 5 s são recusados, e o de antes volta" + (
+    return "o bom toca com o nome na tela; falso, com a etiqueta adulterada, com mais de 1 MB e com mais de 5 s são recusados, e o de antes volta" + (
         "; sem saída de áudio aqui, contei as ordens de tocar" if sem_audio else "")

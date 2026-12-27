@@ -186,6 +186,73 @@ def ataque(q):
     return f"8 vezes, com a caixa que rola, a que não rola, a que engole o dedo e a página presa; volta em até {max(voltas):.1f} s"
 
 
+#: Com o dedo da pessoa ainda andando, cada golpe chama a barra com `pushState` e logo a esconde de novo, para o aviso de
+#: sumir cruzar com a página encolhendo. `esperas` são os milissegundos entre uma coisa e outra; sem elas, a página mede
+#: quanto demora para encolher e esconde a barra um pouco antes, como faria quem quisesse prender a pessoa.
+GOLPEAR = """((dura, esperas) => {
+  const ANTES = [0, 4, 8, 12, 16, 24, 32, 48];
+  let fim = 0, chamou = 0, altura = innerHeight;
+  Object.assign(window, { golpes: 0, leva: null });
+  addEventListener('resize', () => {
+    if (chamou && leva === null && innerHeight < altura) leva = performance.now() - chamou;
+    altura = innerHeight;
+  });
+  const golpe = () => {
+    if (performance.now() > fim) return;
+    history.pushState(null, '', '?golpe=' + Math.random());
+    chamou = performance.now();
+    const espera = esperas ? esperas[golpes % esperas.length] : leva === null ? 900 : Math.max(0, leva - ANTES[golpes % ANTES.length]);
+    golpes++;
+    setTimeout(() => scrollBy(0, 60), espera);
+    setTimeout(golpe, espera + 400);
+  };
+  window.armar = () => addEventListener('scroll', () => { fim = performance.now() + dura; setTimeout(golpe, 400); }, { once: true });
+})"""
+
+
+@prova(BARRA, "Site que chama e esconde a barra sem parar não a prende")
+def golpes(q):
+    """Quem estava com a barra presa por fora não a tinha de volta nem puxando, nem subindo a página."""
+    escondidas, total, voltas, levou = 0, 0, [], {}
+    try:
+        for animacoes, esperas in (("desligadas", [0, 2, 5, 8, 12, 16, 20]), ("completas", None)):
+            q.mudar_config(animacoes=animacoes)
+            site = q.abrir(LONGA)
+            site.avaliar(f"{GOLPEAR}(3200, {json.dumps(esperas)})")
+            for vez in range(8):
+                onde = f"animações {animacoes}, vez {vez + 1}"
+                desde = no_meio(q, site, 1200)
+                site.avaliar("armar()")
+                # O dedo anda devagar, para quem esconde a barra ser o site, e não ele.
+                x, y, largura, altura = q.lugar(site)
+                x = round(x + largura / 2)
+                shell(f"input swipe {x} {round(y + altura * 0.7)} {x} {round(y + altura * 0.55)} 3600")
+                site.parou()
+                q.parada()
+                contou = sentidos(q, desde)
+                controle(contou.count("cima") >= 2 and contou.count("baixo") >= 2, f"{onde}: o site não chamou nem escondeu a barra; em {site.avaliar('golpes')} golpes, o motor contou {contou}")
+                total += 1
+                if not q.barra_some(1):
+                    continue
+                escondidas += 1
+                caixa = vez % 2
+                if caixa:
+                    site.avaliar(f"({ATACAR})('no meio')")
+                comeco = time.monotonic()
+                q.rolar(site, "cima")
+                exigir(q.barra_volta(), f"{onde}: o site prendeu a barra escondida; {'com uma caixa no lugar da página, ' if caixa else ''}a pessoa puxou para baixo, e ela não voltou; "
+                                        f"o motor contou {sentidos(q, desde)}")
+                voltas.append(time.monotonic() - comeco)
+                site.avaliar("void document.getElementById('caixa')?.remove()")
+            levou[animacoes] = site.avaliar("leva")
+            q.pagina("fechar", aba=site.aba)
+    finally:
+        q.mudar_config(animacoes="completas")
+    controle(escondidas >= total / 2, f"a barra só ficou escondida {escondidas} vezes em {total}, então quase nada foi provado")
+    demora = ", ".join(f"{'sem medida' if ms is None else f'{ms:.0f} ms'} com animações {nome}" for nome, ms in levou.items())
+    return f"{total} gestos, e em {escondidas} o site deixou a barra escondida; puxar a trouxe em até {max(voltas):.1f} s; a página encolhe depois de {demora}"
+
+
 # ------------------------------------------------------------------- volta sozinha
 
 @prova(BARRA, "A barra volta sozinha quando algo muda")
@@ -287,7 +354,7 @@ def arraste(x, de, ate, passos=8):
 def texto_parado(q):
     """O mesmo gesto com a função desligada e ligada: nas duas, o texto tem de parar na mesma altura da tela."""
     site = q.abrir(LONGA)
-    alturas = {}
+    alturas = {False: [], True: []}
 
     def medir(ligada, vez):
         q.cmd("funcao_ligar", id="barra_some", ligada=ligada)
@@ -311,17 +378,21 @@ def texto_parado(q):
     try:
         for vez in range(3):
             for ligada in (False, True):
-                alturas[ligada] = medir(ligada, vez)
-            sem, com = alturas[False], alturas[True]
-            controle(None not in sem + com, f"a fronteira das cores saiu da tela: {sem} e {com}")
-            controle(sem[0] < sem[1] - 200, f"o gesto quase não moveu a página: a fronteira foi de {sem[1]} a {sem[0]}")
-            pulou = [c - s for s, c in zip(sem, com)]
-            exigir(max(map(abs, pulou)) <= 4, f"o texto pulou {pulou[0]} pixels quando a barra sumiu e {pulou[1]} quando voltou; "
-                                              f"a fronteira devia ficar nas linhas {sem}, e ficou em {com}")
+                alturas[ligada].append(medir(ligada, vez))
+        sem, com = alturas[False], alturas[True]
+        controle(None not in sum(sem + com, []), f"a fronteira das cores saiu da tela: {sem} e {com}")
+        controle(all(desceu < subiu - 200 for desceu, subiu in sem), f"o gesto quase não moveu a página: a fronteira ficou em {sem}")
+        # O começo do dedo nem sempre vale os mesmos pontos, com a barra ou sem ela: a régua são as três vezes em que ela não se mexe.
+        for lado, quando in enumerate(("sumiu", "voltou")):
+            certas = [passos[lado] for passos in sem]
+            controle(max(certas) - min(certas) <= 60, f"sem a barra se mexer, o mesmo gesto já para em lugares diferentes: {certas}")
+            for passos in com:
+                pulou = min((passos[lado] - certa for certa in certas), key=abs)
+                exigir(abs(pulou) <= 4, f"o texto pulou {pulou} pixels quando a barra {quando}; a fronteira devia ficar em uma das linhas {certas}, e ficou em {passos[lado]}")
     finally:
         q.cmd("funcao_ligar", id="barra_some", ligada=True)
         q.mudar_config()
-    return f"três idas e voltas; a mesma linha da tela, {alturas[True]}, com e sem a barra sumir"
+    return f"três idas e voltas; as mesmas linhas da tela, {alturas[True]}, com e sem a barra sumir"
 
 
 @prova(BARRA, "Quadro a quadro, a página cresce sob a barra sem pular nem deixar vão")
