@@ -52,3 +52,28 @@ body {
   transform: scale(var(--aperto-pouco));
   transition-duration: 0s;
 }
+
+/* A trilha das cores, para escolher uma com o dedo. */
+.matiz {
+  display: block;
+  width: 100%;
+  height: var(--spacing-toque);
+  appearance: none;
+  background: none;
+  border-radius: 9999px;
+  cursor: pointer;
+}
+.matiz::-webkit-slider-runnable-track {
+  height: 12px;
+  border-radius: 9999px;
+  background: linear-gradient(to right, var(--trilha));
+}
+.matiz::-webkit-slider-thumb {
+  appearance: none;
+  width: 32px;
+  height: 32px;
+  margin-top: -10px;
+  border: 5px solid var(--color-texto);
+  border-radius: 9999px;
+  background: var(--daqui);
+}
