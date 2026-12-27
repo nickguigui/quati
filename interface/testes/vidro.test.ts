@@ -51,6 +51,10 @@ describe('se o vidro vale', () => {
     for (const mais of [{ lento: true }, { placa: 'fraca' }, { sistema: { ...nada, maisContraste: true } }] as const) expect(decidir({ ...base, vidro: 'ligado', ...mais }).ligado).toBe(true)
     expect(motivo({ vidro: 'simples' })).toBe('escolha')
   })
+  it('quando a placa falha e o app desiste, a chave oferece o vidro de novo, até para quem escolheu "Ligado"', () => {
+    for (const vidro of ['auto', 'ligado'] as const) expect(decidir({ ...base, vidro, placa: 'falhou' })).toEqual({ ligado: false, motivo: 'placa', pode: true })
+    expect(motivo({ vidro: 'simples', placa: 'falhou' })).toBe('escolha')
+  })
   it('sem ter como desenhar, a chave não muda nada', () => {
     expect(decidir({ ...base, vidro: 'ligado', placa: 'nenhuma' })).toEqual({ ligado: false, motivo: 'placa', pode: false })
   })
