@@ -33,6 +33,7 @@ JANELA = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
 
 SHIFT, CTRL, ALT, ENTER, ESC, ESPACO = 0x10, 0x11, 0x12, 0x0D, 0x1B, 0x20
+PAGINA_CIMA, PAGINA_BAIXO = 0x21, 0x22
 
 
 def powershell(comando, prazo=60):
@@ -55,6 +56,15 @@ def clicar(x, y):
     user32.mouse_event(0x0002, 0, 0, 0, 0)
     time.sleep(0.03)
     user32.mouse_event(0x0004, 0, 0, 0, 0)
+
+
+def girar(x, y, voltas):
+    """A roda do mouse, com o ponteiro ali. Voltas negativas descem a página."""
+    user32.SetCursorPos(round(x), round(y))
+    time.sleep(0.05)
+    for _ in range(abs(voltas)):
+        user32.mouse_event(0x0800, 0, 0, 120 if voltas > 0 else -120 & 0xFFFFFFFF, 0)
+        time.sleep(0.05)
 
 
 def tecla(codigo):

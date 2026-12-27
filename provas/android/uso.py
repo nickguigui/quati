@@ -507,7 +507,7 @@ def limpar(q):
     q.fotografar("limpar")
     q.tocar("radio", "limpar.tudo")
     for chave in ("limpar.historico", "limpar.sites"):
-        if not marcada(q, chave):
+        if not q.marcada("switch", chave):
             q.tocar("switch", chave)
     q.tocar("button", "geral.apagar")
     exigir(esperar(lambda: "sessao" not in (site.avaliar(ver) and "" or cookie()), 10, 0.5), "o cookie continua")
@@ -517,13 +517,6 @@ def limpar(q):
     site = q.abrir(A + "/nada.html")
     exigir(site.avaliar(ver) is None and "sessao" not in cookie(), "voltou depois de fechar o app")
     return "cookies, dados dos sites e histórico, e não voltam"
-
-
-def marcada(q, chave):
-    no = q.achar("switch", chave)
-    objeto = q.tela.pedir("DOM.resolveNode", backendNodeId=no)["object"]["objectId"]
-    return q.tela.pedir("Runtime.callFunctionOn", objectId=objeto, returnByValue=True,
-                        functionDeclaration="function () { return this.checked }")["result"]["value"]
 
 
 # ------------------------------------------------------------- tela refeita e quedas
