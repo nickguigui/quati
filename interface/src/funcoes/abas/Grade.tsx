@@ -70,6 +70,7 @@ export function Grade() {
       animate={{ opacity: pronta ? 1 : 0 }}
       exit={{ opacity: 0, transition: sair }}
       transition={entrar}
+      data-glass-skip=""
       style={{
         visibility: coberta ? 'hidden' : 'visible',
         paddingTop: `calc(var(--m-cima) + ${barras.cima}px)`,

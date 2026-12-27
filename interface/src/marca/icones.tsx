@@ -42,6 +42,8 @@ export const Parar = icone('Parar', <><circle cx="12" cy="12" r="8.5" /><path d=
 export const Inicio = icone('Inicio', <path d="M4 11.5 12 4l8 7.5M6.5 10v10h11V10" />)
 export const Buscar = icone('Buscar', <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m20.5 20.5-5-5" /></>)
 export const Fechar = icone('Fechar', <path d="m6 6 12 12M18 6 6 18" />)
+/** Uma peça de vidro, com a luz no canto. Só aparece no estilo Vidro. */
+export const Vidro = icone('Vidro', <><rect x="3.5" y="6.5" width="17" height="11" rx="5.5" /><path d="M7.2 11.2a2.2 2.2 0 0 1 1.7-1.6" /></>)
 /** Três anéis que afinam, como o rabo. */
 export const Menu = icone('Menu', <path d="M4 6.5h16M4 12h11.5M4 17.5h7" />)
 export const Mais = icone('Mais', <path d="M12 4.5v15M4.5 12h15" />)

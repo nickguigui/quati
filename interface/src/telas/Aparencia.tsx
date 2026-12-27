@@ -7,8 +7,10 @@ import { Desenho } from '../pecas/Desenho'
 import { DesenhoDoEstilo } from '../pecas/DesenhoDoEstilo'
 import { Cartoes, Parte, Pilulas } from '../pecas/Escolhas'
 import { useT } from '../textos'
+import { vidroLigado } from '../vidro/encaixe'
 
 const ESTILOS = ['vidro', 'console', 'pontos', 'estudio'] as const
+const VIDROS = ['auto', 'ligado', 'simples'] as const
 const TEMAS = ['claro', 'escuro', 'horario', 'sistema'] as const
 export const BARRAS = ['dividida', 'cima', 'baixo'] as const
 export const ORGANIZACOES = ['classica', 'enxuta'] as const
@@ -24,6 +26,22 @@ export function EscolhaDeEstilo() {
       aoMudar={(estilo) => trocarVisual({ estilo })}
       opcoes={ESTILOS.map((e) => ({ valor: e, nome: t(`estilo.${e}`), desenho: <DesenhoDoEstilo estilo={e} /> }))}
     />
+  )
+}
+
+/** Só com o estilo Liquid Glass. A nota conta quando o que vale não é o que a pessoa marcou, e por quê. */
+export function EscolhaDeVidro() {
+  const t = useT()
+  const { estilo, vidro } = usar(config, (c) => c)
+  const { motivo } = usar(vidroLigado, (v) => v)
+  if (estilo !== 'vidro') return null
+  return (
+    <Parte titulo={t('vidro.titulo')}>
+      <div className="px-borda">
+        <Pilulas nome={t('vidro.titulo')} valor={vidro} aoMudar={(vidro) => trocarVisual({ vidro })} opcoes={VIDROS.map((v) => ({ valor: v, nome: t(`vidro.${v}`) }))} />
+        <p className="mt-2 text-nota text-quieto">{t(!motivo || motivo === 'estilo' || motivo === 'escolha' ? `vidro.${vidro}_nota` : `vidro.${motivo}`)}</p>
+      </div>
+    </Parte>
   )
 }
 

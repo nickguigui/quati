@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react'
 import { aberto } from '../estado/tela'
+import { usePecas } from '../vidro/encaixe'
 
 export function ItemDeMenu({ icone, nome, marcado, aoTocar }: { icone: ReactNode; nome: string; marcado?: boolean; aoTocar: () => void }) {
+  const pecas = usePecas()
+  if (pecas) return <pecas.Item icone={icone} nome={nome} marcado={marcado} aoTocar={aoTocar} />
   return (
     <button
       type="button"

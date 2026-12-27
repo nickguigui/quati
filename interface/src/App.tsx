@@ -42,10 +42,13 @@ export function App() {
   )
 }
 
-/** Com uma janela aberta, o que está atrás dela não recebe toque, foco nem leitor de tela. */
+/**
+ * Com uma janela aberta, o que está atrás dela não recebe toque, foco nem leitor de tela.
+ * A altura é para o vidro: ele não fotografa o que não tem tamanho.
+ */
 function Atras({ children }: { children: ReactNode }) {
   return (
-    <div inert={useTemJanela()} data-anonima={useAnonimo() || undefined}>
+    <div className="h-full" inert={useTemJanela()} data-anonima={useAnonimo() || undefined}>
       {children}
     </div>
   )

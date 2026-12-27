@@ -1,5 +1,7 @@
 /* Entrada única: a interface importa só este arquivo. */
 @import 'tailwindcss';
+/* O vidro tem a folha dele, que só chega com ele. */
+@source not '../vidro';
 @import './fontes.css';
 @import './tokens.css';
 @import './base.css';

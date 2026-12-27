@@ -1,6 +1,6 @@
 import { AnimatePresence, useIsPresent } from 'motion/react'
 import * as m from 'motion/react-m'
-import { useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { inicio, voltar } from '../acoes'
 import { avancar, useAbaAtual, useAbaNaTela } from '../estado/abas'
 import { config, useMovimento } from '../estado/config'
@@ -13,7 +13,9 @@ import { useDeslizar } from '../movimento/deslizar'
 import { BotaoIcone } from '../pecas/Botao'
 import { SimboloDoMenu } from '../pecas/SimboloDoMenu'
 import { useT } from '../textos'
+import { ConjuntoDeVidro, usePecas, useVidroAVista } from '../vidro/encaixe'
 import { Campo } from './Campo'
+import { Itens } from './Menu'
 
 /**
  * Quem está em cada borda sai de `barra` e `organizacao`. Ao trocar, as barras de antes saem pela borda
@@ -21,11 +23,21 @@ import { Campo } from './Campo'
  */
 export function Barras() {
   const { barra, organizacao } = usar(tela, (e) => e)
+  const vidro = useVidroAVista()
+  // De volta à tela inicial com a barra dos sites ainda fora: ela sai de cena sem ter dito que voltou.
+  const recolhida = usar(tela, (e) => e.recolhida && !e.escondida)
+  useLayoutEffect(() => {
+    if (vidro && recolhida) tela.mudar({ recolhida: false })
+  }, [vidro, recolhida])
+  const jogo = (
+    <AnimatePresence initial={false}>
+      <Jogo key={`${barra} ${organizacao}`} barra={barra} organizacao={organizacao} />
+    </AnimatePresence>
+  )
   return (
     <>
-      <AnimatePresence initial={false}>
-        <Jogo key={`${barra} ${organizacao}`} barra={barra} organizacao={organizacao} />
-      </AnimatePresence>
+      {!vidro && jogo}
+      <ConjuntoDeVidro>{jogo}</ConjuntoDeVidro>
       <Beiradas />
     </>
   )
@@ -41,8 +53,11 @@ function Jogo({ barra, organizacao }: Pick<Tela, 'barra' | 'organizacao'>) {
   const curto = junta && largura < 480
   const doCampo = barra === 'baixo' ? 'baixo' : 'cima'
   // Na tela inicial, as peças flutuam sobre as faixas. Sobre um site, a barra é inteira.
-  const solto = !useAbaNaTela()
-  const capsula = `troca-cor flex rounded-full ${solto ? 'bg-superficie shadow-barra' : ''}`
+  const aba = useAbaNaTela()
+  const pecas = usePecas()
+  const solto = !!pecas || !aba
+  // No vidro, quem tem fundo e sombra é a peça.
+  const capsula = pecas ? 'flex' : `troca-cor flex rounded-full ${solto ? 'bg-superficie shadow-barra' : ''}`
   const linha = `mx-auto flex min-h-0 w-full flex-1 items-center ${solto ? 'gap-2 px-borda' : 'gap-1 px-2'}`
   // Uma sobre a outra, as duas linhas têm a mesma largura.
   const largo = junta || barra === 'dividida' ? 'max-w-barra' : 'max-w-leitura'
@@ -77,9 +92,12 @@ type PropsDaBorda = { lado: 'cima' | 'baixo'; altura: number; solto: boolean; ca
 /** Uma barra presa na borda da tela. Entra e sai por ela, e desce até o fim: atrás do teclado e dos gestos também é barra. */
 function Borda({ lado, altura, solto, carga, children }: PropsDaBorda) {
   const presente = useIsPresent()
-  const escondida = usar(tela, (e) => e.escondida)
+  // O vidro chega por cima desta barra, e não pode mostrar ela atrás dele.
+  const simples = !usePecas()
+  // Quem sai da frente ao rolar é a barra dos sites, e ela é sempre simples.
+  const escondida = usar(tela, (e) => simples && e.escondida)
   // Sumir e voltar ao rolar usam a mola curta: a página só acerta o tamanho quando ela para.
-  const rolando = usar(tela, (e) => e.escondida || e.recolhida)
+  const rolando = usar(tela, (e) => simples && (e.escondida || e.recolhida))
   // Na primeira abertura, ela só aparece no passo em que a pessoa escolhe onde ela fica, e passa na frente dele.
   const primeira = usar(config, (c) => c.primeiraVez)
   const escolhendo = usar(abertura, (a) => a.escolheBarra)
@@ -94,13 +112,13 @@ function Borda({ lado, altura, solto, carga, children }: PropsDaBorda) {
   const longa = solto ? 150 : 100
   const fora = { opacity: move ? 1 : 0, transform: `translateY(${!move ? 0 : cima ? -longa : longa}%)` }
   return (
-    <div ref={alvo} inert={!presente} data-barra={presente ? lado : undefined} className={`fixed inset-x-0 ${primeira || escolhendo ? 'z-46' : 'z-20'} ${cima ? 'top-0' : 'bottom-0'}`}>
+    <div ref={alvo} inert={!presente} data-barra={presente ? lado : undefined} data-glass-skip={simples ? '' : undefined} className={`fixed inset-x-0 ${primeira || escolhendo ? 'z-46' : 'z-20'} ${cima ? 'top-0' : 'bottom-0'}`}>
       <m.div
         initial={fora}
         animate={longe ? fora : dentro}
         exit={{ ...fora, transition: sair }}
         transition={rolando ? sair : entrar}
-        onAnimationComplete={() => presente && tela.mudar({ recolhida: tela.ler().escondida })}
+        onAnimationComplete={() => presente && simples && tela.mudar({ recolhida: tela.ler().escondida })}
         className={`relative pr-(--m-dir) pl-(--m-esq) ${cima ? 'pt-(--m-cima)' : 'pb-(--m-fundo)'} ${solto ? '' : 'bg-superficie'}`}
       >
         <div className="flex flex-col" style={{ height: altura }}>
@@ -149,11 +167,12 @@ export function usePodeAvancar() {
 /** A enxuta só traz o Voltar, e só quando há de onde voltar. Os outros vão para o menu. */
 function Navegar({ enxuta, className }: { enxuta: boolean; className: string }) {
   const t = useT()
-  const aba = useAbaNaTela()
+  const naTela = useAbaNaTela()
+  const aba = usePecas() ? undefined : naTela
   const podeAvancar = usePodeAvancar()
   if (enxuta && !aba) return null
   return (
-    <nav className={className}>
+    <Capsula role="navigation" className={className}>
       <BotaoIcone nome={t('barra.voltar')} aria-disabled={!aba} onClick={() => aba && void voltar()}>
         <I.Voltar />
       </BotaoIcone>
@@ -167,25 +186,44 @@ function Navegar({ enxuta, className }: { enxuta: boolean; className: string }) 
           </BotaoIcone>
         </>
       )}
-    </nav>
+    </Capsula>
   )
 }
 
 function Lado({ capsula }: { capsula: string }) {
+  const t = useT()
+  const pecas = usePecas()
   const BotaoDeAbas = useModulo('abas')?.NaBarra
   return (
     <>
       {BotaoDeAbas && (
-        <div className={capsula}>
+        <Capsula className={capsula}>
           <BotaoDeAbas />
-        </div>
+        </Capsula>
       )}
-      <div className={`${capsula} relative`}>
-        <BotaoDoMenu />
+      <div className={`${pecas ? '' : capsula} relative`}>
+        {pecas ? (
+          <pecas.Menu nome={t('barra.menu')}>{(lugar) => <Itens {...lugar} />}</pecas.Menu>
+        ) : (
+          <BotaoDoMenu />
+        )}
         <Anel />
       </div>
     </>
   )
+}
+
+/** De vidro na tela inicial, e lisa no resto. */
+function Capsula({ role, className, children }: { role?: 'navigation'; className: string; children: ReactNode }) {
+  const pecas = usePecas()
+  if (pecas)
+    return (
+      <pecas.Capsula role={role} className={className}>
+        {children}
+      </pecas.Capsula>
+    )
+  const Caixa = role ? 'nav' : 'div'
+  return <Caixa className={className}>{children}</Caixa>
 }
 
 function BotaoDoMenu() {

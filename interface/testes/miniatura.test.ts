@@ -18,6 +18,8 @@ function reactDeMentira() {
       return lido
     },
     useLayoutEffect: (f: () => void) => f(),
+    createContext: () => ({}),
+    useContext: () => null,
   }
   const montar = (Peca: () => null) => {
     pintar = () => {
