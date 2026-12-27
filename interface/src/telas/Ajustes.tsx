@@ -14,7 +14,7 @@ import { LimparDados } from './LimparDados'
 
 export function Ajustes() {
   const t = useT()
-  const { idioma, animacoes, modo } = usar(config, (c) => c)
+  const { idioma, animacoes, modo, tema, noite } = usar(config, (c) => c)
   const { nivel } = useMovimento()
   const player = !!useModulo('player_html')
   const [janela, setJanela] = useState<'idioma' | 'limpar' | null>(null)
@@ -29,6 +29,25 @@ export function Ajustes() {
       <Porta icone={<Idioma />} nome={t('ajustes.idioma')} nota={idioma === 'sistema' ? t('idioma.sistema') : nomeDoIdioma(idioma)} aoTocar={() => setJanela('idioma')} />
       <Grupo titulo={t('ajustes.busca')}>
         <Busca />
+      </Grupo>
+      <Grupo titulo={t('tema.titulo')}>
+        <Opcoes
+          nome={t('tema.titulo')}
+          valor={tema}
+          aoMudar={(tema) => void mudarConfig({ tema })}
+          opcoes={[
+            { valor: 'sistema', nome: t('tema.sistema') },
+            { valor: 'claro', nome: t('tema.claro') },
+            { valor: 'escuro', nome: t('tema.escuro') },
+            { valor: 'horario', nome: t('tema.horario'), nota: t('tema.horario_nota') },
+          ]}
+        />
+        {tema === 'horario' && (
+          <div className="flex flex-wrap gap-x-6 gap-y-1 px-borda pt-1 pl-12">
+            <Hora nome={t('tema.de')} minuto={noite.de} aoMudar={(de) => void mudarConfig({ noite: { ...noite, de } })} />
+            <Hora nome={t('tema.ate')} minuto={noite.ate} aoMudar={(ate) => void mudarConfig({ noite: { ...noite, ate } })} />
+          </div>
+        )}
       </Grupo>
       <Grupo titulo={t('ajustes.animacoes')}>
         <Opcoes
@@ -73,6 +92,27 @@ export function Ajustes() {
         )}
       </AnimatePresence>
     </TelaInteira>
+  )
+}
+
+const doisDigitos = (n: number) => String(n).padStart(2, '0')
+
+/** O relógio é o do sistema: cada país vê a hora do jeito que conhece. */
+function Hora({ nome, minuto, aoMudar }: { nome: string; minuto: number; aoMudar: (minuto: number) => void }) {
+  return (
+    <label className="flex min-h-toque items-center gap-3">
+      <span className="font-semibold">{nome}</span>
+      <input
+        type="time"
+        required
+        value={`${doisDigitos(Math.floor(minuto / 60))}:${doisDigitos(minuto % 60)}`}
+        onChange={(e) => {
+          const [horas, minutos] = e.target.value.split(':').map(Number)
+          if (horas !== undefined && minutos !== undefined && !Number.isNaN(horas + minutos)) aoMudar(horas * 60 + minutos)
+        }}
+        className="min-h-toque rounded-item bg-campo px-3"
+      />
+    </label>
   )
 }
 

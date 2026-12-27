@@ -71,6 +71,8 @@ export const Apagar = icone(<path d="M4 6.5h16M9 6.5V3.8h6v2.7M6 6.5l.9 11.9a2.2
 export const Ajustes = icone(<><path d="M3.5 8h7M17 8h3.5M3.5 16H7M13.5 16h7" /><circle cx="13.75" cy="8" r="2.9" /><circle cx="10.25" cy="16" r="2.9" /></>)
 export const Funcoes = icone(<><rect x="3.5" y="3.8" width="17" height="7" rx="3.5" /><rect x="3.5" y="13.2" width="17" height="7" rx="3.5" /><path strokeWidth={2.8} d="M16.8 7.3h.01M7.2 16.7h.01" /></>)
 export const Idioma = icone(<path d="M6.2 4.5h11.6A2.2 2.2 0 0 1 20 6.7v8.1a2.2 2.2 0 0 1-2.2 2.2h-6L8 20.5V17H6.2A2.2 2.2 0 0 1 4 14.8V6.7a2.2 2.2 0 0 1 2.2-2.2ZM9.2 13.5 12 7.7l2.8 5.8M10.3 11.7h3.4" />)
+export const Lua = icone(<path d="M20 14.6A8.6 8.6 0 0 1 9.4 4a8.6 8.6 0 1 0 10.6 10.6Z" />)
+export const Sol = icone(<><circle cx="12" cy="12" r="4.2" /><path d="M12 2.8v1.7M12 19.5v1.7M2.8 12h1.7M19.5 12h1.7M5.5 5.5l1.2 1.2M17.3 17.3l1.2 1.2M18.5 5.5l-1.2 1.2M6.7 17.3l-1.2 1.2" /></>)
 export const Ligado = icone(<path stroke="none" fill="currentColor" fillRule="evenodd" d="M7.5 6h9a6 6 0 0 1 0 12h-9a6 6 0 0 1 0-12Zm9 3.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6Z" />)
 export const Desligado = icone(<><rect x="2.6" y="7.1" width="18.8" height="9.8" rx="4.9" /><circle cx="7.5" cy="12" r="1.9" fill="currentColor" stroke="none" /></>)
 

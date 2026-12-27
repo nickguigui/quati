@@ -26,7 +26,8 @@ export function FotoParada() {
   const { de } = usar(fotos, (f) => f)
   const area = areaDaPagina(usar(tela, (t) => t))
   const aba = useAbaNaTela()
-  if (!SITES_NA_FRENTE || !pronta || !aba) return null
+  // Ao fechar, a foto fica até o site se desenhar por cima dela.
+  if (!SITES_NA_FRENTE || (!pronta && !foto) || !aba) return null
   const src = dona === aba.id ? foto : de.get(aba.id)
   return (
     <div aria-hidden className="fixed z-2 bg-superficie" style={lugar(area)}>

@@ -7,7 +7,7 @@ use crate::{
 use qoto_nucleo::{
     Erro as ErroNucleo, Resultado as ResultadoNucleo,
     banco::{Aba, Baixa, BaixaGuardada, Banco, Estado as EstadoDaBaixa, Favorito, Recente, Visita},
-    config::{Animacoes, Busca, Config, Idioma, Modo, Mudanca},
+    config::{Animacoes, Busca, Config, Idioma, Modo, Mudanca, Noite, Tema},
     destino::{self, Destino},
     funcoes::{Escolhas, Funcao, Pacote},
 };
@@ -62,6 +62,8 @@ pub async fn config_mudar<R: Runtime>(
     busca: Option<Busca>,
     animacoes: Option<Animacoes>,
     modo: Option<Modo>,
+    tema: Option<Tema>,
+    noite: Option<Noite>,
     primeira_vez: Option<bool>,
 ) -> Resultado<Config> {
     let mudanca = Mudanca {
@@ -69,6 +71,8 @@ pub async fn config_mudar<R: Runtime>(
         busca,
         animacoes,
         modo,
+        tema,
+        noite,
         primeira_vez,
     };
     no_banco(&app, |b| b.config_mudar(mudanca)).await

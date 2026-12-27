@@ -4,12 +4,17 @@ export type Idioma = 'pt-BR' | 'en' | 'es' | 'fr' | 'de' | 'ru'
 export type Animacoes = 'completas' | 'reduzidas' | 'desligadas'
 export type Busca = 'duckduckgo' | 'google'
 export type Pacote = 'simples' | 'completo' | 'zen'
+export type Tema = 'sistema' | 'claro' | 'escuro' | 'horario'
+/** Minutos do dia, de 0 a 1439. Pode virar o dia. */
+export type Noite = { de: number; ate: number }
 
 export type Config = {
   idioma: 'sistema' | Idioma
   busca: Busca
   animacoes: Animacoes
   modo: 'navegador' | 'player'
+  tema: Tema
+  noite: Noite
   primeiraVez: boolean
 }
 

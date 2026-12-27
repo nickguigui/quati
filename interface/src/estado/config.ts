@@ -5,8 +5,9 @@ import { trocarIdioma } from '../textos'
 import { avisarErro } from './avisos'
 import { criarFila } from './fila'
 import { criarLoja, usar } from './loja'
+import { aplicarTema } from './tema'
 
-const DE_FABRICA: Config = { idioma: 'sistema', busca: 'duckduckgo', animacoes: 'completas', modo: 'navegador', primeiraVez: false }
+const DE_FABRICA: Config = { idioma: 'sistema', busca: 'duckduckgo', animacoes: 'completas', modo: 'navegador', tema: 'sistema', noite: { de: 19 * 60, ate: 7 * 60 }, primeiraVez: false }
 
 export const config = criarLoja<Config>(DE_FABRICA)
 
@@ -29,6 +30,7 @@ function aplicarMovimento() {
 export async function comecarConfig() {
   try {
     config.mudar(await app.configLer())
+    aplicarTema(config.ler())
   } catch (e) {
     avisarErro(e)
   }
@@ -46,6 +48,7 @@ export async function mudarConfig(campos: Partial<Config>) {
   const aplicar = (c: Partial<Config>) => {
     config.mudar(c)
     aplicarMovimento()
+    if ('tema' in campos || 'noite' in campos) aplicarTema(config.ler())
     if ('idioma' in campos) void trocarIdioma(config.ler().idioma)
   }
   aplicar(campos)
