@@ -364,10 +364,13 @@ def leitor_de_tela(q):
     def ligar():
         shell(f"settings put secure enabled_accessibility_services {SERVICO}; settings put secure accessibility_enabled 1")
         exigir(esperar(explorando, 30, 0.5), "o TalkBack não ligou a exploração por toque")
-        # Na primeira vez, ele abre a própria apresentação por cima.
-        esperar(lambda: not q.na_frente(), 6, 0.5)
-        q.lancar()
-        exigir(esperar(q.na_frente, 10), f"o app não voltou para a frente do TalkBack: está {na_frente()}")
+        # Na primeira vez, ele abre por cima a própria apresentação, e pode pedir permissões depois dela.
+        for _ in range(5):
+            if not esperar(lambda: not q.na_frente(), 5, 0.5):
+                break
+            q.lancar()
+            esperar(q.na_frente, 10)
+        controle(q.na_frente(), f"o app não voltou para a frente do TalkBack: está {na_frente()}")
     try:
         yield ligar
     finally:

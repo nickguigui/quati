@@ -114,5 +114,6 @@ def sobras(q):
                    f"rodada {vez + 1}, {como}: na lista de downloads, ficou {({n: estados.get(n) for n in (*pedacos, 'pronto.bin')})}")
     finally:
         apagar()
+    controle(cresceram, "nenhum pedaço recebeu dados depois da última anotação, então faltou provar o caso mais comum de uma queda")
     return (f"fechado no X e {len(rodadas) - 1} quedas; {cresceram} pedaços tinham recebido mais depois da última anotação; "
             "ficam o trocado, o maior, o mexido depois e o pronto")
