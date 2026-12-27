@@ -628,16 +628,9 @@ impl Volta {
     }
 }
 
-/// O que `rolagem.js` respondeu. A página é do site: fora das três palavras, nada passa.
-pub fn sentido(resposta: &Value) -> Option<&'static str> {
-    let dito = resposta["result"]["value"].as_str()?;
-    ["baixo", "cima", "topo"].into_iter().find(|s| *s == dito)
-}
-
 #[cfg(test)]
 mod testes {
     use super::*;
-    use serde_json::json;
     use std::fs;
 
     #[test]
@@ -1174,25 +1167,5 @@ mod testes {
         let _ = fs::remove_dir_all(&pasta);
         fs::create_dir_all(&pasta).unwrap();
         pasta.canonicalize().unwrap()
-    }
-
-    #[test]
-    fn da_rolagem_so_passam_tres_palavras() {
-        let r = |valor: Value| sentido(&json!({ "result": { "value": valor } }));
-        assert_eq!(r(json!("baixo")), Some("baixo"));
-        assert_eq!(r(json!("cima")), Some("cima"));
-        assert_eq!(r(json!("topo")), Some("topo"));
-        for ruim in [
-            json!(""),
-            json!("BAIXO"),
-            json!("baixo "),
-            json!(1),
-            json!(["baixo"]),
-            Value::Null,
-        ] {
-            assert_eq!(r(ruim.clone()), None, "{ruim}");
-        }
-        assert_eq!(sentido(&json!({ "exceptionDetails": {} })), None);
-        assert_eq!(sentido(&Value::Null), None);
     }
 }

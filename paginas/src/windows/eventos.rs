@@ -98,8 +98,6 @@ pub struct Visita {
     conteudo: Cell<Conteudo>,
     /// O endereço que está abrindo tem certificado inválido.
     certificado_ruim: Cell<bool>,
-    /// Onde `rolagem.js` roda na página de agora, ou 0.
-    pub mundo: Cell<i64>,
 }
 
 impl Visita {
@@ -133,7 +131,6 @@ impl Visita {
             progresso: Cell::new(0.1),
             conteudo: Cell::default(),
             certificado_ruim: Cell::default(),
-            mundo: Cell::default(),
         }
     }
 
@@ -655,8 +652,6 @@ impl<R: Runtime> Tarefa<R> {
         }
         visita.andou(0.4);
         self.marcar(visita);
-        let id = visita.id;
-        self.depois(move |t| t.pagina_nova(id));
     }
 
     fn terminou(
@@ -671,9 +666,6 @@ impl<R: Runtime> Tarefa<R> {
         }
         visita.carregando.set(false);
         visita.progresso.set(1.0);
-        // Uma página que volta inteira do histórico não passa por `chegou`.
-        let id = visita.id;
-        self.depois(move |t| t.ouvir_rolagem(id));
         if unsafe { !sim(|s| e.IsSuccess(s)) } {
             let status = unsafe { valor(|s| e.WebErrorStatus(s)) };
             let http = e
