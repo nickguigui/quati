@@ -52,6 +52,9 @@ function Passos() {
   const barras = passo === 'barra' ? tamanhoDasBarras(medidas) : SEM_BARRAS
   // Em pé, a de cima cai sobre as faixas, onde fica o nome.
   const emCima = medidas.deitado ? barras.cima : 0
+  // Vidro sobre uma folha lisa quase não aparece. Nesse estilo ela acaba antes, e as barras ficam sobre as faixas.
+  const vidro = usar(config, (c) => c.estilo === 'vidro')
+  const solta = vidro && barras.baixo ? `calc(var(--m-fundo) + ${barras.baixo}px)` : undefined
   const miolo = useRef<HTMLDivElement>(null)
   const pe = useRef<HTMLElement>(null)
   useDeslizar(miolo, -emCima, MOLAS.fluida)
@@ -64,7 +67,7 @@ function Passos() {
   return (
     // Indo embora, ela já não conta como fundo: as barras de vidro entram com as faixas atrás.
     <m.div ref={alvo} data-glass-skip={presente ? undefined : ''} role="dialog" aria-modal aria-label={t(`primeira.${passo}`)} tabIndex={-1} inert={!presente} exit={{ opacity: 0, transition: sair }} className="fixed inset-0 z-45 outline-none">
-      <Folha alta semNome={(medidas.deitado ? barras.baixo : barras.cima) > 0}>
+      <Folha alta semNome={(medidas.deitado ? barras.baixo : barras.cima) > 0} solta={solta}>
         <div className="mx-auto flex size-full max-w-leitura flex-col">
           <div ref={miolo} className="flex min-h-0 flex-1 flex-col" style={{ paddingTop: emCima }}>
             <div className="flex min-h-15 items-center justify-between gap-2 px-borda pt-3">
@@ -88,7 +91,12 @@ function Passos() {
               </m.div>
             </div>
           </div>
-          <footer ref={pe} className="flex gap-2 border-t border-risco px-borda pt-3" style={{ paddingBottom: `calc(var(--m-fundo) + ${12 + aviso + barras.baixo}px)` }}>
+          {/* O fundo dele, com sobra em cima, cobre as faixas enquanto a folha sobe. Deixa à vista o contorno dela. */}
+          <footer
+            ref={pe}
+            className={`relative flex gap-2 border-t border-risco px-borda pt-3 before:absolute before:inset-x-px before:-top-20 before:bottom-px before:-z-1 before:bg-superficie ${solta ? 'before:rounded-b-painel' : ''}`}
+            style={{ paddingBottom: solta ? 12 + aviso : `calc(var(--m-fundo) + ${12 + aviso + barras.baixo}px)` }}
+          >
             {n > 0 && (
               <Botao aria-label={t('geral.voltar')} title={t('geral.voltar')} className="px-3!" onClick={() => ir(-1)}>
                 <Voltar />
