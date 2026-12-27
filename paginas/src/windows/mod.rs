@@ -7,6 +7,7 @@ mod casca;
 mod eventos;
 mod local;
 mod pedidos;
+mod rolagem;
 
 use crate::{Erro, Locais, Resultado, regras, sobras::Caderno};
 use base64::{Engine, prelude::BASE64_STANDARD};
@@ -114,6 +115,10 @@ struct Palco {
     sobreposto: Option<WebView>,
     /// O tema que os sites veem. Falta quando seguem o Windows.
     escuro: Option<bool>,
+    /// Se a barra some ao rolar.
+    ouve_rolagem: bool,
+    /// O último sentido contado à interface foi para baixo.
+    escondeu: bool,
     /// De abas que fecharam no meio de uma baixa. Saem quando ela termina.
     presos: Vec<(WebView, Rc<Visita>)>,
     /// Perfil das abas anônimas abertas. Uma pasta nova a cada vez que a última fecha.
@@ -424,6 +429,7 @@ impl<R: Runtime> Tarefa<R> {
             "ouvir" => {
                 // A interface recomeçou e não conhece as perguntas antigas.
                 self.cancelar_todos_os_pedidos();
+                self.recomecar_rolagem();
                 let ids: Vec<u32> = palco(|p| p.abas.keys().copied().collect());
                 let mut resposta = margens();
                 resposta["ativa"] = ATIVA.get().into();
@@ -551,11 +557,21 @@ impl<R: Runtime> Tarefa<R> {
                 Ok(None)
             }
             "layout" => {
-                palco(|p| {
+                let voltaram = palco(|p| {
+                    let antes = p.cima + p.baixo;
                     p.cima = dados["cima"].as_f64().unwrap_or(0.0);
                     p.baixo = dados["baixo"].as_f64().unwrap_or(0.0);
                     p.reposicionar(&self.janela);
+                    p.cima + p.baixo > antes
                 });
+                if voltaram {
+                    self.recomecar_rolagem();
+                }
+                nada
+            }
+            // O Windows não tem modo silencioso, e o "não incomodar" dele não cala os programas.
+            "escutar" => {
+                self.escutar_rolagem(dados["rolagem"].as_bool().unwrap_or(false));
                 nada
             }
             // No Windows o site fica por cima; quem divide o clique é o próprio sistema.
@@ -842,6 +858,7 @@ impl<R: Runtime> Tarefa<R> {
         palco(|p| p.ativar(id));
         if velha != id {
             self.cancelar_pedidos(velha);
+            self.recomecar_rolagem();
         }
     }
 
@@ -1320,6 +1337,7 @@ impl<R: Runtime> Tarefa<R> {
             "hertz": 60,
             "local": BASE_LOCAL,
             "perfilSeparado": true,
+            "silencioso": false,
             "mesmoProcesso": { "interface": interface },
             "auto": std::env::var_os("QOTO_PROVA_AUTO").is_some(),
         })
