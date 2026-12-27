@@ -144,6 +144,29 @@ class SentidoTest {
         assertEquals("e ela pode sumir de novo", listOf(BAIXO), rolar(1200))
     }
 
+    /** O site troca a página por uma lista que rola por dentro, com uma barra falsa no alto. */
+    @Test
+    fun aBarraVoltaMesmoQueAPaginaNaoRole() {
+        val dedo = Gesto(20f)
+        rolar(1000)
+        layout(0, 0)
+        dedo.tocou(300f)
+        assertFalse("o dedo tremeu", dedo.arrastou(315f, 0))
+        assertTrue("puxou para voltar", dedo.arrastou(325f, 16))
+        assertEquals(CIMA, s.mostrar())
+        assertNull("uma vez só", s.mostrar())
+        assertEquals("e o texto fica parado", 50, layout(50, 40))
+        assertEquals("depois, some como sempre", listOf(BAIXO), rolar(1200))
+    }
+
+    @Test
+    fun semBarraEscondidaNaoHaOQueMostrar() {
+        assertNull(s.mostrar())
+        rolar(1000)
+        rolar(900)
+        assertNull(s.mostrar())
+    }
+
     @Test
     fun esqueceNaPaginaENaAbaNova() {
         rolar(1000)
@@ -222,6 +245,16 @@ class GestoTest {
     }
 
     @Test
+    fun puxarParaVoltarContaSemAPaginaRolar() {
+        g.tocou(500f)
+        assertFalse("a página desce", g.arrastou(400f, 16))
+        assertFalse("menos que a folga", g.arrastou(408f, 32))
+        assertTrue("mudou de ideia no mesmo toque", g.arrastou(412f, 48))
+        g.tocou(500f)
+        assertFalse(g.arrastou(400f, 64))
+    }
+
+    @Test
     fun rodaETecla() {
         g.impulso(DESCE, 0)
         assertTrue(g.moveu(100, 200))
@@ -229,5 +262,29 @@ class GestoTest {
         assertFalse(g.moveu(100, 2_000))
         g.impulso(SOBE, 3_000)
         assertTrue(g.moveu(-100, 3_100))
+    }
+}
+
+class PontoTest {
+    private val p = Ponto()
+
+    @Test
+    fun pontoNovoConta() {
+        assertTrue(p.mudou(0, 1))
+        assertTrue("pushState", p.mudou(1, 2))
+        assertTrue("voltou", p.mudou(0, 2))
+        assertTrue("e foi a outro lugar", p.mudou(1, 2))
+    }
+
+    @Test
+    fun trocarOEnderecoNoMesmoPontoNaoConta() {
+        p.mudou(3, 4)
+        repeat(5) { assertFalse("replaceState", p.mudou(3, 4)) }
+    }
+
+    @Test
+    fun comOHistoricoCheioContaSempre() {
+        p.mudou(49, 50)
+        assertTrue("os números não mudam mais", p.mudou(49, 50))
     }
 }

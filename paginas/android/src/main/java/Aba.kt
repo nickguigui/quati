@@ -52,6 +52,9 @@ interface Dono {
     val ouveRolagem: Boolean
     fun rolou(aba: Aba, de: Int, para: Int)
     fun paginaNova(aba: Aba)
+
+    /** A mesma página entrou em outro ponto do histórico, sem carregar nada. */
+    fun outroPonto(aba: Aba)
     fun mudou(aba: Aba)
     fun icone(aba: Aba, imagem: Bitmap)
     fun novaJanela(de: Aba): WebView?
@@ -94,6 +97,7 @@ class Aba(
     private var carregando = false
     private var progresso = 0.0
     private var falha: Falha? = null
+    private val ponto = Ponto()
 
     // O que fica de uma aba suspensa.
     private var estado: Bundle? = null
@@ -463,6 +467,10 @@ class Aba(
                 reaparecer()
             }
             dono.mudou(this@Aba)
+            if (dono.ouveRolagem) {
+                val historico = v.copyBackForwardList()
+                if (ponto.mudou(historico.currentIndex, historico.size)) dono.outroPonto(this@Aba)
+            }
         }
 
         override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) {

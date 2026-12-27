@@ -176,7 +176,7 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
     private val silencio = Silencio(atividade.applicationContext) { avisar("silencioso", JSObject().put("ligado", it) as JSObject) }
 
     private val leitorDeTela = atividade.getSystemService(AccessibilityManager::class.java)
-    private val aoLigarLeitor = AccessibilityManager.TouchExplorationStateChangeListener { if (it) trazerBarra() }
+    private val aoLigarLeitor = AccessibilityManager.TouchExplorationStateChangeListener { if (it) mostrarBarra() }
 
     override var ouveRolagem = false
         private set
@@ -303,7 +303,7 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
     private fun montar() {
         if (palco != null || atividade.isDestroyed) return
         (tela.parent as? ViewGroup)?.removeView(tela)
-        val novo = Palco(atividade, tela) {
+        val novo = Palco(atividade, tela, aoSubir = ::mostrarBarra) {
             cheia?.posicionar()
             avisarMargens()
         }
@@ -486,9 +486,9 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         abas.values.forEach { it.mostrar(it === nova) }
         val trocou = nova !== ativa
         ativa = nova
-        if (trocou) recomecarRolagem()
         avisarAbas()
         nova?.let { mudou(it) }
+        if (trocou) comecarDeNovo()
     }
 
     /** No Android 13, só a miniatura some. Antes dele, a captura de tela também fica proibida. */
@@ -812,12 +812,22 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
     }
 
     override fun paginaNova(aba: Aba) {
-        if (aba === ativa) trazerBarra()
+        if (aba === ativa) comecarDeNovo()
     }
 
-    /** A pessoa precisa ver a barra, mesmo sem ter rolado. */
-    private fun trazerBarra() {
-        if (sentido.escondeu) ativa?.let { avisarRolagem(it, Sentido.CIMA) }
+    override fun outroPonto(aba: Aba) {
+        if (aba === ativa) mostrarBarra()
+    }
+
+    /** A pessoa precisa ver a barra, mesmo sem a página ter rolado. */
+    private fun mostrarBarra() {
+        val dito = sentido.mostrar() ?: return
+        ativa?.let { avisarRolagem(it, dito) }
+    }
+
+    /** Outra página ou outra aba. */
+    private fun comecarDeNovo() {
+        mostrarBarra()
         recomecarRolagem()
     }
 
@@ -1226,6 +1236,7 @@ class PaginasPlugin(atividade: Activity) : Plugin(atividade), Dono {
         atual.soltar()
         barrasDoSistema(true)
         avisarTelaCheia(false, atual.dominio)
+        mostrarBarra()
     }
 
     private fun avisarTelaCheia(ligada: Boolean, dominio: String) = avisar("telaCheia", JSObject().apply {

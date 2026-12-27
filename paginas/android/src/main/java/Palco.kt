@@ -33,8 +33,13 @@ enum class Camada {
  * Os sites ficam em [sites]. A interface é o WebView do Tauri, que veio da tela original.
  */
 @SuppressLint("ViewConstructor")
-class Palco(atividade: Activity, private val tela: View, private val aoMudarMargens: () -> Unit) :
-    FrameLayout(atividade) {
+class Palco(
+    atividade: Activity,
+    private val tela: View,
+    /** A pessoa puxou a página para voltar, tenha ela rolado ou não. */
+    private val aoSubir: () -> Unit,
+    private val aoMudarMargens: () -> Unit,
+) : FrameLayout(atividade) {
 
     val sites = FrameLayout(atividade)
 
@@ -158,7 +163,10 @@ class Palco(atividade: Activity, private val tela: View, private val aoMudarMarg
         val agora = SystemClock.uptimeMillis()
         val rola = e.pointerCount == 1 && e.getToolType(0) != MotionEvent.TOOL_TYPE_MOUSE
         when (e.actionMasked) {
-            MotionEvent.ACTION_MOVE -> if (rola) gesto.arrastou(e.y, agora) else gesto.tocou(e.y)
+            MotionEvent.ACTION_MOVE -> when {
+                !rola -> gesto.tocou(e.y)
+                gesto.arrastou(e.y, agora) -> aoSubir()
+            }
             MotionEvent.ACTION_UP -> gesto.soltou(agora)
             MotionEvent.ACTION_CANCEL -> gesto.esquecer()
             // Com um dedo a mais ou a menos, a conta recomeça de onde ficou o primeiro.
@@ -169,8 +177,10 @@ class Palco(atividade: Activity, private val tela: View, private val aoMudarMarg
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (e.action == KeyEvent.ACTION_DOWN && sites.hasFocus()) {
             if (e.repeatCount == 0) toques++
-            // Em um campo de texto, as mesmas teclas andam pelo texto.
             val para = sentidoDaTecla(e)
+            // Em um campo de texto, as mesmas teclas andam pelo texto. Trazer a barra elas sempre trazem: o
+            // site poderia deixar o teclado preso em um campo.
+            if (para == SOBE) aoSubir()
             if (para != 0 && sites.findFocus()?.onCheckIsTextEditor() != true) {
                 gesto.impulso(para, SystemClock.uptimeMillis())
             }
@@ -212,6 +222,7 @@ class Palco(atividade: Activity, private val tela: View, private val aoMudarMarg
         val alvo = if (daInterface(e.x, e.y)) tela else sites
         val roda = e.getAxisValue(MotionEvent.AXIS_VSCROLL)
         if (alvo === sites && roda != 0f) {
+            if (roda > 0) aoSubir()
             gesto.impulso(if (roda < 0) DESCE else SOBE, SystemClock.uptimeMillis())
         }
         return entregar(e, alvo) { v, ev -> v.dispatchGenericMotionEvent(ev) }

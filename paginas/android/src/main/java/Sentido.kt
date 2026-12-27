@@ -34,13 +34,17 @@ class Gesto(private val passo: Float) {
         fim = 0
     }
 
-    /** O dedo que sobe leva a página para baixo. Parado, ele não rola nada. */
-    fun arrastou(y: Float, agora: Long) {
+    /**
+     * O dedo que sobe leva a página para baixo. Parado, ele não rola nada. Devolve se a pessoa puxou para
+     * voltar, tenha a página rolado ou não.
+     */
+    fun arrastou(y: Float, agora: Long): Boolean {
         val andou = ponto - y
-        if (andou * sentido <= 0 && abs(andou) <= passo) return
+        if (andou * sentido <= 0 && abs(andou) <= passo) return false
         sentido = andou.sign.toInt()
         ponto = y
         ate = agora + PAUSA
+        return sentido == SOBE
     }
 
     fun soltou(agora: Long) {
@@ -71,6 +75,27 @@ class Gesto(private val passo: Float) {
 }
 
 /**
+ * O ponto da aba no histórico. Uma página que entra em outro, mesmo sem carregar nada, precisa mostrar onde
+ * está. Trocar o endereço do mesmo ponto, como fazem as páginas sem fim enquanto rolam, não conta.
+ */
+class Ponto {
+    private var onde = -1
+    private var total = 0
+
+    fun mudou(novo: Int, quantos: Int): Boolean {
+        val igual = novo == onde && quantos == total
+        onde = novo
+        total = quantos
+        // Cheio, o histórico perde o mais velho a cada ponto novo, e os números não mudam mais.
+        return !igual || quantos >= CHEIO
+    }
+
+    private companion object {
+        const val CHEIO = 50
+    }
+}
+
+/**
  * Quando a barra deve sumir e voltar. Fala só quando o sentido muda, e depois de uma folga: nunca a cada
  * quadro. Uma só para o app inteiro, porque só a aba da frente rola.
  */
@@ -93,6 +118,15 @@ class Sentido(private val folga: Int) {
         andado = 0
         sumida = 0
         y = onde
+    }
+
+    /**
+     * A barra precisa voltar, mesmo sem a página ter rolado. Quem depende só da rolagem fica nas mãos do
+     * site: ele poria uma lista que rola por dentro no lugar da página, com uma barra falsa no alto.
+     */
+    fun mostrar(): String? {
+        andado = 0
+        return if (escondeu) dizer(CIMA) else null
     }
 
     /**
