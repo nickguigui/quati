@@ -12,12 +12,21 @@ const PACIENCIA = 200
 export function trocarVisual(campos: Partial<Config>) {
   const trocar = () => flushSync(() => void mudarConfig(campos))
   if (!movimento().move || !document.startViewTransition) return trocar()
-  const { ready, finished } = document.startViewTransition(async () => {
+  const troca = document.startViewTransition(async () => {
     trocar()
     // Ler a medida faz o motor pedir já a letra do estilo novo: ele não aparece com a letra do antigo.
     void document.body.offsetHeight
     await Promise.race([Promise.all([artePronta(), document.fonts.ready]), new Promise((ok) => setTimeout(ok, PACIENCIA))])
   })
-  // Quem toca em outro estilo no meio da troca pula para o fim dela. Não é erro.
-  for (const p of [ready, finished]) p.catch(() => {})
+  // Enquanto ela dura, o motor entrega o toque ao `<html>`, e não ao que a pessoa vê: a troca acaba ali, e ele segue adiante.
+  const repassar = (e: MouseEvent) => {
+    if (e.target !== document.documentElement) return
+    troca.skipTransition()
+    const { clientX, clientY } = e
+    document.elementFromPoint(clientX, clientY)?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX, clientY }))
+  }
+  addEventListener('click', repassar, { capture: true })
+  // Interromper não é erro.
+  troca.ready.catch(() => {})
+  troca.finished.catch(() => {}).then(() => removeEventListener('click', repassar, { capture: true }))
 }

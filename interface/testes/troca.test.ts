@@ -10,15 +10,20 @@ vi.mock('react-dom', () => ({ flushSync: (f: () => void) => f() }))
 const { trocarVisual } = await import('../src/movimento/troca')
 
 /** Guarda o que o motor receberia. Cada troca só termina quando o teste manda. */
-let trocas: { atualizar: () => Promise<void>; falhar: (e: Error) => void }[]
+let trocas: { atualizar: () => Promise<void>; falhar: (e: Error) => void; pulou: boolean }[]
+let janela: EventTarget
+let embaixo: EventTarget
 const comApi = () => ({
   body: { offsetHeight: 0 },
+  documentElement: janela,
+  elementFromPoint: () => (trocas.at(-1)!.pulou ? embaixo : null),
   fonts: { ready: Promise.resolve() },
   startViewTransition: (atualizar: () => Promise<void>) => {
     let falhar = (_: Error) => {}
     const fim = new Promise<void>((_, nao) => (falhar = nao))
-    trocas.push({ atualizar, falhar })
-    return { ready: fim, finished: fim }
+    const troca = { atualizar, falhar, pulou: false }
+    trocas.push(troca)
+    return { ready: fim, finished: fim, skipTransition: () => ((troca.pulou = true), falhar(new Error('AbortError'))) }
   },
 })
 
@@ -26,6 +31,11 @@ beforeEach(() => {
   vi.useFakeTimers()
   Object.assign(app, { move: true, mudou: [], arte: Promise.resolve() })
   trocas = []
+  janela = new EventTarget()
+  embaixo = new EventTarget()
+  vi.stubGlobal('addEventListener', janela.addEventListener.bind(janela))
+  vi.stubGlobal('removeEventListener', janela.removeEventListener.bind(janela))
+  vi.stubGlobal('MouseEvent', class extends Event {})
   vi.stubGlobal('document', comApi())
 })
 afterEach(() => {
@@ -67,6 +77,17 @@ it('espera o desenho do estilo, mas não para sempre', async () => {
   void trocas[1]!.atualizar().then(() => (pronta = true))
   await vi.advanceTimersByTimeAsync(200)
   expect(pronta).toBe(true)
+})
+
+it('o toque no meio da troca chega ao que está embaixo do dedo, e só enquanto ela dura', async () => {
+  let toques = 0
+  embaixo.addEventListener('click', () => toques++)
+  trocarVisual({ estilo: 'console' })
+  janela.dispatchEvent(new Event('click'))
+  expect([toques, trocas[0]!.pulou]).toEqual([1, true])
+  await vi.advanceTimersByTimeAsync(0)
+  janela.dispatchEvent(new Event('click'))
+  expect(toques).toBe(1)
 })
 
 it('uma troca interrompida por outra não vira erro solto', async () => {
