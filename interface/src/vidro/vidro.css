@@ -1,0 +1,125 @@
+/* Só o vidro usa este arquivo, e ele só é baixado com o vidro. As classes dos componentes do kit valem dentro de
+   `data-vidro`, com as medidas de fábrica do Tailwind, e não mexem nas do app, que zerou essas medidas. */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' theme(inline reference);
+@theme inline reference {
+  --spacing: 4px;
+}
+@custom-variant dark (&:where([data-tema='escuro'] *));
+@source './components';
+@source './vidro.tsx';
+/* O tamanho dos ícones é o do app. */
+@source not inline('[&_svg]:size-{3.5,4,[18px]}');
+
+@layer utilities {
+  [data-vidro] {
+    @tailwind utilities source(none);
+  }
+}
+
+/* ── O conjunto ──────────────────────────────────────────────────────────── */
+
+/* Sendo desenhado: está no lugar, mas ninguém vê. O menu aberto fica acima da página inteira, fora desta transparência. */
+[data-vidro][data-oculto] {
+  opacity: 0;
+}
+[data-vidro][data-oculto] [data-glass-popup],
+[data-vidro][data-guardado],
+[data-vidro][data-guardado] * {
+  visibility: hidden !important;
+}
+
+/* A letra é a do app. O tom do vidro acompanha o tema, então a cor do texto dele serve sobre qualquer faixa. */
+[data-vidro] :is([data-glass-host], [data-glass-popup]) {
+  --traco: currentColor;
+  color: var(--color-texto);
+}
+[data-vidro] :is([data-glass-host], [data-glass-popup]) [aria-disabled='true'] {
+  color: inherit;
+}
+[data-vidro] [data-glass-host] [aria-disabled='true'] > * {
+  opacity: 0.45;
+}
+
+/* O contorno do foco fica por dentro da cápsula, e no campo quem o mostra é a cápsula inteira. */
+[data-vidro] [data-glass-host] :focus-visible,
+[data-vidro] [data-glass-host]:is(:focus-visible, :has(> input:focus-visible)) {
+  outline: 3px solid var(--color-texto);
+  outline-offset: -3px;
+}
+[data-vidro] [data-glass-host] > input:focus-visible {
+  outline: none;
+}
+[data-vidro] [data-glass-host] {
+  --tw-ring-shadow: 0 0 #0000 !important;
+  --tw-ring-offset-shadow: 0 0 #0000 !important;
+}
+
+/* ── As peças ────────────────────────────────────────────────────────────── */
+
+.q-capsula {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  border-radius: 9999px;
+}
+.q-campo {
+  font-weight: 500;
+}
+.q-campo > span:has(> svg) {
+  opacity: 0.85;
+}
+.q-campo input {
+  text-overflow: ellipsis;
+}
+.q-campo input::placeholder {
+  color: currentColor;
+  opacity: 0.8;
+}
+
+.q-gota {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s linear 0.14s;
+}
+.q-gota[data-aberto] {
+  opacity: 1;
+  transition: opacity 0.14s linear 0.06s;
+}
+
+[data-vidro] .q-menu {
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  font-size: var(--text-botao);
+}
+[data-vidro] .q-item {
+  height: auto;
+  min-height: var(--spacing-toque);
+  gap: 12px;
+  padding: 8px 20px 8px 14px;
+  font-weight: 600;
+  line-height: var(--text-botao--line-height);
+  white-space: normal;
+}
+[data-vidro] .q-so-icone {
+  width: var(--spacing-toque);
+  justify-content: center;
+  padding: 0;
+}
+.q-nome {
+  min-width: 0;
+  flex: 1;
+}
+
+[data-vidro] .q-fundo {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+}
