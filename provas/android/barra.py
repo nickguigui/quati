@@ -238,6 +238,12 @@ def volta_sozinha(q):
     exigir_volta("menu")
     fechar_menu(q)
 
+    # Ao fechar Ajustes, o foco volta ao botão do menu. Ele não pode prender a barra: logo abaixo ela tem de sumir de novo.
+    q.menu("ajustes.titulo")
+    exigir(q.achar("heading", "ajustes.titulo"), "a tela Ajustes não abriu")
+    q.recuar()
+    exigir(esperar(lambda: not q.ha("heading", "ajustes.titulo"), 6), "a tela Ajustes não fechou")
+
     esconder(q, site)
     site.avaliar("void document.body.addEventListener('click', () => document.documentElement.requestFullscreen(), { once: true })")
     site.tocar("body")
