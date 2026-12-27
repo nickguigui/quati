@@ -25,11 +25,13 @@ const presa = () =>
   focoNaBarra()
 
 function ligar() {
-  let antes = { aba: 0, dono: '', carregando: false }
+  let antes = { aba: 0, dono: '', carregando: false, progresso: 0 }
   const olharPagina = () => {
     const aba = abaAtual()
-    const agora = { aba: aba?.id ?? 0, dono: maquina(aba?.url ?? ''), carregando: !!aba?.carregando }
-    if (agora.aba !== antes.aba || agora.dono !== antes.dono || (agora.carregando && !antes.carregando)) mostrar()
+    const agora = { aba: aba?.id ?? 0, dono: maquina(aba?.url ?? ''), carregando: !!aba?.carregando, progresso: aba?.progresso ?? 0 }
+    // O progresso só recua quando a página começa de novo.
+    const comecou = agora.carregando && (!antes.carregando || agora.progresso < antes.progresso)
+    if (comecou || agora.aba !== antes.aba || agora.dono !== antes.dono) mostrar()
     antes = agora
   }
   const olhar = () => void (tela.ler().escondida && presa() && mostrar())
