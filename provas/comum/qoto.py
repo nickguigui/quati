@@ -62,8 +62,8 @@ class Recusou(Exception):
 
 class App:
     """O que cada sistema completa: `processo`, `lancar`, `matar`, `conectar`, `_alvos`, `_sessao`,
-    `digitar(texto)`, `clicar(x, y)` em pixels da tela, e onde a página de um site começa nela, em
-    `canto(site)`. O Enter vai em `digitar` como quebra de linha."""
+    `digitar(texto)`, `clicar(x, y)` em pixels da tela, `rolar(site, sentido)` como a pessoa, e onde a página de
+    um site começa nela, em `canto(site)`. O Enter vai em `digitar` como quebra de linha."""
 
     #: Respostas à página hostil que mudam neste sistema.
     HOSTIL = {}
@@ -311,6 +311,15 @@ class App:
     def ha(self, papel, chave, **dados):
         return self._achar_agora(papel, self.texto(chave, **dados)) is not None
 
+    def marcada(self, papel, chave, **dados):
+        """Se a chave ou a opção está ligada."""
+        no = self.achar(papel, chave, **dados)
+        if no is None:
+            raise Reprovou(f"não achei na interface: {papel} “{self.texto(chave, **dados)}”")
+        objeto = self.tela.pedir("DOM.resolveNode", backendNodeId=no)["object"]["objectId"]
+        return self.tela.pedir("Runtime.callFunctionOn", objectId=objeto, returnByValue=True,
+                               functionDeclaration="function () { return this.checked }")["result"]["value"]
+
     def tocar(self, papel, chave, prazo=8, **dados):
         """Toque de verdade, no meio do controle, depois que ele para de se mexer."""
         self.tocar_nome(papel, self.texto(chave, **dados), prazo)
@@ -364,6 +373,30 @@ class App:
                 if (document.getAnimations().some((a) => a.playState === 'running')) quieta = performance.now();
               }
             })()""")
+
+    def lugar(self, site):
+        """Onde a página está na tela: x, y, largura e altura. Ela some por um instante enquanto a interface abre
+        ou fecha algo."""
+        canto = esperar(lambda: self.canto(site), 4)
+        if not canto:
+            raise Reprovou("não dá para saber onde a página está na tela")
+        return *canto, *site.avaliar("[innerWidth * devicePixelRatio, innerHeight * devicePixelRatio]")
+
+    def barra(self):
+        """Quanto está à vista da barra mais escondida e da mais visível, de 0 a 1. Dividida, são duas."""
+        return self.tela.avaliar("""(() => {
+          const vistas = [...document.querySelectorAll('[data-barra]')].map(({ firstElementChild: e }) => {
+            const r = e.getBoundingClientRect();
+            return Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / r.height * getComputedStyle(e).opacity;
+          });
+          return [Math.min(...vistas), Math.max(...vistas)];
+        })()""")
+
+    def barra_some(self, prazo=4):
+        return bool(esperar(lambda: self.barra()[1] < 0.02, prazo))
+
+    def barra_volta(self, prazo=6):
+        return bool(esperar(lambda: self.barra()[0] > 0.98, prazo))
 
     def fotografar(self, nome):
         self.parada()
@@ -470,15 +503,25 @@ class Site:
               const r = e.getBoundingClientRect(), v = visualViewport;
               return [r.x + r.width / 2 - v.offsetLeft, r.y + r.height / 2 - v.offsetTop, devicePixelRatio * v.scale];
             }})()""")
-            # A página some por um instante enquanto a interface abre ou fecha algo.
-            lugar = esperar(lambda: self.qoto.canto(self), 4)
-            if not lugar:
-                raise Reprovou("não dá para saber onde a página está na tela")
+            lugar = self.qoto.lugar(self)
             self.qoto.clicar(lugar[0] + x * escala, lugar[1] + y * escala)
             # Se o toque trocou a página, a conta sumiu com ela, e isso também é ter sentido.
             if esperar(lambda: self.vale("window.__toques?.n ?? -1") not in (antes, None), 1.5):
                 return
         raise Reprovou(f"a página não sentiu o toque em {seletor}")
+
+    def parou(self, prazo=10):
+        """Espera a rolagem terminar, com o embalo, e diz em que altura a página ficou."""
+        return self.avaliar(f"""new Promise((ok) => {{
+          let y = scrollY, quieta = performance.now();
+          const fim = quieta + {prazo * 1000};
+          (function olhar() {{
+            const agora = performance.now();
+            if (scrollY !== y) [y, quieta] = [scrollY, agora];
+            if (agora - quieta > 400 || agora > fim) return ok(scrollY);
+            setTimeout(olhar, 30);
+          }})();
+        }})""", prazo + 10)
 
     def ir(self, url, prazo=15):
         """Navega pelo comando do app e espera a página nova."""

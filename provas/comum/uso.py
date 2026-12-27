@@ -8,7 +8,7 @@ from urllib.parse import quote
 
 from .qoto import IDIOMAS, esperar
 from .relatorio import Reprovou, controle, exigir
-from .roteiro import U, W, prova
+from .roteiro import U, W, contar_sons, esperar_saida, prova, saida_de_som, sons
 from .servidor import A, B, PEQUENO, PRIVADO, resumo
 
 def baixar(q, site, caminho, prazo=40):
@@ -25,7 +25,10 @@ def acabou(q, desde, prazo=40):
     return q.aviso("baixa", desde, prazo, lambda b: b["estado"] != "andando") or q.ultimo("baixa", desde)
 
 
-FUNCOES = ["favoritos", "historico", "downloads", "anonima", "player_html", "suspender_abas", "vibracao", "abas"]
+FUNCOES = ["favoritos", "historico", "downloads", "anonima", "player_html", "suspender_abas", "vibracao", "efeitos_sonoros",
+           "barra_some", "abas"]
+#: A única que nasce desligada em todos os pacotes: som, só quando a pessoa pede.
+NASCEM_DESLIGADAS = {"efeitos_sonoros"}
 
 
 @prova(U, W, "Primeira abertura")
@@ -82,34 +85,83 @@ MARCAS = {
     "player_html": (("menuitem", "player.menu"), ("recentes_listar", {})),
     "suspender_abas": (None, ("plugin:paginas|suspender", {})),
     "vibracao": (None, None),
+    "efeitos_sonoros": (None, ("sons_listar", {})),
+    "barra_some": (None, None),
     "abas": (("menuitem", "abas.nova"), ("abas_ler", {})),
 }
 
 
+def funcoes_agora(q):
+    """`{id: ligada}`, só das que já existem."""
+    return {f["id"]: f["ligada"] for f in q.cmd("funcoes_listar") if f["disponivel"]}
+
+
+def fechar_menu(q):
+    q.recuar()
+    exigir(esperar(lambda: not q.ha("menuitem", "ajustes.titulo"), 6), "o menu não fechou")
+
+
+def abrir_menu(q):
+    q.tocar("button", "barra.menu")
+    exigir(q.achar("menuitem", "ajustes.titulo"), "o menu não abriu")
+
+
+def faz_som(q):
+    """Fecha e abre o menu, e diz se o app mandou tocar algum som. Começa e termina com o menu aberto."""
+    fechar_menu(q)
+    abrir_menu(q)
+    if saida_de_som(q):
+        esperar_saida(q)
+    antes = sons(q)
+    fechar_menu(q)
+    abrir_menu(q)
+    return bool(esperar(lambda: sons(q) > antes, 2))
+
+
+def barra_sai_da_frente(q, site):
+    """Desce a página como a pessoa e diz se a barra sumiu. Na volta, ela tem de estar inteira."""
+    antes = site.avaliar("scrollY")
+    q.rolar(site, "baixo")
+    controle(site.esperar(f"scrollY > {antes + 100}", 6), f"a página não desceu: ficou em {site.avaliar('scrollY')}")
+    sumiu = q.barra_some()
+    # Ela também não pode sumir depois, com a página já parada.
+    site.parou()
+    sumiu = sumiu or q.barra_some(1)
+    q.rolar(site, "cima")
+    exigir(q.barra_volta(), f"a pessoa subiu a página, e a barra não voltou: à vista, {q.barra()}")
+    site.parou()
+    return sumiu
+
+
 @prova(U, W, "Cada função desliga e liga sem fechar o app")
 def funcoes(q):
-    existem = {f["id"] for f in q.cmd("funcoes_listar") if f["disponivel"]}
-    exigir(existem == set(FUNCOES), f"as funções mudaram, e esta prova não: {sorted(existem ^ set(FUNCOES))}")
+    no_comeco = funcoes_agora(q)
+    exigir(set(no_comeco) == set(FUNCOES), f"as funções mudaram, e esta prova não: {sorted(set(no_comeco) ^ set(FUNCOES))}")
     com_chave = [f for f in FUNCOES if f not in q.SEM_CHAVE]
     pid = q.processo()
     # Conta as vibrações sem precisar de motor no emulador.
     q.tela.avaliar("""(() => { const v = navigator.vibrate?.bind(navigator) ?? (() => {});
       window.__vibrou = 0; navigator.vibrate = (x) => { window.__vibrou++; return v(x); } })()""")
-    q.abrir(A + "/nada.html")
+    contar_sons(q)
+    frente = q.abrir(A + "/longa.html")
     fundo = q.abrir(B + "/nada.html", fundo=True).aba
 
     def conferir(id, ligada):
-        def guardada():
-            return next(f["ligada"] for f in q.cmd("funcoes_listar") if f["id"] == id)
-        esperar(lambda: guardada() is ligada, 4)
-        agora = guardada()
+        esperar(lambda: funcoes_agora(q)[id] is ligada, 4)
+        agora = funcoes_agora(q)[id]
         marca, comando = MARCAS[id]
         vibrou = q.tela.avaliar("window.__vibrou")
-        q.tocar("button", "barra.menu")
-        exigir(q.achar("menuitem", "ajustes.titulo"), "o menu não abriu")
+        abrir_menu(q)
         na_tela = q.ha(*marca) if marca else ligada
         if id == "vibracao":
             na_tela = q.tela.avaliar("window.__vibrou") > vibrou
+        elif id == "efeitos_sonoros":
+            na_tela = faz_som(q)
+            exigir(ligada or not saida_de_som(q), "desligada, a saída de áudio continua aberta")
+        elif id == "barra_some":
+            fechar_menu(q)
+            na_tela = barra_sai_da_frente(q, frente)
+            abrir_menu(q)
         dados = {**comando[1], **({"aba": fundo} if id == "suspender_abas" else {})} if comando else None
         recusa = q.recusa(comando[0], **dados) if comando else None
         certo = agora is ligada and na_tela is ligada and recusa == (None if ligada or not comando else "funcao_desligada")
@@ -123,33 +175,61 @@ def funcoes(q):
         exigir(esperar(lambda: not q.ha("heading", "funcoes.titulo"), 6), "a tela Funções não fechou")
 
     if q.SEM_CHAVE:
-        q.menu("funcoes.titulo")
-        exigir(q.achar("switch", "f.favoritos.nome"), "a tela Funções não abriu")
-        exigir(not [f for f in q.SEM_CHAVE if q.ha("switch", f"f.{f}.nome")], "há chave para o que não existe aqui")
-        q.recuar()
+        sem_chave(q, frente)
     q.tocar("button", "barra.menu")
     for id in com_chave:
-        for ligada in (False, True):
+        # A volta ao estado de antes é a segunda: nenhuma prova daqui para a frente herda uma troca.
+        for ligada in (not no_comeco[id], no_comeco[id]):
             mudar(id)
             conferir(id, ligada)
     q.recuar()
+    # Desligar as abas, no fim da lista, leva junto as duas que precisam delas, e religar não as traz de volta.
+    certo = {id: ligada and id not in ("anonima", "suspender_abas") for id, ligada in no_comeco.items()}
+    exigir(funcoes_agora(q) == certo, f"mexer em uma função mudou outra: {funcoes_agora(q)}")
     exigir(q.processo() == pid, "o app fechou no meio")
     exigir(not q.tela.avaliar("window.__provas.some((a) => a.tipo === 'caiu')"), "uma página caiu")
-    return f"{len(com_chave)} funções, pelo mesmo processo"
+    return f"{len(com_chave)} funções, pelo mesmo processo" + ("; sem saída de áudio aqui, contei as ordens de tocar" if q.tela.avaliar("window.__semSaida === true") else "")
+
+
+def sem_chave(q, site):
+    """O que só o celular tem aparece explicado e sem chave, e a barra não some mesmo com a função ligada."""
+    q.menu("funcoes.titulo")
+    exigir(q.achar("switch", "f.favoritos.nome"), "a tela Funções não abriu")
+    linhas = q.tela.avaliar("document.body.innerText")
+    for id in q.SEM_CHAVE:
+        exigir(not q.ha("switch", f"f.{id}.nome"), f"há chave para {id}, que aqui não faz nada")
+        explicada = f"{q.texto(f'f.{id}.nome')}\n{q.texto(f'f.{id}.nota')} {q.texto('funcoes.so_celular')}"
+        exigir(explicada in linhas, f"a tela não explica que {id} só existe no celular")
+    q.recuar()
+    exigir(esperar(lambda: not q.ha("heading", "funcoes.titulo"), 6), "a tela Funções não fechou")
+    if "barra_some" in q.SEM_CHAVE:
+        controle(funcoes_agora(q)["barra_some"], "a função está desligada, então a barra ficar não provaria nada")
+        exigir(not barra_sai_da_frente(q, site), "a barra some ao rolar, e aqui um site conseguiria prendê-la escondida")
 
 
 @prova(U, W, "Voltar ao padrão religa tudo")
 def padrao(q):
+    """Tudo o que a pessoa mudou volta: o que ela desligou liga, e o som, que ela ligou, desliga."""
     q.cmd("funcao_ligar", id="abas", ligada=False)
+    q.cmd("funcao_ligar", id="efeitos_sonoros", ligada=True)
     q.reabrir()
-    controle(any(f["disponivel"] and not f["ligada"] for f in q.cmd("funcoes_listar")), "nada estava desligado")
+    mudadas = funcoes_agora(q)
+    controle(not mudadas["abas"] and mudadas["efeitos_sonoros"], f"as escolhas de antes não ficaram guardadas: {mudadas}")
     q.menu("funcoes.titulo")
     q.tocar("button", "funcoes.padrao")
     exigir(q.achar("heading", "funcoes.padrao_titulo"), "não pediu confirmação")
     # Há dois botões com este nome; só o da pergunta está ao alcance.
     q.tocar("button", "funcoes.padrao")
-    exigir(esperar(lambda: all(f["ligada"] for f in q.cmd("funcoes_listar") if f["disponivel"]), 6), "sobrou função desligada")
-    return "com confirmação"
+    certo = {id: id not in NASCEM_DESLIGADAS for id in FUNCOES}
+    esperar(lambda: funcoes_agora(q) == certo, 6)
+    diferentes = {id: "ligada" if ligada else "desligada" for id, ligada in funcoes_agora(q).items() if ligada is not certo.get(id)}
+    exigir(not diferentes, f"depois de voltar ao padrão, ficou errado: {diferentes}")
+    # E é isso que a pessoa vê nas chaves.
+    exigir(q.achar("switch", "f.efeitos_sonoros.nome"), "a tela Funções não voltou")
+    na_tela = {id: q.marcada("switch", f"f.{id}.nome") for id in FUNCOES if id not in q.SEM_CHAVE}
+    exigir(all(na_tela[id] is certo[id] for id in na_tela), f"as chaves mostram outra coisa: {na_tela}")
+    q.recuar()
+    return "com confirmação; tudo ligado, menos o som, que tinha sido ligado e desliga"
 
 
 @prova(U, W, "Download com a função desligada não baixa")

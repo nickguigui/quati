@@ -30,7 +30,7 @@ class Qoto(App):
     DADOS = str(PASTA)
     #: O WebView2 põe `chrome.webview` em toda página. Falar por ali não chega a ninguém.
     HOSTIL = {"chrome.webview": r"^(falhou|bloqueado|enviou)"}
-    SEM_CHAVE = ("vibracao",)
+    SEM_CHAVE = ("vibracao", "barra_some")
     SOLTA_ANONIMA = 20
     GRAVA_ANONIMA = 0
     BAIXA_COM_OUTRO_PEDIDO = False
@@ -179,6 +179,16 @@ class Qoto(App):
 
     def clicar(self, x, y):
         maquina.clicar(x, y)
+
+    def rolar(self, site, sentido):
+        """A roda do mouse, com o ponteiro no meio da página. Se a máquina não entregar a roda, a tecla de página."""
+        desce, antes = sentido == "baixo", site.avaliar("scrollY")
+        x, y, largura, altura = self.lugar(site)
+        maquina.girar(x + largura / 2, y + altura / 2, -4 if desce else 4)
+        if not site.esperar(f"scrollY !== {antes}", 1.5):
+            print("a roda do mouse não moveu a página; foi pela tecla", flush=True)
+            maquina.clicar(x + largura / 2, y + altura / 2)
+            maquina.tecla(maquina.PAGINA_BAIXO if desce else maquina.PAGINA_CIMA)
 
     def digitar(self, texto):
         maquina.digitar(texto)
