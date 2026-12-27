@@ -7,7 +7,7 @@ import { aberto, SITES_NA_FRENTE } from '../estado/tela'
 import { Buscar } from '../marca/icones'
 import { Botao } from '../pecas/Botao'
 import { CampoDeTexto } from '../pecas/CampoDeTexto'
-import { Chave } from '../pecas/Escolhas'
+import { Chave, Pilulas } from '../pecas/Escolhas'
 import { Dialogo, TelaInteira } from '../pecas/Janela'
 import { nomeDaFuncao, notaDaFuncao, Previa, Rabo } from '../pecas/Pacotes'
 import type { Funcao } from '../ponte/tipos'
@@ -33,14 +33,7 @@ export function Funcoes() {
       <CampoDeTexto className="px-borda" rotulo={t('funcoes.buscar')} placeholder={t('funcoes.buscar')} icone={<Buscar />} enterKeyHint="search" value={busca} onChange={(e) => setBusca(e.target.value)} />
       {!procura && (
         <section aria-label={t('funcoes.pacotes')} className="mt-4 px-borda">
-          <div role="radiogroup" aria-label={t('funcoes.pacotes')} className="flex flex-wrap rounded-painel bg-campo p-1">
-            {PACOTES.map((p) => (
-              <label key={p} className="troca-cor flex min-h-toque flex-auto cursor-pointer items-center justify-center rounded-[20px] px-2 text-botao font-semibold has-checked:bg-superficie has-checked:shadow-marca has-focus-visible:outline-3 has-focus-visible:-outline-offset-3">
-                <input type="radio" name="pacote" className="sr-only" checked={pacote === p} onChange={() => void aplicarPacote(p)} />
-                {t(`pacote.${p}`)}
-              </label>
-            ))}
-          </div>
+          <Pilulas nome={t('funcoes.pacotes')} valor={pacote} aoMudar={(p) => void aplicarPacote(p)} opcoes={PACOTES.map((p) => ({ valor: p, nome: t(`pacote.${p}`) }))} />
           <div className="px-1 pt-1" aria-live="polite">
             {pacote ? (
               <>

@@ -127,6 +127,9 @@ export function usePeca(alvo: RefObject<HTMLElement | null>, chave: unknown) {
 
 const mandarAreas = soOMaisNovo((r: Retangulo[]) => paginas.areas(r))
 const mandarLayout = soOMaisNovo(({ cima, baixo }: { cima: number; baixo: number }) => paginas.layout(cima, baixo))
+let emDia: Promise<unknown> = Promise.resolve()
+/** Termina quando o motor já pôs a página no lugar novo. */
+export const layoutEmDia = () => emDia
 let ultimas = ''
 let ultimoLayout = ''
 
@@ -177,7 +180,7 @@ function acertar() {
   const layout = JSON.stringify([barras.cima, baixo])
   if (layout !== ultimoLayout) {
     ultimoLayout = layout
-    void mandarLayout({ cima: barras.cima, baixo })
+    emDia = Promise.all([emDia, mandarLayout({ cima: barras.cima, baixo })])
   }
   if (SITES_NA_FRENTE) return
   acertarBarra()

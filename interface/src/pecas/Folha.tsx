@@ -11,8 +11,8 @@ export function useFaixas() {
   return { ...t, barras, faixas: { deitado: t.deitado, margens: { ...t.margens, cima: t.margens.cima + barras.cima - 64 } } }
 }
 
-/** As faixas da tela inicial com uma folha por cima. `alta` cobre o lugar da barra de endereço. */
-export function Folha({ alta, children }: { alta?: boolean; children: ReactNode }) {
+/** As faixas da tela inicial com uma folha por cima. `alta` cobre o lugar da barra de endereço. `semNome` dá lugar ao que passa na frente. */
+export function Folha({ alta, semNome, children }: { alta?: boolean; semNome?: boolean; children: ReactNode }) {
   const { deitado, margens, largura, barras, faixas } = useFaixas()
   // As faixas põem o nome a 178 do topo, e a folha começa logo depois dele. Sem a barra, as duas sobem.
   const cima = alta ? margens.cima - 52 : faixas.margens.cima
@@ -21,7 +21,7 @@ export function Folha({ alta, children }: { alta?: boolean; children: ReactNode 
     <div className="relative size-full overflow-hidden text-texto">
       <div className="absolute inset-x-0 bottom-0" style={{ top: alta && !deitado ? -52 : 0 }}>
         <Fundo {...(alta ? { deitado, margens } : faixas)}>
-          <Marca />
+          <Marca className={`troca-cor ${semNome ? 'opacity-0' : ''}`} />
         </Fundo>
       </div>
       <div
