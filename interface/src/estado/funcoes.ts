@@ -8,7 +8,7 @@ import { avisarErro } from './avisos'
 import { criarFila } from './fila'
 import { funcaoLigada, funcoes, type IdDeFuncao } from './ligadas'
 import { criarLoja, usar } from './loja'
-import { aberto } from './tela'
+import { aberto, SITES_NA_FRENTE } from './tela'
 
 export type Modulo = {
   /** Começa a trabalhar e devolve como parar tudo: timers, escutas e memória. */
@@ -50,8 +50,11 @@ export const useModulos = () => {
   return ORDEM.flatMap((id) => (ativos[id] ? [{ id, ...ativos[id] }] : []))
 }
 
+/** No computador não há o que vibrar, e a barra não sai da tela: um site conseguiria prendê-la escondida. */
+export const soNoCelular = (id: string) => SITES_NA_FRENTE && (id === 'vibracao' || id === 'barra_some')
+
 async function acertar(id: IdDeFuncao) {
-  const ligada = funcaoLigada(id)
+  const ligada = funcaoLigada(id) && !soNoCelular(id)
   const { ativos } = modulos.ler()
   if (!ligada && ativos[id]) {
     const { [id]: _, ...resto } = ativos

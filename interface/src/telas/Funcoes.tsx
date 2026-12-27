@@ -1,9 +1,9 @@
 import { AnimatePresence } from 'motion/react'
 import { useState } from 'react'
-import { aplicarPacote, ligarFuncao, PACOTES, pacoteDe, voltarAoPadrao } from '../estado/funcoes'
+import { aplicarPacote, ligarFuncao, PACOTES, pacoteDe, soNoCelular, voltarAoPadrao } from '../estado/funcoes'
 import { funcoes } from '../estado/ligadas'
 import { usar } from '../estado/loja'
-import { aberto, SITES_NA_FRENTE } from '../estado/tela'
+import { aberto } from '../estado/tela'
 import { Buscar } from '../marca/icones'
 import { Botao } from '../pecas/Botao'
 import { CampoDeTexto } from '../pecas/CampoDeTexto'
@@ -22,10 +22,9 @@ export function Funcoes() {
 
   const procura = busca.trim().toLocaleLowerCase()
   const acha = ({ id }: Funcao) => `${t(nomeDaFuncao(id))} ${t(notaDaFuncao(id))}`.toLocaleLowerCase().includes(procura)
-  // No computador não há o que vibrar, e a barra não sai da tela: sem chave, para não ser um botão que não faz nada.
-  const soCelular = (f: Funcao) => SITES_NA_FRENTE && ['vibracao', 'barra_some'].includes(f.id)
-  const agora = lista.filter((f) => f.disponivel && !soCelular(f) && acha(f))
-  const semChave = lista.filter((f) => soCelular(f) && acha(f))
+  const agora = lista.filter((f) => f.disponivel && !soNoCelular(f.id) && acha(f))
+  // Sem chave, para não ser um botão que não faz nada.
+  const semChave = lista.filter((f) => soNoCelular(f.id) && acha(f))
   const depois = lista.filter((f) => !f.disponivel && acha(f))
 
   return (
