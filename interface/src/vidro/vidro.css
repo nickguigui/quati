@@ -102,6 +102,13 @@
   transition: opacity 0.14s linear 0.06s;
 }
 
+/* Do tamanho do desenho com a sobra em volta. Quem ocupa lugar no botão são os 28 px dele. */
+.q-simbolo {
+  width: 42px;
+  height: 42px;
+  margin: -7px;
+}
+
 [data-vidro] .q-menu {
   width: max-content;
   max-width: calc(100vw - 16px);

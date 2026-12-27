@@ -12,6 +12,7 @@ import { GlassLayer } from './components/liquid-glass/glass-layer'
 import { GlassMenu, GlassMenuCheckboxItem, GlassMenuContent, GlassMenuItem, GlassMenuSeparator, GlassMenuTrigger } from './components/liquid-glass/glass-menu'
 import { SURFACE_CARD } from './components/liquid-glass/glass-popup'
 import { DEFAULT_SURFACE } from './components/liquid-glass/glass-surface'
+import { Simbolo } from './simbolo'
 import { cena, useVidroAVista, type Lugar, type Pecas } from './encaixe'
 
 const fechar = () => aberto.mudar({ menu: false })
@@ -36,7 +37,7 @@ export const vidro: Pecas = {
     </div>
   ),
 
-  Menu({ nome, simbolo, children }) {
+  Menu({ nome, children }) {
     const ensaio = usar(cena, (c) => c.ensaio)
     // Escondido, o menu do ensaio não prende a tela nem leva o foco.
     const escondido = usar(cena, (c) => c.fase === 'montando')
@@ -54,7 +55,7 @@ export const vidro: Pecas = {
       <div ref={receber} className="relative size-12 shrink-0">
         <GlassMenu tempo="quick" modal={escondido ? false : undefined} container={raiz ?? undefined} open={sim || ensaio} onOpenChange={(menu) => naVez && aberto.mudar({ menu })}>
           <GlassMenuTrigger aria-label={nome} title={nome} data-abre-menu="" className="w-12 px-0">
-            {simbolo(false)}
+            <Simbolo aberto={false} />
           </GlassMenuTrigger>
           {raiz && lugar && (
             <GlassMenuContent
@@ -73,7 +74,7 @@ export const vidro: Pecas = {
         {/* O corpo do botão vira o menu e deixa o lugar vazio. Esta gota fica nele, com a logo. */}
         <span aria-hidden data-glass-host="" data-glass-skip="" data-aberto={sim || undefined} className="q-gota">
           <Corpo parado />
-          {simbolo(sim)}
+          <Simbolo aberto={sim} />
         </span>
       </div>
     )

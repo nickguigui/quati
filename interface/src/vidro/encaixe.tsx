@@ -24,8 +24,8 @@ export type Pecas = {
   Capsula: FC<{ role?: 'navigation' | 'group'; className?: string; children: ReactNode }>
   /** O campo e o botão de limpar, que se solta como uma gota. O resto vai para o `<input>`. */
   Campo: FC<Omit<ComponentProps<'input'>, 'size' | 'value' | 'defaultValue' | 'onChange'> & { value: string; aoMudar: (texto: string) => void; sinal: ReactNode; limpar: string }>
-  /** O botão do menu e o menu, que nasce dele. `simbolo` fica no lugar do botão enquanto o menu está aberto. */
-  Menu: FC<{ nome: string; simbolo: (aberto: boolean) => ReactNode; children: (lugar: Lugar) => ReactNode }>
+  /** O botão do menu, com o símbolo que vira a logo, e o menu, que nasce dele. */
+  Menu: FC<{ nome: string; children: (lugar: Lugar) => ReactNode }>
   Item: FC<{ nome: string; icone: ReactNode; marcado?: boolean; desligado?: boolean; soIcone?: boolean; aoTocar: () => void }>
   Risco: FC
   /** O fundo do painel de Ajustes. Vai antes do conteúdo, dentro dele. */

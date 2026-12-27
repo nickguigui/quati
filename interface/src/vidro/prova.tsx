@@ -12,7 +12,6 @@ import { aberto, comecarTela, fecharTudo, tela } from '../estado/tela'
 import { comecarTema, useEscuro } from '../estado/tema'
 import { Fundo } from '../marca/Fundo'
 import { Ajustes, Buscar, Fechar, Inicio, Lua, NovaAba, Vidro } from '../marca/icones'
-import { SimboloDoMenu } from '../pecas/SimboloDoMenu'
 import type { Config } from '../ponte/tipos'
 import { t } from '../textos'
 import { cena, comecarVidro, ConjuntoDeVidro, usePainelDeVidro, usePecas, vidroLigado } from './encaixe'
@@ -42,7 +41,7 @@ function Barras() {
             <NovaAba />
           </button>
         </pecas.Capsula>
-        <pecas.Menu nome={t('barra.menu')} simbolo={(aberto) => <SimboloDoMenu aberto={aberto} />}>
+        <pecas.Menu nome={t('barra.menu')}>
           {() => (
             <>
               <pecas.Item nome={t(escuro ? 'tema.usar_claro' : 'tema.usar_escuro')} icone={<Lua />} aoTocar={() => void mudarConfig({ tema: escuro ? 'claro' : 'escuro' })} />
