@@ -446,6 +446,7 @@ def janela_que_espera(q):
             barras.append(na_barra(q))
             time.sleep(0.3)
         controle("senha" in (site.avaliar("j.document.body.innerText") or ""), "o que foi escrito não ficou na janela")
+        controle(len(q.abas()[1]) == 2 and q.abas()[0] != site.aba and all(barras), f"a janela não ficou na frente o tempo todo: {q.abas()}, e a barra mostrou {barras}")
         q.fotografar(f"janela-que-espera-{len(vistos) + 1}")
         vistos.append(f"{quando}: {sorted(set(barras))}")
         if any(outro in b for b in barras):

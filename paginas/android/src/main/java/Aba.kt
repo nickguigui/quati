@@ -178,7 +178,8 @@ class Aba(
         if (rolagem == null && w.scale > 0 && (dita != null || w.scrollX > 0 || w.scrollY > 0)) {
             rolagem = Rolagem(w.scrollX / w.scale, dita ?: (w.scrollY / w.scale))
         }
-        endereco = url()
+        // Uma janela que ainda espera o site guarda para onde ia. Refeita, ela já não é de quem a abriu.
+        endereco = falha?.url ?: w.url.orEmpty().ifEmpty { endereco }
         voltava = w.canGoBack()
         avancava = w.canGoForward()
         estado = Bundle().takeIf { falha?.solta != true && w.saveState(it) != null }
