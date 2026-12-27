@@ -11,6 +11,7 @@ from .relatorio import exigir
 from .servidor import A, PAGINAS
 
 S, U, W = "android-16-seguranca", "android-16-uso", "windows"
+BARRA, APARENCIA = "android-16-barra", "android-16-aparencia"
 PROVAS = {}
 
 
@@ -83,16 +84,16 @@ def resposta(avaliar, chave, prazo=10):
 # ---------------------------------------------------------------------------- sons
 
 def contar_sons(q):
-    """Conta cada som que o app manda tocar e guarda a saída de áudio que ele abre."""
+    """Conta cada som que o app manda tocar, com a duração, e guarda a saída de áudio que ele abre."""
     q.tela.avaliar("""(() => {
       if (window.__mesas) return;
       const Comum = AudioContext, tocar = AudioBufferSourceNode.prototype.start;
-      window.__mesas = []; window.__sons = 0;
+      window.__mesas = []; window.__sons = 0; window.__tocados = [];
       window.AudioContext = class extends Comum {
         constructor(...a) { super(...a); __mesas.push(this); }
         get state() { return window.__semSaida && super.state === 'suspended' ? 'running' : super.state; }
       };
-      AudioBufferSourceNode.prototype.start = function (...a) { __sons++; return tocar.apply(this, a); };
+      AudioBufferSourceNode.prototype.start = function (...a) { __sons++; __tocados.push(this.buffer?.duration ?? 0); return tocar.apply(this, a); };
     })()""")
 
 

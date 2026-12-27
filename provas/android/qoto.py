@@ -10,7 +10,7 @@ import time
 
 from comum.inspecao import Desligou, Sessao, alvos
 from comum.qoto import App, SemAparelho, esperar
-from comum.relatorio import controle, exigir
+from comum.relatorio import Reprovou, controle, exigir
 
 from . import aparelho
 from .aparelho import adb, raiz, shell
@@ -33,7 +33,10 @@ class Qoto(App):
     # 5 e 6, o app ficou parado por 6,4 e 5,1 s depois do toque, e os 40 quadros são mais 0,7 s. A folga é de 40%
     # sobre a pior, 7,1 s.
     TETO_DA_BARRA = 10
+    FORMAS, ESTREITA, TECLADO = ("em pé", "deitado"), "em pé", True
     pid = ""
+    #: Como a pessoa deixou a rotação, enquanto uma prova mexe nela.
+    rotacao = None
 
     def processo(self):
         return shell(f"pidof {APP}").strip().split(" ")[0]
@@ -95,6 +98,31 @@ class Qoto(App):
         antes, de, ate = self.tela.avaliar("(({ value, selectionStart, selectionEnd }) => [value, selectionStart, selectionEnd])(document.activeElement)")
         aparelho.digitar(texto, antes[:de] + texto + antes[ate:],
                          lambda: self.tela.avaliar("document.activeElement?.value ?? null"), self.observacoes)
+
+    def dar_forma(self, forma):
+        """O próprio Android gira a tela. `None` devolve a rotação como estava."""
+        if forma is None:
+            if self.rotacao:
+                shell("; ".join(f"settings put system {nome} {valor}" for nome, valor in self.rotacao.items()))
+                self.rotacao = None
+            return
+        if not self.rotacao:
+            lidas = {nome: shell(f"settings get system {nome}").strip() for nome in ("accelerometer_rotation", "user_rotation")}
+            self.rotacao = {nome: valor if valor.isdigit() else "0" for nome, valor in lidas.items()}
+        shell(f"settings put system accelerometer_rotation 0; settings put system user_rotation {int(forma == 'deitado')}")
+        quer = json.dumps(forma == "deitado")
+        exigir(esperar(lambda: self.tela.avaliar(f"(innerWidth > innerHeight) === {quer}"), 10), f"a tela não ficou {forma}")
+
+    def tema_do_aparelho(self, escuro=False):
+        """Sem dizer qual, devolve o que toda prova encontra."""
+        shell(f"cmd uimode night {'yes' if escuro else 'no'}")
+
+    def escolher_arquivo(self, nome, _):
+        exigir(esperar(lambda: "documentsui" in aparelho.na_frente().lower(), 10), f"o seletor do Android não abriu: {aparelho.na_frente()}")
+        if not aparelho.tocar_na_tela(texto=nome):
+            self.capturar(self.saida / "seletor.png")
+            raise Reprovou(f"“{nome}” não aparece no seletor do Android")
+        exigir(esperar(self.na_frente, 10), "escolher o arquivo não voltou ao app")
 
     @contextlib.contextmanager
     def tela_refeita(self):

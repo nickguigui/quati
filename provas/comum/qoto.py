@@ -36,6 +36,18 @@ DIARIO = """(() => {
 })()"""
 
 
+#: As escolhas de quem acabou de instalar, menos o idioma, que aqui é sempre o português.
+PADRAO = {
+    "idioma": "pt-BR", "busca": "duckduckgo", "modo": "navegador", "animacoes": "completas", "tema": "sistema",
+    "noite": {"de": 19 * 60, "ate": 7 * 60}, "estilo": "vidro", "vidro": "auto", "destaque": "padrao",
+    "barra": "dividida", "organizacao": "classica",
+    "sons": {"volume": 60, "abas": True, "menus": True, "botoes": True, "chaves": True, "tema": True},
+}
+
+# O canal dos eventos é o que sobra na lista de chamadas depois que os comandos respondem.
+PRONTA = "document.getElementById('raiz')?.childElementCount > 0 && window.__TAURI_INTERNALS__?.callbacks?.size > 0"
+
+
 def esperar(pergunta, prazo=10, passo=0.15):
     """O primeiro valor verdadeiro, ou `None`. Espera por um sinal, e não por um tempo fixo."""
     fim = time.monotonic() + prazo
@@ -63,7 +75,8 @@ class Recusou(Exception):
 class App:
     """O que cada sistema completa: `processo`, `lancar`, `matar`, `conectar`, `_alvos`, `_sessao`,
     `digitar(texto)`, `clicar(x, y)` em pixels da tela, `rolar(site, sentido)` como a pessoa, e onde a página de
-    um site começa nela, em `canto(site)`. O Enter vai em `digitar` como quebra de linha."""
+    um site começa nela, em `canto(site)`. O Enter vai em `digitar` como quebra de linha. Para a aparência,
+    `dar_forma(forma)`, `tema_do_aparelho(escuro)` e `escolher_arquivo(nome, endereco)` no seletor já pedido."""
 
     #: Respostas à página hostil que mudam neste sistema.
     HOSTIL = {}
@@ -81,6 +94,12 @@ class App:
     PROIBIDO_FICA = False
     #: Quantos segundos a barra pode levar até estar pronta para digitar. `None`: não há medidas para dizer.
     TETO_DA_BARRA = None
+    #: As formas da tela que `dar_forma` sabe pôr. A primeira é a de sempre, que `None` devolve.
+    FORMAS = ()
+    #: A mais estreita delas.
+    ESTREITA = None
+    #: O sistema abre um teclado na tela.
+    TECLADO = False
 
     def __init__(self, servidor):
         self.servidor = servidor
@@ -115,7 +134,7 @@ class App:
         self.matar()
         self.abrir_app()
         self.cmd("funcoes_padrao")
-        self.cmd("config_mudar", idioma="pt-BR", busca="duckduckgo", modo="navegador", primeiraVez=False)
+        self.cmd("config_mudar", **PADRAO, primeiraVez=False)
         self.idioma = "pt-BR"
         self.reabrir()
 
@@ -135,12 +154,20 @@ class App:
         if not alvo:
             raise Desligou("a interface não apareceu")
         self.tela = self._sessao(alvo["id"])
-        # O canal dos eventos é o que sobra na lista de chamadas depois que os comandos respondem.
-        pronta = "document.getElementById('raiz')?.childElementCount > 0 && window.__TAURI_INTERNALS__?.callbacks?.size > 0"
-        if not esperar(lambda: self._tentar(pronta), prazo):
+        if not esperar(lambda: self._tentar(PRONTA), prazo):
             raise Desligou(f"a interface abriu, mas não montou a tela em {prazo} s")
         self.demora = time.monotonic() - comeco
         self.tela.avaliar(DIARIO)
+
+    def mudar_config(self, **escolhas):
+        """Muda por fora e recarrega só a interface, que lê as escolhas quando começa. As páginas dos sites ficam
+        como estão."""
+        self.cmd("config_mudar", **escolhas)
+        self.tela.avaliar("window.__velha = true; void setTimeout(() => location.reload(), 0)")
+        if not esperar(lambda: self._tentar("!window.__velha && " + PRONTA), 40):
+            raise Desligou("a interface não voltou depois de recarregar")
+        self.tela.avaliar(DIARIO)
+        self.ler_idioma()
 
     def _tentar(self, js):
         """Sem resposta ainda não é defeito: quem responde é o mesmo fio que desenha a primeira tela, e no

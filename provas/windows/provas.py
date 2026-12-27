@@ -170,20 +170,14 @@ def abrir_com(q):
 @prova(W, "Escolher arquivo pelo botão")
 def seletor(q):
     endereco, antes = q.arquivos.simples(), q.locais()
-
-    def dialogo():
-        return next((j for j in maquina.janelas(q.processo()) if maquina.classe(j) == "#32770"), None)
     q.menu("player.menu")
     q.tocar("button", "player.abrir")
-    exigir(esperar(dialogo, 15), "o seletor não abriu")
+    exigir(esperar(q.seletor, 15), "o seletor não abriu")
     maquina.tecla(maquina.ESC)
-    exigir(esperar(lambda: not dialogo(), 8), "o seletor não fechou")
+    exigir(esperar(lambda: not q.seletor(), 8), "o seletor não fechou")
     exigir(q.locais() == antes and q.achar("button", "player.abrir"), "desistir atrapalhou a tela")
     q.tocar("button", "player.abrir")
-    exigir(esperar(dialogo, 15), "o seletor não abriu de novo")
-    time.sleep(1)  # o campo do nome recebe o teclado um pouco depois de a janela aparecer
-    maquina.colar(str(endereco))
-    maquina.tecla(maquina.ENTER)
+    q.escolher_arquivo(None, endereco)
     site = q.local(fora=antes)
     exigir(site and site.avaliar("document.title") == "Outro arquivo", "o arquivo escolhido não abriu")
     return "desistir não muda nada; escolher abre"
@@ -636,17 +630,12 @@ def teclado(q):
 
 @prova(W, "Telas no claro e no escuro")
 def telas(q):
-    tema = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
-    antes, fora = ler_registro(tema, "AppsUseLightTheme"), {}
-
-    def pintar(claro):
-        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, tema) as chave:
-            winreg.SetValueEx(chave, "AppsUseLightTheme", 0, winreg.REG_DWORD, claro)
+    fora = {}
     try:
-        for modo, claro in (("claro", 1), ("escuro", 0)):
-            pintar(claro)
+        for modo in ("claro", "escuro"):
+            q.tema_do_aparelho(modo == "escuro")
             q.reabrir()
-            exigir(esperar(lambda: q.tela.avaliar("matchMedia('(prefers-color-scheme: dark)').matches") is not bool(claro), 8),
+            exigir(esperar(lambda: q.tela.avaliar("matchMedia('(prefers-color-scheme: dark)').matches") is (modo == "escuro"), 8),
                    f"a interface não passou para o {modo}")
 
             def fotografar(nome):
@@ -663,7 +652,7 @@ def telas(q):
                 q.recuar()
                 exigir(esperar(lambda: not q.ha("heading", chave), 6), f"a tela {chave} não fechou")
     finally:
-        pintar(1 if antes is None else antes)
+        q.tema_do_aparelho()
     exigir(not fora, f"não cabe na largura: {fora}")
     return "14 capturas"
 

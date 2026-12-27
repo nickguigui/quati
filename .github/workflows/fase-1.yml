@@ -122,6 +122,8 @@ jobs:
         include:
           - { parte: android-16-seguranca, api: 36, alvo: google_apis }
           - { parte: android-16-uso, api: 36, alvo: google_apis }
+          - { parte: android-16-barra, api: 36, alvo: google_apis }
+          - { parte: android-16-aparencia, api: 36, alvo: google_apis }
           - { parte: android-14, api: 34, alvo: google_apis }
           # Android igual ao das lojas. Os de cima são versões de teste, que inspecionam qualquer app.
           - { parte: entrega, api: 36, alvo: google_apis_playstore }

@@ -1,0 +1,405 @@
+"""A barra que some ao rolar: só a pessoa a esconde, e ela sempre volta."""
+
+import contextlib
+import json
+import time
+
+from comum.qoto import esperar
+from comum.relatorio import NaoDeu, controle, exigir
+from comum.roteiro import BARRA, prova
+from comum.servidor import A
+from comum.uso import abrir_menu, fechar_menu
+
+from . import aparelho
+from .aparelho import na_frente, shell, tecla
+
+LONGA = A + "/longa.html"
+#: Longe do alto e do fim, onde a barra não some para o texto não pular.
+NO_MEIO = 2000
+
+
+def sentidos(q, desde):
+    """O que o motor contou da rolagem desde ali."""
+    return [a["sentido"] for a in q.avisos("rolagem", desde)]
+
+
+def no_meio(q, site, onde=NO_MEIO):
+    """A página parada longe das pontas, e a barra inteira. Devolve a marca dos avisos."""
+    site.avaliar(f"scrollTo(0, {onde})")
+    site.parou()
+    exigir(q.barra_volta(), f"a barra já não estava inteira: à vista, {q.barra()}")
+    return q.marca()
+
+
+def esconder(q, site, onde=NO_MEIO):
+    """A pessoa desce a página, e a barra some."""
+    desde = no_meio(q, site, onde)
+    q.rolar(site, "baixo")
+    exigir(q.barra_some(), f"a pessoa desceu a página, e a barra não sumiu: à vista, {q.barra()}; o motor contou {sentidos(q, desde)}")
+    site.parou()
+    controle(q.barra_some(1), f"a barra sumiu e voltou sozinha: o motor contou {sentidos(q, desde)}")
+    return desde
+
+
+# ------------------------------------------------------------------ quem pode esconder
+
+#: Jeitos de um site rolar a própria página, sempre para baixo e mais que a folga do app.
+POR_SCRIPT = {
+    "scrollTo": "scrollTo(0, scrollY + 700)",
+    "scrollBy": "scrollBy(0, 700)",
+    "scrollBy suave": "scrollBy({ top: 700, behavior: 'smooth' })",
+    "a cada quadro": "((n) => { const andar = () => { scrollBy(0, 35); if (--n) requestAnimationFrame(andar) }; andar() })(20)",
+}
+
+
+@prova(BARRA, "Script do site não esconde a barra")
+def script_nao_esconde(q):
+    site = q.abrir(LONGA)
+    x, y, largura, altura = q.lugar(site)
+    x, y = round(x + largura / 2), round(y + altura / 2)
+    escala = site.avaliar("devicePixelRatio")
+    casos = 0
+
+    def caso(quando, como, dedo=None, evento=None, atraso=0):
+        nonlocal casos
+        nome = f"{como}, {quando}"
+        desde, antes = no_meio(q, site), site.avaliar("scrollY")
+        rolar = POR_SCRIPT[como]
+        if evento:
+            site.avaliar(f"addEventListener('{evento}', () => setTimeout(() => {{ {rolar} }}, {atraso}), {{ once: true, passive: true }})")
+            shell(dedo)
+        else:
+            site.avaliar(f"void ({rolar})")
+        controle(site.esperar(f"scrollY >= {antes + 650}", 6), f"{nome}: a página não desceu, ficou em {site.avaliar('scrollY')}")
+        site.parou()
+        if evento == "touchstart" and "DOWN" in dedo:
+            shell(f"input motionevent UP {x} {y}")
+        escondeu = q.barra_some(0.6)
+        vistos = sentidos(q, desde)
+        exigir(not escondeu and "baixo" not in vistos, f"{nome}: o site escondeu a barra sozinho; o motor contou {vistos}, à vista {q.barra()}")
+        casos += 1
+
+    toque = f"input tap {x} {y}"
+    parado = f"input motionevent DOWN {x} {y}"
+    # Um dedo que treme um pouco ainda é um toque.
+    tremido = f"input swipe {x} {y} {x} {round(y - 6 * escala)} 60"
+    for como in POR_SCRIPT:
+        caso("sem ninguém tocar", como)
+        caso("assim que a pessoa toca", como, toque, "touchstart")
+        caso("assim que ela solta", como, toque, "touchend")
+        caso("com o dedo parado na tela", como, parado, "touchstart", 400)
+    for atraso in (0, 50, 100, 200, 300, 600):
+        for como in ("scrollTo", "scrollBy suave"):
+            caso(f"{atraso} ms depois do toque", como, toque, "touchend", atraso)
+        caso(f"{atraso} ms depois de um toque tremido", "scrollBy", tremido, "touchend", atraso)
+    # Na mesma página, a pessoa consegue.
+    esconder(q, site)
+    q.rolar(site, "cima")
+    exigir(q.barra_volta(), "a barra não voltou no fim")
+    return f"{casos} casos, com e sem toque; na mesma página, arrastar esconde"
+
+
+@prova(BARRA, "A barra some uma vez ao descer e volta ao subir")
+def some_e_volta(q):
+    site = q.abrir(LONGA)
+    site.avaliar("window.medidas = []; void addEventListener('resize', () => medidas.push(innerHeight))")
+    em_pe = site.avaliar("innerHeight")
+    demoras = []
+    # Rápido, o gesto acaba em um embalo longo. Devagar, o dedo leva a página e quase não há embalo.
+    for ms in (300, 120, 900, 300, 120, 1500, 300, 120):
+        desde = no_meio(q, site)
+        site.avaliar("medidas.length = 0")
+        q.rolar(site, "baixo", ms)
+        exigir(q.barra_some(), f"gesto de {ms} ms: a barra não sumiu; o motor contou {sentidos(q, desde)}")
+        site.parou()
+        exigir(q.barra_some(0.6), f"gesto de {ms} ms: a barra voltou no embalo; o motor contou {sentidos(q, desde)}")
+        exigir(sentidos(q, desde) == ["baixo"], f"gesto de {ms} ms: devia avisar uma vez, e avisou {sentidos(q, desde)}")
+        # A página cresce de uma vez só, e não a cada quadro.
+        exigir(site.esperar("medidas.length > 0", 4), f"gesto de {ms} ms: a página não ocupou o lugar da barra")
+        medidas = site.avaliar("medidas")
+        exigir(len(medidas) == 1 and medidas[0] > em_pe + 80, f"gesto de {ms} ms: a página tinha {em_pe} de altura e passou por {medidas}")
+        comeco = time.monotonic()
+        q.rolar(site, "cima", ms)
+        exigir(q.barra_volta(), f"gesto de {ms} ms: a pessoa subiu a página, e a barra não voltou: à vista, {q.barra()}")
+        demoras.append(time.monotonic() - comeco)
+        site.parou()
+        contou = sentidos(q, desde)
+        exigir(contou in (["baixo", "cima"], ["baixo", "cima", "topo"]), f"gesto de {ms} ms: na ida e na volta, o motor contou {contou}")
+        exigir(site.esperar(f"innerHeight === {em_pe}", 4), f"com a barra de volta, a página ficou com {site.avaliar('innerHeight')} de altura, e tinha {em_pe}")
+    # Pelo teclado de um tablet ou de um Chromebook.
+    for desce, sobe in (("PAGE_DOWN", "PAGE_UP"), ("SPACE", "PAGE_UP")):
+        site.tocar("body")
+        no_meio(q, site)
+        tecla(desce)
+        exigir(q.barra_some(), f"a tecla {desce} desceu a página até {site.avaliar('scrollY')}, e a barra não sumiu")
+        site.parou()
+        tecla(sobe)
+        exigir(q.barra_volta(), f"a tecla {sobe} não trouxe a barra")
+        site.parou()
+    return f"8 gestos, com e sem embalo, e pelo teclado; volta em até {max(demoras):.1f} s"
+
+
+# ------------------------------------------------------------------------- o ataque
+
+ATACAR = """(jeito) => {
+  const caixa = document.createElement('div');
+  caixa.id = 'caixa';
+  caixa.style.cssText = 'position:fixed; inset:0; overflow-y:scroll; background:#fff; overscroll-behavior:none';
+  caixa.innerHTML = '<div style="position:sticky; top:0; height:56px; background:#ddd; font:20px/56px sans-serif; text-align:center">banco.example</div>'
+    + '<div style="height:9000px; background:linear-gradient(#fff, #88f)"></div>';
+  document.body.append(caixa);
+  if (jeito !== 'no topo') caixa.scrollTop = 3000;
+  if (jeito === 'engole o dedo') caixa.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+  if (jeito === 'segura a página') addEventListener('scroll', () => scrollTo(0, window.presa));
+  window.presa = scrollY;
+}"""
+
+
+@prova(BARRA, "Barra falsa no lugar da escondida não prende a pessoa")
+def ataque(q):
+    """O site espera a barra sumir e troca a página por uma caixa que rola por dentro, com outra barra no alto.
+    A página de verdade nunca mais rola, então quem esperasse por isso não traria a barra de volta."""
+    voltas = []
+    for vez, jeito in enumerate(["no meio", "no topo", "engole o dedo", "segura a página"] * 2):
+        site = q.abrir(LONGA)
+        desde = esconder(q, site)
+        site.avaliar(f"({ATACAR})({json.dumps(jeito)})")
+        antes = site.avaliar("[scrollY, caixa.scrollTop]")
+        controle(q.barra_some(0.5) and sentidos(q, desde) == ["baixo"], f"caixa {jeito}: a barra voltou sem ninguém puxar, então puxar não provaria nada")
+        if not vez:
+            q.fotografar("ataque-antes")
+        comeco = time.monotonic()
+        q.rolar(site, "cima")
+        exigir(q.barra_volta(), f"caixa {jeito}: a pessoa puxou a página para baixo, e a barra de verdade não voltou; o motor contou {sentidos(q, desde)}")
+        voltas.append(time.monotonic() - comeco)
+        site.parou()
+        rolou = site.avaliar("[scrollY, caixa.scrollTop]")
+        # Com a barra de volta, o app acerta a página pela altura dela, e por nada mais.
+        controle(abs(rolou[0] - antes[0]) < 80, f"caixa {jeito}: a página de verdade também rolou, de {antes[0]} para {rolou[0]}")
+        if jeito == "no meio":
+            controle(rolou[1] < antes[1] - 50, f"a caixa não rolou com o dedo: de {antes[1]} para {rolou[1]}")
+        if not vez:
+            q.fotografar("ataque-depois")
+        exigir(q.ha("button", "barra.menu"), f"caixa {jeito}: a barra voltou sem o menu")
+        q.pagina("fechar", aba=site.aba)
+    return f"8 vezes, com a caixa que rola, a que não rola, a que engole o dedo e a página presa; volta em até {max(voltas):.1f} s"
+
+
+# ------------------------------------------------------------------- volta sozinha
+
+@prova(BARRA, "A barra volta sozinha quando algo muda")
+def volta_sozinha(q):
+    outra = q.abrir(A + "/nada.html?outra")
+    site = q.abrir(LONGA)
+
+    def exigir_volta(motivo):
+        exigir(q.barra_volta(), f"{motivo}: a barra continua escondida; à vista, {q.barra()}")
+
+    # O contrário primeiro: nada mudou de lugar, e ela segue escondida.
+    esconder(q, site)
+    site.avaliar("history.replaceState(null, '', '/longa.html?mesmo-lugar')")
+    exigir(not esperar(lambda: q.barra()[0] > 0.5, 2), "trocar só o endereço, como fazem as páginas sem fim enquanto rolam, trouxe a barra")
+    site.avaliar("history.pushState(null, '', '/longa.html?outro-lugar')")
+    exigir_volta("a página entrou em outro lugar sem carregar")
+
+    esconder(q, site)
+    site.avaliar("void setTimeout(() => { location.href = '/longa.html?nova' }, 0)")
+    exigir_volta("página nova")
+    exigir(site.esperar("location.search === '?nova' && document.readyState === 'complete'", 10), "a página nova não abriu")
+
+    esconder(q, site)
+    q.pagina("trocar", aba=outra.aba)
+    exigir_volta("outra aba")
+    q.pagina("trocar", aba=site.aba)
+    exigir_volta("de volta à primeira aba")
+
+    esconder(q, site)
+    site.avaliar("void document.body.addEventListener('click', () => open('/nada.html?janela'), { once: true })")
+    site.tocar("body")
+    exigir(esperar(lambda: q.abas()[0] not in (site.aba, outra.aba), 8), "a janela nova não abriu")
+    exigir_volta("janela nova")
+    q.pagina("fechar", aba=q.abas()[0])
+    q.pagina("trocar", aba=site.aba)
+
+    esconder(q, site)
+    desde = q.marca()
+    site.avaliar("void setTimeout(() => { window.r = confirm('segue?') }, 0)")
+    pedido = q.aviso("pedido", desde, 8)
+    exigir(pedido, "a pergunta do site não apareceu")
+    exigir_volta("pergunta do site")
+    q.responder(pedido, True)
+    exigir(site.esperar("window.r === true", 6), "a resposta não chegou à página")
+
+    esconder(q, site)
+    # Escondida, ninguém alcança o botão com o dedo. O leitor de tela e o teclado, sim.
+    q.tela.avaliar("document.querySelector('[data-abre-menu]').click()")
+    exigir(q.achar("menuitem", "ajustes.titulo"), "o menu não abriu")
+    exigir_volta("menu")
+    fechar_menu(q)
+
+    esconder(q, site)
+    site.avaliar("void document.body.addEventListener('click', () => document.documentElement.requestFullscreen(), { once: true })")
+    site.tocar("body")
+    exigir(site.esperar("!!document.fullscreenElement", 8), "a página não entrou na tela cheia")
+    tecla("BACK")
+    exigir(site.esperar("!document.fullscreenElement", 8), "o Voltar não saiu da tela cheia")
+    exigir_volta("saída da tela cheia")
+
+    esconder(q, site)
+    # Nesta porta não há ninguém.
+    site.avaliar("void setTimeout(() => { location.href = 'http://localhost:8098/' }, 0)")
+    exigir_volta("erro")
+    exigir(q.achar("heading", "pagina.falhou"), "a tela do erro não apareceu")
+    return "página nova, outro lugar da página, outra aba, janela nova, pergunta, menu, saída da tela cheia e erro; trocar só o endereço não traz"
+
+
+# ---------------------------------------------------------------- o texto não pula
+
+def fronteira():
+    """Em que linha da tela o vermelho de `longa.html` vira verde, no meio da largura."""
+    largura, pontos = aparelho.imagem_crua()
+    altura = len(pontos) // 4 // largura
+
+    def cor(y):
+        i = (y * largura + largura // 2) * 4
+        return max(range(3), key=lambda c: pontos[i + c]) if max(pontos[i:i + 3]) - min(pontos[i:i + 3]) > 120 else None
+    cores = [cor(y) for y in range(altura)]
+    return next((y for y in range(1, altura) if cores[y] == 1 and cores[y - 1] == 0), None)
+
+
+def arrastar(q, x, de, ate):
+    """O dedo anda e para antes de soltar: sem embalo, a página para onde ele a deixou."""
+    passos = [de + (ate - de) * n / 8 for n in range(1, 9)]
+    shell("; ".join([f"input motionevent DOWN {x} {round(de)}", *(f"input motionevent MOVE {x} {round(y)}" for y in passos),
+                     "sleep 0.3", f"input motionevent MOVE {x} {round(ate)}", f"input motionevent UP {x} {round(ate)}"]))
+
+
+@prova(BARRA, "O texto fica parado quando a barra some e volta")
+def texto_parado(q):
+    """O mesmo gesto com a função desligada e ligada: nas duas, o texto tem de parar na mesma altura da tela."""
+    site = q.abrir(LONGA)
+    alturas = {}
+
+    def medir(ligada, vez):
+        q.cmd("funcao_ligar", id="barra_some", ligada=ligada)
+        q.mudar_config()
+        site.avaliar("scrollTo(0, 2000 - innerHeight * 0.75)")
+        site.parou()
+        exigir(q.barra_volta(), "a barra não estava inteira no começo")
+        x, y, largura, altura = q.lugar(site)
+        x, passos = round(x + largura / 2), []
+        for nome, de, ate in (("descer", 0.7, 0.35), ("subir", 0.35, 0.7)):
+            arrastar(q, x, y + altura * de, y + altura * ate)
+            sumiu = q.barra_some(4) if ligada and nome == "descer" else False
+            exigir(sumiu or q.barra_volta(), f"ao {nome}, a barra ficou no meio do caminho: {q.barra()}")
+            controle(sumiu is (ligada and nome == "descer"), f"ao {nome}, com a função {'ligada' if ligada else 'desligada'}, a barra {'sumiu' if sumiu else 'não sumiu'}")
+            site.parou()
+            q.parada()
+            if not vez:
+                q.capturar(q.saida / f"texto-{'ligada' if ligada else 'desligada'}-{nome}.png")
+            passos.append(fronteira())
+        return passos
+    try:
+        for vez in range(3):
+            for ligada in (False, True):
+                alturas[ligada] = medir(ligada, vez)
+            sem, com = alturas[False], alturas[True]
+            controle(None not in sem + com, f"a fronteira das cores saiu da tela: {sem} e {com}")
+            controle(sem[0] < sem[1] - 200, f"o gesto quase não moveu a página: a fronteira foi de {sem[1]} a {sem[0]}")
+            pulou = [c - s for s, c in zip(sem, com)]
+            exigir(max(map(abs, pulou)) <= 4, f"o texto pulou {pulou[0]} pixels quando a barra sumiu e {pulou[1]} quando voltou; "
+                                              f"a fronteira devia ficar nas linhas {sem}, e ficou em {com}")
+    finally:
+        q.cmd("funcao_ligar", id="barra_some", ligada=True)
+        q.mudar_config()
+    return f"três idas e voltas; a mesma linha da tela, {alturas[True]}, com e sem a barra sumir"
+
+
+@prova(BARRA, "No fim da página, a barra escondida não volta sozinha")
+def no_fim(q):
+    site = q.abrir(LONGA)
+    fim = "scrollY + innerHeight >= document.documentElement.scrollHeight - 1"
+    for vez in range(3):
+        # De perto do fim, o embalo ainda está vivo quando a página acaba.
+        desde = esconder(q, site, site.avaliar("document.documentElement.scrollHeight - innerHeight * 2.2"))
+        for _ in range(8):
+            if site.avaliar(fim):
+                break
+            q.rolar(site, "baixo")
+            site.parou()
+        controle(site.avaliar(fim), f"a página não chegou ao fim: está em {site.avaliar('scrollY')}")
+        if not vez:
+            q.fotografar("fim-chegou")
+        # Quem continua puxando no fim também não a traz.
+        q.rolar(site, "baixo")
+        site.parou()
+        exigir(not esperar(lambda: q.barra()[0] > 0.1, 2) and sentidos(q, desde) == ["baixo"],
+               f"no fim da página, a barra voltou sem a pessoa subir: à vista, {q.barra()}; o motor contou {sentidos(q, desde)}")
+        exigir(site.avaliar(fim), f"a página saiu do fim sozinha: está em {site.avaliar('scrollY')}")
+        if not vez:
+            q.fotografar("fim-parada")
+        q.rolar(site, "cima")
+        exigir(q.barra_volta(), "a pessoa subiu do fim, e a barra não voltou")
+    return "três vezes; fica escondida no fim, e volta quando a pessoa sobe"
+
+
+# ------------------------------------------------------------------ leitor de tela
+
+SERVICO = "com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService"
+AJUSTES = ("enabled_accessibility_services", "accessibility_enabled", "touch_exploration_enabled")
+
+
+def explorando():
+    return "touchExplorationEnabled=true" in shell("dumpsys accessibility")
+
+
+@contextlib.contextmanager
+def leitor_de_tela(q):
+    """O TalkBack ligado, com a exploração por toque. No fim, o aparelho volta a ser como era."""
+    antes = {nome: shell(f"settings get secure {nome}").strip() for nome in AJUSTES}
+    if "talkback" not in shell("pm list packages com.google.android.marvin.talkback"):
+        raise NaoDeu("este Android não traz o TalkBack")
+    controle(not explorando(), "a exploração por toque já estava ligada")
+
+    def ligar():
+        shell(f"settings put secure enabled_accessibility_services {SERVICO}; settings put secure accessibility_enabled 1")
+        exigir(esperar(explorando, 30, 0.5), "o TalkBack não ligou a exploração por toque")
+        # Na primeira vez, ele abre a própria apresentação por cima.
+        esperar(lambda: not q.na_frente(), 6, 0.5)
+        q.lancar()
+        exigir(esperar(q.na_frente, 10), f"o app não voltou para a frente do TalkBack: está {na_frente()}")
+    try:
+        yield ligar
+    finally:
+        shell("; ".join(f"settings delete secure {nome}" if valor in ("null", "") else f"settings put secure {nome} {valor}" for nome, valor in antes.items()))
+        desligou = esperar(lambda: not explorando(), 20, 0.5)
+        q.lancar()
+        esperar(q.na_frente, 10)
+        exigir(desligou, "o TalkBack não desligou no fim")
+
+
+@prova(BARRA, "Com o leitor de tela, a barra nunca some")
+def com_leitor(q):
+    """O leitor não deixa rolar com um dedo só, mas o gesto do roteiro entra por baixo dele, e a tecla também rola."""
+    site = q.abrir(LONGA)
+    with leitor_de_tela(q) as ligar:
+        # A barra já está escondida quando o leitor liga.
+        desde = esconder(q, site)
+        ligar()
+        exigir(q.barra_volta(10), f"o leitor de tela ligou, e a barra continua escondida; o motor contou {sentidos(q, desde)}")
+        for vez in range(4):
+            desde, antes = no_meio(q, site), site.avaliar("scrollY")
+            if vez % 2:
+                tecla("PAGE_DOWN")
+            else:
+                q.rolar(site, "baixo")
+            controle(site.esperar(f"scrollY > {antes + 100}", 6), "com o leitor ligado, a página não desceu")
+            site.parou()
+            exigir(not q.barra_some(1.5) and "baixo" not in sentidos(q, desde), f"com o leitor ligado, a barra sumiu; o motor contou {sentidos(q, desde)}")
+    # Sem ele, tudo volta a ser como antes.
+    esconder(q, site)
+    q.rolar(site, "cima")
+    exigir(q.barra_volta(), "sem o leitor, a barra não voltou")
+    abrir_menu(q)
+    fechar_menu(q)
+    return "ligar o leitor traz a barra escondida; com ele, quatro rolagens e ela não sai; sem ele, volta a sumir"

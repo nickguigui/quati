@@ -16,13 +16,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
 
+import comum.aparencia  # noqa: E402, F401
 import comum.seguranca  # noqa: E402, F401
 import comum.uso  # noqa: E402, F401
 from comum.relatorio import Relatorio  # noqa: E402
 from comum.rodada import conferir_lista, rodada  # noqa: E402
 from comum.roteiro import PROVAS, W  # noqa: E402
 from comum.servidor import A, Servidor  # noqa: E402
-from windows import documentos, provas  # noqa: E402, F401
+from windows import documentos, provas, sobras  # noqa: E402, F401
 from windows.arquivos import Arquivos  # noqa: E402
 from windows.qoto import DOWNLOADS, PASTA, Qoto  # noqa: E402
 
