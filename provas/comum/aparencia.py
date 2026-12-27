@@ -337,11 +337,13 @@ def mp3_grande(arquivo):
 
 
 def mp3_adulterado(arquivo):
-    """O tamanho da etiqueta está fora da norma. Quem o aceita pula quase todo o som e mede um curto; o navegador toca tudo."""
+    """O último byte do tamanho da etiqueta tem o bit alto, fora da norma. Quem o aceita pula quase todo o som e mede um
+    curto; o navegador não pula nada e abre o comprido."""
     som = (PAGINAS / "som.mp3").read_bytes()
     pular = 3 * len(som)
-    tamanho = bytes(0x80 | pular >> casa & 0x7F for casa in (21, 14, 7, 0))
-    arquivo.write_bytes(b"ID3\x04\0\0" + tamanho + som * 4)
+    controle(pular & 0x80, "com este tamanho, o bit alto mudaria a conta de quem o aceita, e o arquivo não enganaria ninguém")
+    *comeco, ultimo = (pular >> casa & 0x7F for casa in (21, 14, 7, 0))
+    arquivo.write_bytes(b"ID3\x04\0\0" + bytes([*comeco, 0x80 | ultimo]) + som * 4)
 
 
 MP3 = {
