@@ -19,6 +19,8 @@ function mp3(segundos: number) {
 
 /** O que o Rust guarda, por tipo. Sobrevive a ligar e desligar. */
 let guardados: Map<string, Arquivo>
+/** O que havia antes do último escolhido. Só volta se a interface recusar o novo. */
+let deAntes: Map<string, Arquivo>
 /** O que a pessoa escolhe no seletor: nada, se ela desistir; um texto, se o Rust recusar. */
 let escolha: Arquivo | string | null
 let falhas: Set<string>
@@ -28,7 +30,7 @@ let chamadas: string[]
 /** O motor abre o MP3, ou não consegue. */
 let abre: boolean
 
-async function rust(comando: string, d: { tipo: string; config: object }) {
+async function rust(comando: string, d: { tipo: string; config: object; recusado?: boolean }) {
   if (/^so(m|ns)_/.test(comando)) chamadas.push([comando, d?.tipo].filter(Boolean).join(' '))
   await espera.get(comando)
   if (falhas.has(comando)) throw 'falha_interna'
@@ -37,10 +39,21 @@ async function rust(comando: string, d: { tipo: string; config: object }) {
     case 'sons_listar': return listar()
     case 'som_escolher':
       if (typeof escolha === 'string') throw escolha
-      if (escolha) guardados.set(d.tipo, escolha)
+      if (escolha) {
+        const antes = guardados.get(d.tipo)
+        if (antes) deAntes.set(d.tipo, antes)
+        else deAntes.delete(d.tipo)
+        guardados.set(d.tipo, escolha)
+      }
       return escolha && { tipo: d.tipo, nome: escolha.nome }
     case 'som_ler': return guardados.get(d.tipo)!.dados.slice(0)
-    case 'som_remover': guardados.delete(d.tipo); return listar()
+    case 'som_remover': {
+      const antes = d.recusado && deAntes.get(d.tipo)
+      guardados.delete(d.tipo)
+      deAntes.delete(d.tipo)
+      if (antes) guardados.set(d.tipo, antes)
+      return listar()
+    }
     default: return {}
   }
 }
@@ -80,6 +93,7 @@ const apertar = async (nome: string) => {
 beforeEach(async () => {
   vi.resetModules()
   guardados = new Map()
+  deAntes = new Map()
   escolha = { nome: 'sino.mp3', dados: mp3(1) }
   falhas = new Set()
   espera = new Map()
@@ -215,9 +229,26 @@ describe('escolher um MP3', () => {
     ['grande', () => new ArrayBuffer(1024 * 1024 + 1)],
     ['longo', () => mp3(6)],
     ['ruim', () => new TextEncoder().encode('isto não é um MP3').buffer as ArrayBuffer],
-    ['ruim', () => ((abre = false), mp3(1))],
-  ])('%s: diz o motivo, apaga a cópia e volta ao original', async (motivo, dados) => {
+  ])('%s: diz o motivo, e o MP3 de antes volta a tocar', async (motivo, dados) => {
     await meus.escolherMeu('tema')
+    escolha = { nome: 'outro.mp3', dados: dados() }
+    await meus.escolherMeu('tema')
+    expect(aviso()).toBe(`sons.recusa_${motivo}`)
+    expect([...guardados.values()].map((s) => s.nome)).toEqual(['sino.mp3'])
+    expect(nomes()).toEqual({ tema: 'sino.mp3' })
+    expect(trocas.at(-1)).toEqual(['tema', true])
+    // E tirar o som não traz nenhum dos dois.
+    await meus.voltarAoOriginal('tema')
+    expect(guardados.size).toBe(0)
+    expect(nomes()).toEqual({})
+  })
+
+  it.each([
+    ['sem outro antes', 'longo', () => guardados.clear(), () => mp3(6)],
+    ['com um de antes que também não abre', 'ruim', () => (abre = false), () => mp3(1)],
+  ])('%s, volta ao som do app', async (_, motivo, preparar, dados) => {
+    if (motivo === 'ruim') await meus.escolherMeu('tema')
+    preparar()
     escolha = { nome: 'outro.mp3', dados: dados() }
     await meus.escolherMeu('tema')
     expect(aviso()).toBe(`sons.recusa_${motivo}`)

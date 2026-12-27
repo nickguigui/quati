@@ -33,10 +33,12 @@ async function por({ tipo, nome }: SomMeu, minha: number) {
   const resposta = await trocar(tipo, dados)
   if (minha !== vez) return
   if (resposta === 'ok') return nomear(tipo, nome)
-  // `trocarSom` já devolveu o original. Falta o Rust esquecer o arquivo, para ele não voltar na próxima vez.
+  // `trocarSom` já devolveu o original. O Rust esquece o arquivo e devolve o de antes, se havia: ele só guarda
+  // um, então dois recusados seguidos acabam no original.
   nomear(tipo)
   recusar(resposta)
-  await app.somRemover(tipo)
+  const deAntes = (await app.somRemover(tipo, true)).find((s) => s.tipo === tipo)
+  if (deAntes) await por(deAntes, minha)
 }
 
 export async function escolherMeu(tipo: TipoDeSom) {
