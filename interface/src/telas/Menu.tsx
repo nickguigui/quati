@@ -10,16 +10,19 @@ import { usar } from '../estado/loja'
 import { useCamada, useFoco } from '../estado/pilha'
 import { aberto, abrirTela, tela } from '../estado/tela'
 import { useEscuro } from '../estado/tema'
-import { Ajustes, Avancar, Funcoes, Inicio, Lua, Recarregar, Sol } from '../marca/icones'
+import { Ajustes, Avancar, Funcoes, Inicio, Lua, Recarregar, Sol, Vidro } from '../marca/icones'
 import { caixaDe } from '../movimento/voo'
 import { BotaoIcone } from '../pecas/Botao'
 import { ItemDeMenu } from '../pecas/ItemDeMenu'
 import { useT } from '../textos'
+import { usePecas, useVidroAVista, vidroLigado } from '../vidro/encaixe'
 import { usePodeAvancar } from './Barras'
 
 export function Menu() {
+  // No vidro, o menu nasce do corpo do botão, e quem o abre é a barra.
+  const vidro = useVidroAVista()
   const sim = usar(aberto, (a) => a.menu)
-  return <AnimatePresence>{sim && <Solto />}</AnimatePresence>
+  return <AnimatePresence>{sim && !vidro && <Solto />}</AnimatePresence>
 }
 
 const fechar = () => aberto.mudar({ menu: false })
@@ -42,9 +45,6 @@ function Solto() {
   const { move, entrar, sair } = useMovimento()
   const { largura, altura, margens } = usar(tela, (e) => e)
   const alvo = useRef<HTMLDivElement>(null)
-  const modulos = useModulos()
-  const enxuta = usar(config, (c) => c.organizacao === 'enxuta')
-  const escuro = useEscuro()
   useCamada(presente, fechar)
   useFoco(presente, alvo)
 
@@ -58,10 +58,43 @@ function Solto() {
   const transformOrigin = `calc(100% - ${botao.largura / 2}px) ${paraCima ? 'calc(100% + 28px)' : '-28px'}`
   const fora = { opacity: 0, transform: `scale(${move ? 0.3 : 1})` }
 
+  return (
+    <>
+      <div aria-hidden className={`fixed inset-0 z-10 ${presente ? '' : 'pointer-events-none'}`} onClick={fechar} />
+      <m.div
+        ref={alvo}
+        role="menu"
+        aria-label={t('barra.menu')}
+        tabIndex={-1}
+        onKeyDown={andar}
+        style={{ right: direita, ...lugar, maxHeight: espaco, transformOrigin }}
+        initial={fora}
+        animate={pronta ? { opacity: 1, transform: 'scale(1)' } : fora}
+        exit={{ ...fora, transition: sair }}
+        transition={entrar}
+        className={`rola fixed z-30 w-max max-w-[calc(100vw-16px)] min-w-60 rounded-painel bg-superficie p-1.5 text-texto shadow-barra outline-none ${presente ? '' : 'pointer-events-none'}`}
+      >
+        <Itens paraCima={paraCima} espaco={espaco} />
+      </m.div>
+    </>
+  )
+}
+
+/** O que há no menu, em quantas colunas couber. O mesmo no liso e no vidro. */
+export function Itens({ paraCima, espaco }: { paraCima: boolean; espaco: number }) {
+  const t = useT()
+  const largura = usar(tela, (e) => e.largura)
+  const modulos = useModulos()
+  const enxuta = usar(config, (c) => c.organizacao === 'enxuta')
+  const escuro = useEscuro()
+  const { ligado, pode } = usar(vidroLigado, (v) => v)
   const grupos = [
     ...[0, 1, 2].map((n) => modulos.filter(({ id }) => (GRUPO[id] ?? 2) === n).flatMap(({ id, NoMenu }) => (NoMenu ? [<NoMenu key={id} />] : []))),
     // Diz para onde vai, e não onde está: assim não precisa de marca de ligado.
-    [<ItemDeMenu key="tema" icone={escuro ? <Sol /> : <Lua />} nome={t(escuro ? 'tema.usar_claro' : 'tema.usar_escuro')} aoTocar={() => void mudarConfig({ tema: escuro ? 'claro' : 'escuro' })} />],
+    [
+      <ItemDeMenu key="tema" icone={escuro ? <Sol /> : <Lua />} nome={t(escuro ? 'tema.usar_claro' : 'tema.usar_escuro')} aoTocar={() => void mudarConfig({ tema: escuro ? 'claro' : 'escuro' })} />,
+      ...(pode ? [<ItemDeMenu key="vidro" icone={<Vidro />} nome={t(ligado ? 'vidro.usar_simples' : 'vidro.usar')} aoTocar={() => void mudarConfig({ vidro: ligado ? 'simples' : 'ligado' })} />] : []),
+    ],
     [
       <ItemDeMenu key="funcoes" icone={<Funcoes />} nome={t('funcoes.titulo')} aoTocar={() => abrirTela('funcoes')} />,
       <ItemDeMenu key="ajustes" icone={<Ajustes />} nome={t('ajustes.titulo')} aoTocar={() => abrirTela('ajustes')} />,
@@ -85,35 +118,20 @@ function Solto() {
 
   return (
     <>
-      <div aria-hidden className={`fixed inset-0 z-10 ${presente ? '' : 'pointer-events-none'}`} onClick={fechar} />
-      <m.div
-        ref={alvo}
-        role="menu"
-        aria-label={t('barra.menu')}
-        tabIndex={-1}
-        onKeyDown={andar}
-        style={{ right: direita, ...lugar, maxHeight: espaco, transformOrigin }}
-        initial={fora}
-        animate={pronta ? { opacity: 1, transform: 'scale(1)' } : fora}
-        exit={{ ...fora, transition: sair }}
-        transition={entrar}
-        className={`rola fixed z-30 w-max max-w-[calc(100vw-16px)] min-w-60 rounded-painel bg-superficie p-1.5 text-texto shadow-barra outline-none ${presente ? '' : 'pointer-events-none'}`}
-      >
-        {!paraCima && fila}
-        <div className="flex">
-          {colunas.map((coluna, c) => (
-            <div key={c} className="min-w-0 flex-auto">
-              {coluna.map((grupo, i) => (
-                <Fragment key={grupo[0]!.key}>
-                  {i > 0 && <Risco />}
-                  {grupo}
-                </Fragment>
-              ))}
-            </div>
-          ))}
-        </div>
-        {paraCima && fila}
-      </m.div>
+      {!paraCima && fila}
+      <div className="flex">
+        {colunas.map((coluna, c) => (
+          <div key={c} className="min-w-0 flex-auto">
+            {coluna.map((grupo, i) => (
+              <Fragment key={grupo[0]!.key}>
+                {i > 0 && <Risco />}
+                {grupo}
+              </Fragment>
+            ))}
+          </div>
+        ))}
+      </div>
+      {paraCima && fila}
     </>
   )
 }
@@ -121,7 +139,9 @@ function Solto() {
 /** O que a barra enxuta não mostra. Fica do lado do botão, perto do dedo. */
 function Fila({ paraCima }: { paraCima: boolean }) {
   const t = useT()
-  const aba = useAbaNaTela()
+  const pecas = usePecas()
+  const naTela = useAbaNaTela()
+  const aba = pecas ? undefined : naTela
   const podeAvancar = usePodeAvancar()
   if (!aba && !podeAvancar) return null
   const itens = [
@@ -133,7 +153,9 @@ function Fila({ paraCima }: { paraCima: boolean }) {
     <>
       {paraCima && <Risco />}
       <div role="group" className="flex justify-around">
-        {itens.map(({ nome, icone, pode, aoTocar }) => (
+        {itens.map(({ nome, icone, pode, aoTocar }) => pecas ? (
+          <pecas.Item key={nome} soIcone nome={nome} icone={icone} desligado={!pode} aoTocar={aoTocar} />
+        ) : (
           <BotaoIcone
             key={nome}
             nome={nome}
@@ -156,7 +178,10 @@ function Fila({ paraCima }: { paraCima: boolean }) {
   )
 }
 
-const Risco = () => <div role="separator" className="mx-3.5 my-1 h-px bg-risco" />
+function Risco() {
+  const pecas = usePecas()
+  return pecas ? <pecas.Risco /> : <div role="separator" className="mx-3.5 my-1 h-px bg-risco" />
+}
 
 function andar(e: KeyboardEvent<HTMLElement>) {
   if (e.key === 'Tab') return fechar()

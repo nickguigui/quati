@@ -42,7 +42,7 @@ export function Ajustes() {
   const [titulo, Dentro] = escolha ? JANELAS[escolha] : []
 
   return (
-    <TelaInteira titulo={t('ajustes.titulo')} aoVoltar={() => aberto.mudar({ tela: null })}>
+    <TelaInteira emVidro titulo={t('ajustes.titulo')} aoVoltar={() => aberto.mudar({ tela: null })}>
       <Grupo titulo={t('aparencia.titulo')}>
         <Parte titulo={t('aparencia.estilo')}>
           <EscolhaDeEstilo />

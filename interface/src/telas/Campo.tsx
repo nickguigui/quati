@@ -1,5 +1,5 @@
 import { useIsPresent } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FocusEvent, type FormEvent, type MouseEvent } from 'react'
 import { digitou } from '../acoes'
 import { parar, recarregar, useAbaNaTela, useAnonimo } from '../estado/abas'
 import { naBarra } from '../estado/endereco'
@@ -10,12 +10,16 @@ import * as I from '../marca/icones'
 import { BotaoIcone } from '../pecas/Botao'
 import { Dominio } from '../pecas/Dominio'
 import { useT } from '../textos'
+import { usePecas } from '../vidro/encaixe'
 
 /** A barra de endereço. Parada, mostra só o domínio; com o foco, o endereço inteiro. Na enxuta, Recarregar fica no menu. */
 export function Campo({ solto, enxuta, curto }: { solto: boolean; enxuta: boolean; curto: boolean }) {
   const t = useT()
-  const aba = useAbaNaTela()
-  const anonimo = useAnonimo()
+  const presente = useIsPresent()
+  const pecas = usePecas()
+  const naTela = useAbaNaTela()
+  const aba = pecas ? undefined : naTela
+  const anonimo = useAnonimo() && !pecas
   const teclado = usar(tela, (e) => e.margens.teclado > 0)
   const entrada = useRef<HTMLInputElement>(null)
   /** O que está sendo digitado, ou `null` com o campo parado. */
@@ -37,17 +41,54 @@ export function Campo({ solto, enxuta, curto }: { solto: boolean; enxuta: boolea
   const parado = aba ? naBarra(aba, t(aba.carregando ? 'endereco.abrindo' : 'abas.sem_titulo')) : ''
   const Sinal = !aba || editando ? (anonimo ? I.AbaAnonima : I.Buscar) : aba.arquivo != null ? I.Arquivo : anonimo ? I.AbaAnonima : !aba.url ? I.Buscar : aba.segura && !aba.erro ? I.Cadeado : I.SemCadeado
 
+  const aoEnviar = (e: FormEvent) => {
+    e.preventDefault()
+    const digitado = texto ?? ''
+    entrada.current?.blur()
+    digitou(digitado)
+  }
+  const mudar = (novo: string) => {
+    recem.current = false
+    setTexto(novo)
+  }
+  const campo = {
+    ref: entrada,
+    'aria-label': t('endereco.nome'),
+    placeholder: aba ? '' : t(curto && !editando ? 'endereco.convite_curto' : anonimo ? 'endereco.convite_anonimo' : 'endereco.nome'),
+    value: texto ?? (aba ? endereco || parado : ''),
+    onFocus: (e: FocusEvent<HTMLInputElement>) => {
+      setTexto(endereco)
+      e.target.select()
+      recem.current = true
+    },
+    onClick: (e: MouseEvent<HTMLInputElement>) => {
+      // O primeiro toque põe o cursor no meio do texto e desfaz a seleção.
+      const { selectionStart, selectionEnd } = e.currentTarget
+      if (recem.current && selectionStart === selectionEnd) e.currentTarget.select()
+      recem.current = false
+    },
+    onBlur: () => setTexto(null),
+    inputMode: 'url',
+    enterKeyHint: 'go',
+    autoCapitalize: 'off',
+    autoCorrect: 'off',
+    autoComplete: 'off',
+    spellCheck: false,
+  } as const
+
+  if (pecas)
+    return (
+      <form role="search" data-campo={presente || undefined} className="flex min-w-0 flex-1" onSubmit={aoEnviar}>
+        <pecas.Campo {...campo} aoMudar={mudar} sinal={<Sinal />} limpar={t('endereco.limpar')} />
+      </form>
+    )
+
   return (
     <form
       role="search"
-      data-campo={useIsPresent() || undefined}
+      data-campo={presente || undefined}
       className={`troca-cor relative flex min-h-toque min-w-0 flex-1 items-center rounded-full pl-4 has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-destaque ${solto ? 'bg-superficie shadow-barra' : 'bg-campo'}`}
-      onSubmit={(e) => {
-        e.preventDefault()
-        const digitado = texto ?? ''
-        entrada.current?.blur()
-        digitou(digitado)
-      }}
+      onSubmit={aoEnviar}
     >
       <span className="text-quieto">
         <Sinal />
@@ -59,32 +100,8 @@ export function Campo({ solto, enxuta, curto }: { solto: boolean; enxuta: boolea
       </span>
       <span className="relative ml-2.5 flex min-w-0 flex-1 items-center self-stretch">
         <input
-          ref={entrada}
-          aria-label={t('endereco.nome')}
-          placeholder={aba ? '' : t(curto && !editando ? 'endereco.convite_curto' : anonimo ? 'endereco.convite_anonimo' : 'endereco.nome')}
-          value={texto ?? (aba ? endereco || parado : '')}
-          onFocus={(e) => {
-            setTexto(endereco)
-            e.target.select()
-            recem.current = true
-          }}
-          onClick={(e) => {
-            // O primeiro toque põe o cursor no meio do texto e desfaz a seleção.
-            const { selectionStart, selectionEnd } = e.currentTarget
-            if (recem.current && selectionStart === selectionEnd) e.currentTarget.select()
-            recem.current = false
-          }}
-          onBlur={() => setTexto(null)}
-          onChange={(e) => {
-            recem.current = false
-            setTexto(e.target.value)
-          }}
-          inputMode="url"
-          enterKeyHint="go"
-          autoCapitalize="off"
-          autoCorrect="off"
-          autoComplete="off"
-          spellCheck={false}
+          {...campo}
+          onChange={(e) => mudar(e.target.value)}
           className={`absolute inset-0 w-full truncate bg-transparent font-medium outline-none placeholder:font-normal placeholder:text-quieto placeholder:opacity-100 ${editando || !aba ? '' : 'text-transparent'}`}
         />
         {aba && !editando && (
