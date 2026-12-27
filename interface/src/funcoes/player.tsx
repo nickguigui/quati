@@ -4,7 +4,7 @@ import { avisarErro } from '../estado/avisos'
 import { aoChegar } from '../estado/eventos'
 import type { Modulo } from '../estado/funcoes'
 import { criarLoja, usar } from '../estado/loja'
-import { aberto, abrirTela, fecharTudo } from '../estado/tela'
+import { aberto, abrirTela, alturaDasBarras, fecharTudo, tela } from '../estado/tela'
 import { Arquivo, Fechar, Pasta } from '../marca/icones'
 import { Botao, BotaoIcone } from '../pecas/Botao'
 import { Folha } from '../pecas/Folha'
@@ -106,9 +106,10 @@ function Tela() {
 
 /** No modo Player, o app começa nos arquivos da pessoa. */
 function Inicio() {
+  const { baixo } = alturaDasBarras(usar(tela, (e) => e))
   return (
     <Folha>
-      <div className="rola size-full pt-5 pb-[calc(var(--m-fundo)+88px)]">
+      <div className="rola size-full pt-5" style={{ paddingBottom: `calc(var(--m-fundo) + ${baixo + 24}px)` }}>
         <Conteudo />
       </div>
     </Folha>

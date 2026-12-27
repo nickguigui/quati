@@ -6,6 +6,7 @@ import { useModulos } from './estado/funcoes'
 import { usar } from './estado/loja'
 import { useTemJanela } from './estado/pilha'
 import { aberto } from './estado/tela'
+import { Destaque } from './pecas/Destaque'
 import { Ajustes } from './telas/Ajustes'
 import { Aviso } from './telas/Aviso'
 import { Barras } from './telas/Barras'
@@ -21,6 +22,7 @@ export function App() {
   const modulos = useModulos()
   return (
     <LazyMotion features={domAnimation} strict>
+      <Destaque />
       <Atras>
         <Inicio />
         <PaginaComDefeito />

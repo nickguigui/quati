@@ -22,8 +22,8 @@ export function Funcoes() {
 
   const procura = busca.trim().toLocaleLowerCase()
   const acha = ({ id }: Funcao) => `${t(nomeDaFuncao(id))} ${t(notaDaFuncao(id))}`.toLocaleLowerCase().includes(procura)
-  // No computador não há o que vibrar: sem chave, para não ser um botão que não faz nada.
-  const soCelular = (f: Funcao) => SITES_NA_FRENTE && f.id === 'vibracao'
+  // No computador não há o que vibrar, e a barra não sai da tela: sem chave, para não ser um botão que não faz nada.
+  const soCelular = (f: Funcao) => SITES_NA_FRENTE && ['vibracao', 'barra_some'].includes(f.id)
   const agora = lista.filter((f) => f.disponivel && !soCelular(f) && acha(f))
   const semChave = lista.filter((f) => soCelular(f) && acha(f))
   const depois = lista.filter((f) => !f.disponivel && acha(f))

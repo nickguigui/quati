@@ -1,3 +1,4 @@
+import { useIsPresent } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { digitou } from '../acoes'
 import { parar, recarregar, useAbaNaTela, useAnonimo } from '../estado/abas'
@@ -10,8 +11,8 @@ import { BotaoIcone } from '../pecas/Botao'
 import { Dominio } from '../pecas/Dominio'
 import { useT } from '../textos'
 
-/** A barra de endereço. Parada, mostra só o domínio; com o foco, o endereço inteiro. */
-export function Campo({ solto }: { solto: boolean }) {
+/** A barra de endereço. Parada, mostra só o domínio; com o foco, o endereço inteiro. Na enxuta, Recarregar fica no menu. */
+export function Campo({ solto, enxuta, curto }: { solto: boolean; enxuta: boolean; curto: boolean }) {
   const t = useT()
   const aba = useAbaNaTela()
   const anonimo = useAnonimo()
@@ -39,7 +40,7 @@ export function Campo({ solto }: { solto: boolean }) {
   return (
     <form
       role="search"
-      data-campo
+      data-campo={useIsPresent() || undefined}
       className={`troca-cor relative flex min-h-toque min-w-0 flex-1 items-center rounded-full pl-4 has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-destaque ${solto ? 'bg-superficie shadow-barra' : 'bg-campo'}`}
       onSubmit={(e) => {
         e.preventDefault()
@@ -60,7 +61,7 @@ export function Campo({ solto }: { solto: boolean }) {
         <input
           ref={entrada}
           aria-label={t('endereco.nome')}
-          placeholder={aba ? '' : t(anonimo ? 'endereco.convite_anonimo' : 'endereco.nome')}
+          placeholder={aba ? '' : t(curto && !editando ? 'endereco.convite_curto' : anonimo ? 'endereco.convite_anonimo' : 'endereco.nome')}
           value={texto ?? (aba ? endereco || parado : '')}
           onFocus={(e) => {
             setTexto(endereco)
@@ -106,7 +107,7 @@ export function Campo({ solto }: { solto: boolean }) {
         >
           <I.Fechar />
         </BotaoIcone>
-      ) : aba && !editando ? (
+      ) : aba && !editando && (aba.carregando || !enxuta) ? (
         <BotaoIcone nome={aba.carregando ? t('endereco.parar') : t('endereco.recarregar')} className="text-quieto" onClick={aba.carregando ? parar : recarregar}>
           {aba.carregando ? <I.Parar /> : <I.Recarregar />}
         </BotaoIcone>
