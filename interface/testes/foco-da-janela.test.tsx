@@ -1,5 +1,6 @@
 // Ao fechar uma tela, o foco volta a quem a abriu. Se foi um item do menu, que já sumiu, vai para o botão do menu.
 
+import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
@@ -19,10 +20,14 @@ let janela: Peca
 /** O que o React faria ao abrir e ao fechar, na ordem em que os efeitos foram declarados. */
 let efeitos: (() => void | (() => void))[]
 
-async function abrirEFechar(quem: Peca, aoFechar = () => {}) {
-  const { TelaInteira } = await import('../src/pecas/Janela')
+type Janelas = typeof import('../src/pecas/Janela')
+const ajustes = ({ TelaInteira }: Janelas) => <TelaInteira titulo="Ajustes" aoVoltar={() => {}}>{null}</TelaInteira>
+const dialogo = (urgente: boolean) => ({ Dialogo }: Janelas) => <Dialogo titulo="" botoes={null} aoFechar={() => {}} urgente={urgente} />
+
+async function abrirEFechar(quem: Peca, aoFechar = () => {}, qual: (j: Janelas) => ReactNode = ajustes) {
+  const janelas = await import('../src/pecas/Janela')
   pagina.activeElement = quem
-  renderToStaticMarkup(<TelaInteira titulo="Ajustes" aoVoltar={() => {}}>{null}</TelaInteira>)
+  renderToStaticMarkup(qual(janelas))
   const limpar = efeitos.map((f) => f())
   expect(pagina.activeElement).toBe(janela)
   aoFechar()
@@ -59,11 +64,12 @@ beforeEach(() => {
   })
   vi.doMock('../src/estado/loja', async (original) => ({ ...(await original<object>()), usar: (l: { ler: () => unknown }, f: (x: unknown) => unknown) => f(l.ler()) }))
   vi.doMock('../src/pecas/Botao', () => ({ BotaoIcone: () => null }))
+  vi.doMock('react-dom', async (original) => ({ ...(await original<object>()), createPortal: (dentro: ReactNode) => dentro }))
   vi.doMock('motion/react-m', () => ({ div: ({ children }: { children: unknown }) => children }))
 })
 afterEach(() => {
   vi.unstubAllGlobals()
-  for (const m of ['@tauri-apps/api/core', 'react', '../src/estado/loja', '../src/pecas/Botao', 'motion/react-m']) vi.doUnmock(m)
+  for (const m of ['@tauri-apps/api/core', 'react', '../src/estado/loja', '../src/pecas/Botao', 'react-dom', 'motion/react-m']) vi.doUnmock(m)
 })
 
 it('o item do menu liso já saiu da página: o foco vai para o botão do menu', async () => {
@@ -89,4 +95,12 @@ it('quem abriu ainda está à vista: o foco é dele', async () => {
 it('não tira o foco de quem o pegou enquanto a tela fechava', async () => {
   const campo = new Peca()
   expect(await abrirEFechar(new Peca(), () => campo.focus())).toBe(campo)
+})
+
+it('a pergunta do site não veio do menu: o foco não vai para a barra, que assim pode sumir', async () => {
+  expect(await abrirEFechar(pagina.body, () => { pagina.activeElement = pagina.body }, dialogo(true))).toBe(pagina.body)
+})
+
+it('o diálogo do próprio app volta ao menu', async () => {
+  expect(await abrirEFechar(pagina.body, () => { pagina.activeElement = pagina.body }, dialogo(false))).toBe(botoes[0])
 })

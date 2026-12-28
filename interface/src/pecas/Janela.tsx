@@ -17,11 +17,12 @@ import { BotaoIcone } from './Botao'
 
 /**
  * Ao fechar, o foco volta a quem abriu a janela. O item do menu que a abriu já sumiu, e o foco ficaria perdido no
- * começo da página: ele vai para o botão do menu. Vem depois do `useFoco`, que tenta primeiro.
+ * começo da página: ele vai para o botão do menu. Vem depois do `useFoco`, que tenta primeiro. A pergunta de um site
+ * não veio do menu: quem estava lendo a página ficaria com o foco na barra, e ela não sairia mais da frente.
  */
-function useVoltaAoMenu(aberta: boolean, alvo: RefObject<HTMLElement | null>) {
+function useVoltaAoMenu(aberta: boolean, alvo: RefObject<HTMLElement | null>, doMenu: boolean) {
   useEffect(() => {
-    if (!aberta) return
+    if (!aberta || !doMenu) return
     const el = alvo.current
     return () =>
       queueMicrotask(() => {
@@ -32,16 +33,16 @@ function useVoltaAoMenu(aberta: boolean, alvo: RefObject<HTMLElement | null>) {
         // Com um site aberto, o botão de vidro está guardado e não aceita o foco. O próximo é o da barra à vista.
         for (const botao of document.querySelectorAll<HTMLElement>('[data-abre-menu]')) if (perdido()) botao.focus({ preventScroll: true })
       })
-  }, [aberta, alvo])
+  }, [aberta, alvo, doMenu])
 }
 
-function useJanela(aoFechar: () => void) {
+function useJanela(aoFechar: () => void, doMenu = true) {
   const alvo = useRef<HTMLDivElement>(null)
   const presente = useIsPresent()
   const pronta = useFrente()
   const atras = useCamada(presente, aoFechar, true)
   useFoco(presente, alvo)
-  useVoltaAoMenu(presente, alvo)
+  useVoltaAoMenu(presente, alvo, doMenu)
   const movimento = useMovimento()
   const aviso = usar(avisos, (a) => a.altura)
   return { alvo, aviso, pronta, parada: atras || !presente, ...movimento }
@@ -95,7 +96,7 @@ type PropsDoDialogo = { titulo: ReactNode; aoFechar: () => void; children?: Reac
 
 export function Dialogo({ titulo, aoFechar, children, botoes, urgente }: PropsDoDialogo) {
   const id = useId()
-  const { alvo, aviso, pronta, parada, move, entrar, sair } = useJanela(aoFechar)
+  const { alvo, aviso, pronta, parada, move, entrar, sair } = useJanela(aoFechar, !urgente)
   const fora = { opacity: 0, transform: `scale(${move ? 0.86 : 1})` }
   // Fora da tela que o abriu: ela fica `inert`, e o diálogo não pode ficar junto.
   return createPortal(
