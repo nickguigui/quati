@@ -1,0 +1,6 @@
+<resources>
+    <!-- Claro e escuro seguem o sistema. O fundo aparece atrás das barras do sistema. -->
+    <style name="Theme.qoto" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/fundo</item>
+    </style>
+</resources>

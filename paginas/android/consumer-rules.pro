@@ -1,0 +1,2 @@
+-keep class dev.paginas.PaginasPlugin { *; }
+-keep @app.tauri.annotation.InvokeArg class dev.paginas.** { *; }

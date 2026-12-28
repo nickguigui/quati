@@ -1,0 +1,64 @@
+# Troca os arquivos do link. Só roda quando alguém grava em `liberado.json` a rodada que passou e o código que o
+# Supervisor aprovou. Na rodada 7, a publicação era automática e saiu com um defeito que as provas não viram.
+name: Liberar
+
+on:
+  push:
+    branches: ["claude/funny-franklin-4tgd4r", "main"]
+    paths: ["liberado.json"]
+
+concurrency:
+  group: liberar
+
+permissions:
+  contents: read
+
+jobs:
+  liberar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Conferir que a rodada passou inteira, com este código
+        run: |
+          rodada=$(jq -er '.rodada | numbers' liberado.json)
+          codigo=$(jq -er '.codigo | strings | select(test("^[0-9a-f]{40}$"))' liberado.json)
+          gh api "repos/$GH_REPO/actions/runs/$rodada" > rodada.json
+          jq -e --arg codigo "$codigo" --arg repo "$GH_REPO" '
+            .path == ".github/workflows/fase-1.yml" and .status == "completed" and .conclusion == "success"
+            and .head_sha == $codigo and .head_repository.full_name == $repo' rodada.json
+          {
+            echo "RODADA=$rodada"
+            echo "CODIGO=$codigo"
+            echo "NUMERO=$(jq -r '.run_number | numbers' rodada.json)"
+          } >> "$GITHUB_ENV"
+      - name: Buscar os arquivos dela
+        run: |
+          gh run download "$RODADA" --name apk-celular --dir saida
+          gh run download "$RODADA" --name windows --dir saida
+          ls -l saida
+      - name: Trocar o link
+        run: |
+          cat > notas.md <<FIM
+          **Qoto Teste**: a primeira versão do navegador. É assinada com uma chave descartável e pública, então qualquer pessoa pode fazer um arquivo igual a este. **Não digite senhas nele** e baixe só por esta página. A versão definitiva terá outro nome, outra chave e entra como um app separado.
+
+          Compilação $NUMERO, código ${CODIGO::7}. As provas automáticas passaram no Android 16 e no Windows, e a versão foi revisada antes de sair.
+
+          No Android, o app precisa do Android System WebView atualizado. Com um antigo, ele abre, explica o motivo e não abre sites. No Android 14, as provas só cobriram esse caso, porque o emulador traz um WebView antigo.
+
+          As provas do Android usam uma versão para emulador. O arquivo do celular sai do mesmo código, mas aqui só foram conferidos a assinatura, o nome e a versão dele.
+
+          \`\`\`
+          $(cd saida && sha256sum qoto-teste.apk qoto-teste-windows.exe)
+          \`\`\`
+          FIM
+          gh release view fase-1 >/dev/null 2>&1 || gh release create fase-1 --prerelease --target "$CODIGO" --title "Fase 1: Qoto Teste" --notes-file notas.md
+          gh release upload fase-1 saida/qoto-teste.apk saida/qoto-teste-windows.exe --clobber
+          gh release edit fase-1 --prerelease --target "$CODIGO" --notes-file notas.md

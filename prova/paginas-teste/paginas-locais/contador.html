@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Página de teste</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.5 system-ui, sans-serif; background: #f4f1e8; color: #1d1b16; }
+  .faixa { position: fixed; left: 0; right: 0; background: #1d5c4b; color: #fff; text-align: center; font-weight: 700; padding: 6px; z-index: 5; }
+  .topo { top: 0; } .fim { bottom: 0; }
+  main { padding: 56px 18px 76px; max-width: 640px; margin: auto; }
+  #segundos { font-size: 72px; line-height: 1; font-variant-numeric: tabular-nums; margin: 8px 0; }
+  button, input { font: inherit; min-height: 48px; width: 100%; padding: 10px 14px; border: 2px solid #1d5c4b; border-radius: 10px; background: #fff; color: inherit; margin: 6px 0 18px; }
+  button { background: #1d5c4b; color: #fff; }
+  video, img { width: 100%; display: block; border-radius: 10px; background: #000; }
+  p { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="faixa topo">TOPO DA PÁGINA</div>
+<main>
+  <p>Contador. Se voltar a zero, a página recarregou.</p>
+  <!-- Escondido do leitor de tela: falaria um número novo a cada segundo. -->
+  <div id="segundos" aria-hidden="true">0</div>
+  <button id="alvo">Tocar aqui: <span id="toques">0</span></button>
+  <label for="texto">Texto para não perder</label>
+  <input id="texto" autocomplete="off" placeholder="Digite qualquer coisa">
+  <button id="cheia">Vídeo em tela cheia</button>
+  <video id="video" src="video.webm" muted loop autoplay playsinline></video>
+  <p style="margin-top:18px"><label for="arquivo">Enviar uma foto</label></p>
+  <input id="arquivo" type="file" accept="image/*">
+  <p id="recebido"></p>
+  <img id="foto" alt="" hidden>
+  <p style="margin-top:18px"><a id="nova" href="contador.html?nova" target="_blank">Abrir em aba nova</a></p>
+  <div style="height:700px"></div>
+  <p>Fim do texto.</p>
+</main>
+<div class="faixa fim">FIM DA PÁGINA</div>
+<script>
+  const prova = window.prova = { carga: crypto.randomUUID(), segundos: 0, toques: 0, qualquer: 0, quadros: 0, arquivo: 0 };
+  const $ = (id) => document.getElementById(id);
+  setInterval(() => { $('segundos').textContent = ++prova.segundos; }, 1000);
+  (function quadro() { prova.quadros++; requestAnimationFrame(quadro); })();
+  addEventListener('pointerdown', () => prova.qualquer++, true);
+  $('alvo').onclick = () => { $('toques').textContent = ++prova.toques; };
+  $('cheia').onclick = () => $('video').requestFullscreen();
+  $('arquivo').onchange = (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    prova.arquivo = f.size;
+    $('recebido').textContent = `Recebida: ${f.name}, ${Math.round(f.size / 1024)} KB`;
+    $('foto').src = URL.createObjectURL(f);
+    $('foto').hidden = false;
+  };
+</script>
+</body>
+</html>

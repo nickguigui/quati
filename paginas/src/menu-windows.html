@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { display: grid; gap: 4px; padding: 8px; box-sizing: border-box; font: 16px/1.4 system-ui, sans-serif; color: #1d1b16; background: #fffffff2; border: 1px solid #b9b2a0; border-radius: 16px; transform-origin: 85% 100%; animation: nascer .45s linear(0, .22 6%, .62 15%, .93 25%, 1.05 34%, 1.06 41%, 1.01 58%, .998 75%, 1) both; }
+  button { font: inherit; border: 0; background: none; text-align: left; border-radius: 10px; padding: 6px 10px; }
+  button:hover { background: #ddd6c4; }
+  @keyframes nascer { from { transform: scale(.3); opacity: 0; } 25% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { body { animation: none; } }
+</style>
+<button>Barra em cima</button>
+<button>Barra embaixo</button>
+<button>Barra dividida</button>
+<button>Nova aba</button>
+<button>Camada: cheia</button>
+<button>Tela inicial</button>
+<script>
+  document.querySelectorAll('button').forEach((b, i) => { b.onclick = () => window.ipc.postMessage(String(i)); });
+</script>
+</html>

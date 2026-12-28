@@ -1,0 +1,86 @@
+/* O que não dá para dizer com as classes do Tailwind. As cores e medidas vêm de `estilos/`. */
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Responde ao dedo na hora e volta com mola. Os valores vêm de `movimento/molas.ts`. */
+.aperta {
+  transition: transform var(--mola-rapida);
+}
+.aperta:active:not([aria-disabled='true'], :disabled),
+:active:not([aria-disabled='true'], :disabled) > .aperta {
+  transform: scale(var(--aperto));
+  transition-duration: 0s;
+}
+
+.troca-cor {
+  transition: background-color var(--esmaecer), color var(--esmaecer), box-shadow var(--esmaecer), opacity var(--esmaecer);
+}
+
+/* O domínio comprido perde o começo, e não o fim: é o fim que diz de quem é o site. */
+.dominio {
+  display: flex;
+  justify-content: flex-end;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.dominio > bdi {
+  margin-inline-end: auto;
+}
+.dominio[data-cortado] {
+  mask-image: linear-gradient(to right, transparent, #000 28px);
+}
+
+/* A carga: os anéis do rabo, que entram pela esquerda. */
+.aneis {
+  background: repeating-linear-gradient(to right, var(--color-texto) 0 28px, var(--color-destaque) 28px 56px);
+}
+
+.rola {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Peça grande encolhe menos: 10% de um cartão já é um tranco. */
+.aperta-pouco {
+  transition: transform var(--mola-rapida);
+}
+.aperta-pouco:active {
+  transform: scale(var(--aperto-pouco));
+  transition-duration: 0s;
+}
+
+/* A trilha das cores, para escolher uma com o dedo. */
+.matiz {
+  display: block;
+  width: 100%;
+  height: var(--spacing-toque);
+  appearance: none;
+  background: none;
+  border-radius: 9999px;
+  cursor: pointer;
+}
+.matiz::-webkit-slider-runnable-track {
+  height: 12px;
+  border-radius: 9999px;
+  background: linear-gradient(to right, var(--trilha));
+}
+.matiz::-webkit-slider-thumb {
+  appearance: none;
+  width: 32px;
+  height: 32px;
+  margin-top: -10px;
+  border: 5px solid var(--color-texto);
+  border-radius: 9999px;
+  background: var(--daqui);
+}
+
+/* Um estilo dando lugar a outro, em `movimento/troca.ts`. */
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--troca);
+}

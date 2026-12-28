@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="paginas_tela_cheia">Esta página está en pantalla completa. Para salir, usa el gesto o el botón Atrás.</string>
+    <string name="paginas_sem_endereco">Página sin dirección</string>
+    <string name="paginas_arquivo">Archivo de este dispositivo</string>
+</resources>

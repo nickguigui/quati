@@ -1,0 +1,3 @@
+@font-face { font-family: Prova; src: url(fonte.woff2); }
+body { --prova: estilo; margin: 0; padding: 20px; font: 20px Prova, sans-serif; background: #fff6df; color: #222; }
+#alvo { display: block; padding: 28px 0; text-align: center; background: #7a3d00; color: #fff; }

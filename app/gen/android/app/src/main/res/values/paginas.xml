@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Avisos do plugin `paginas`. Seguem o idioma do Android; fora dos seis, inglês. -->
+    <string name="paginas_tela_cheia">This page is in full screen. To exit, use the Back gesture or button.</string>
+    <string name="paginas_sem_endereco">Page with no address</string>
+    <string name="paginas_arquivo">File on this device</string>
+</resources>

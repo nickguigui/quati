@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A mesma cor de fundo da interface, para não piscar outra cor ao abrir. -->
+    <color name="fundo">#FFFFE8C4</color>
+</resources>

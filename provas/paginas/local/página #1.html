@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Site da pessoa</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<h1>ARQUIVO DA PESSOA</h1>
+<img id="figura" src="figura.png" alt="figura">
+<img id="outra" src="sub%20pasta%20%C3%A7%C3%A3o/figura%20%232.png" alt="outra figura">
+<p id="lugar"><a id="alvo" href="http://localhost:8099/nada.html?veio=do-arquivo">Ir para a internet</a></p>
+<script type="module">
+  import { oi } from './modulo.mjs';
+  const fontes = await document.fonts.load('20px Prova');
+  window.carregou = {
+    modulo: oi(),
+    estilo: getComputedStyle(document.body).getPropertyValue('--prova').trim(),
+    fonte: fontes.length,
+    dados: (await (await fetch('dados.json')).json()).segredo,
+    figuras: [...document.images].map((i) => i.complete && i.naturalWidth),
+  };
+</script>
+</body>
+</html>

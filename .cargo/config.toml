@@ -1,0 +1,4 @@
+# Lido ao compilar o app para Android. O wry gera a classe que cuida da interface e só aceita
+# acréscimos por aqui. Sem este, o app inteiro fecha quando o motor de páginas quebra.
+[env]
+WRY_RUSTWEBVIEWCLIENT_CLASS_EXTENSION = "override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail) = dev.paginas.Reabertura.interfaceCaiu(view)"

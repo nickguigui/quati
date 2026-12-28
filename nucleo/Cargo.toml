@@ -1,0 +1,21 @@
+[package]
+name = "qoto-nucleo"
+version = "0.1.0"
+description = "Regras do Qoto que rodam sem celular nem janela"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+getrandom = "0.4"
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+url = "2"
+# Versão exata: usamos `zip::unstable::read`, o leitor que confere a quantidade de arquivos
+# antes de carregar a lista na memória. Ao atualizar, rode os testes de `pacote.rs`.
+zip = { version = "=9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[dev-dependencies]
+tempfile = "3"
