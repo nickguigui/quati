@@ -7,7 +7,7 @@ import time
 import zipfile
 from urllib.parse import urlencode, urlsplit
 
-from .qoto import esperar
+from .qoto import a_vista, esperar
 from .relatorio import controle, exigir
 from .roteiro import S, W, pedir_permissao, prova, resposta, segura
 from .servidor import A, B, PAGINAS, PEQUENO, RUIM, resumo
@@ -379,7 +379,7 @@ GOLPE = "banco.com.br"
 
 def na_barra(q):
     """O que a barra mostra parada. O campo por baixo dela tem o endereço inteiro, para o leitor de tela."""
-    return q.tela.avaliar("document.querySelector('[data-campo] .dominio')?.textContent ?? ''")
+    return q.tela.avaliar(f"document.querySelector('{a_vista('[data-campo]')} .dominio')?.textContent ?? ''")
 
 
 def barra_do_golpe(q, site, abrir):

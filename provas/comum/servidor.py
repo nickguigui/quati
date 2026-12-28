@@ -214,15 +214,18 @@ class Servidor:
                 self.anexo(GRANDE, self.dados.get("nome", "grande.bin"))
 
             def rota_lento(self, _):
-                """Os mesmos 50 MB, em um ritmo que dá tempo de cancelar."""
+                """Os mesmos 50 MB, em um ritmo que dá tempo de cancelar. `passo` muda o ritmo, em segundos por pedaço, e
+                `para` é o byte em que o servidor emudece sem desligar."""
                 self.send_response(200)
                 self.send_header("Content-Type", "application/octet-stream")
                 self.send_header("Content-Length", str(len(GRANDE)))
                 self.send_header("Content-Disposition", f'attachment; filename="{self.dados.get("nome", "lento.bin")}"')
                 self.end_headers()
                 for i in range(0, len(GRANDE), 256 * 1024):
+                    if i >= int(self.dados.get("para", len(GRANDE))):
+                        return time.sleep(120)
                     self.wfile.write(GRANDE[i:i + 256 * 1024])
-                    time.sleep(0.1)
+                    time.sleep(float(self.dados.get("passo", 0.1)))
 
             def rota_sem_pagina(self, _):
                 """Demora, e responde que não há nada para mostrar: a página de antes fica onde está."""

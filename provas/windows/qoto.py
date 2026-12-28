@@ -11,10 +11,12 @@ import json
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 from comum.inspecao import Desligou, ErroNaPagina, Sessao, alvos
 from comum.qoto import App, SemAparelho, esperar
+from comum.relatorio import exigir
 
 from . import maquina
 
@@ -27,7 +29,7 @@ INSPECAO = "--remote-debugging-port=0 --use-fake-device-for-media-stream"
 
 
 class Qoto(App):
-    DADOS = str(PASTA)
+    DADOS, DOWNLOADS = str(PASTA), DOWNLOADS
     #: O WebView2 põe `chrome.webview` em toda página. Falar por ali não chega a ninguém.
     HOSTIL = {"chrome.webview": r"^(falhou|bloqueado|enviou)"}
     SEM_CHAVE = ("vibracao", "barra_some")
@@ -35,6 +37,8 @@ class Qoto(App):
     GRAVA_ANONIMA = 0
     BAIXA_COM_OUTRO_PEDIDO = False
     PROIBIDO_FICA = True
+    FORMAS, ESTREITA = ("janela larga", "janela estreita"), "janela estreita"
+    GUARDAR = ("minimizar",)
 
     def __init__(self, servidor, instalador):
         super().__init__(servidor)
@@ -43,6 +47,8 @@ class Qoto(App):
         self.aberto = None
         #: Onde a janela apareceu, antes de o roteiro mexer nela.
         self.ao_abrir = None
+        #: A cor do Windows antes de uma prova mexer nela.
+        self.claro_antes = None
         self._mudas = {}
         self._porta_de = {}
 
@@ -189,6 +195,40 @@ class Qoto(App):
             print("a roda do mouse não moveu a página; foi pela tecla", flush=True)
             maquina.clicar(x + largura / 2, y + altura / 2)
             maquina.tecla(maquina.PAGINA_BAIXO if desce else maquina.PAGINA_CIMA)
+
+    def dar_forma(self, forma):
+        largura = 480 if forma == "janela estreita" else 1100
+        maquina.acomodar(self.janela(), largura, 760)
+        exigir(esperar(lambda: (self.tela.avaliar("innerWidth * devicePixelRatio") < 600) is (largura < 600), 8), f"a janela não mudou para {largura} de largura")
+
+    def tema_do_aparelho(self, escuro=None):
+        """A cor dos programas em Configurações do Windows. Sem dizer qual, devolve a que havia."""
+        if self.claro_antes is None:
+            self.claro_antes = maquina.ler_registro(maquina.TEMA, "AppsUseLightTheme", 1)
+        maquina.tema(int(self.claro_antes if escuro is None else not escuro))
+
+    def escolher_arquivo(self, _, endereco):
+        exigir(esperar(self.seletor, 15), "o seletor do Windows não abriu")
+        time.sleep(1)  # o campo do nome recebe o teclado um pouco depois de a janela aparecer
+        maquina.colar(str(endereco))
+        maquina.tecla(maquina.ENTER)
+        exigir(esperar(lambda: not self.seletor(), 10), f"o seletor do Windows não aceitou {endereco}")
+
+    def cores_na_tela(self, pontos):
+        maquina.levantar(self.janela())
+        return [maquina.cor(round(x), round(y)) for x, y in pontos]
+
+    def guardar(self, _):
+        maquina.minimizar(self.janela())
+        exigir(esperar(lambda: maquina.minimizada(self.janela()), 6), "a janela não minimizou")
+
+    def trazer_de_volta(self):
+        maquina.restaurar(self.janela())
+        exigir(esperar(lambda: not maquina.minimizada(self.janela()) and maquina.levantar(self.janela()), 8), "a janela não voltou de minimizada")
+
+    def seletor(self):
+        """A janela do Windows de escolher arquivo, se está aberta."""
+        return next((j for j in maquina.janelas(self.processo()) if maquina.classe(j) == "#32770"), None)
 
     def digitar(self, texto):
         maquina.digitar(texto)

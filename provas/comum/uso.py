@@ -6,7 +6,7 @@ import secrets
 import time
 from urllib.parse import quote
 
-from .qoto import IDIOMAS, esperar
+from .qoto import IDIOMAS, PADRAO, a_vista, esperar
 from .relatorio import Reprovou, controle, exigir
 from .roteiro import U, W, contar_sons, esperar_saida, prova, saida_de_som, sons
 from .servidor import A, B, PEQUENO, PRIVADO, resumo
@@ -31,35 +31,100 @@ FUNCOES = ["favoritos", "historico", "downloads", "anonima", "player_html", "sus
 NASCEM_DESLIGADAS = {"efeitos_sonoros"}
 
 
+#: O estilo e o tema em uso e o que a pessoa vê mudar com eles: a letra e a cor da pergunta, e o botão principal.
+VISUAL = """(() => {
+  const { estilo, tema } = document.documentElement.dataset, folha = document.querySelector('[role=dialog]');
+  const h = getComputedStyle(folha.querySelector('h1')), b = getComputedStyle([...folha.querySelectorAll('footer button')].at(-1));
+  return [estilo, tema, [h.fontFamily.split(',')[0], h.color, b.borderRadius, b.backgroundColor].join(' ')];
+})()"""
+#: As barras à vista, com quantos botões cada uma tem. Na frente da folha, mas sem toque: ali elas só mostram a escolha.
+BARRAS = f"""[...document.querySelectorAll('{a_vista("[data-barra]")}')].map((e) => {{
+  const botoes = [...e.querySelectorAll('button')], r = (e.querySelector('[data-campo]') ?? botoes[0])?.getBoundingClientRect();
+  const folha = document.querySelector('[role=dialog]'), altura = (x) => +getComputedStyle(x).zIndex;
+  return r && r.top >= 0 && r.bottom <= innerHeight && (!folha || altura(e) > altura(folha)) && [e.dataset.barra, botoes.length];
+}}).filter(Boolean).sort()"""
+
+
 @prova(U, W, "Primeira abertura")
 def primeira_abertura(q):
     """Precisa ser a primeira: o app acabou de ser instalado."""
     controle(q.cmd("config_ler")["primeiraVez"] is True, "o app recém-instalado não se vê como novo")
+
+    def passo(nome, *marcadas):
+        exigir(q.achar("heading", f"primeira.{nome}"), f"o passo “{q.texto(f'primeira.{nome}')}” não apareceu")
+        for chave in marcadas:
+            exigir(q.marcada("radio", chave), f"no passo “{q.texto(f'primeira.{nome}')}”, “{q.texto(chave)}” não veio marcado")
+
+    def escolher(chave, js, certo):
+        """Toca na opção, e a própria tela tem de mudar, ainda neste passo."""
+        q.tocar("radio", chave)
+        exigir(esperar(lambda: certo(q.tela.avaliar(js)), 5), f"toquei em “{q.texto(chave)}”, e a tela ficou com {q.tela.avaliar(js)}")
+        return q.tela.avaliar(js)
+
     q.ler_idioma()
-    exigir(q.achar("heading", "primeira.idioma"), "a escolha do idioma não apareceu")
+    passo("idioma")
     q.fotografar("01-primeira-idioma")
     q.tocar_nome("radio", nome_do_idioma(q, "pt-BR"))
     q.idioma = "pt-BR"
     exigir(q.achar("heading", "primeira.idioma"), "o idioma não mudou na hora")
     q.tocar("button", "primeira.continuar")
-    exigir(q.achar("heading", "primeira.busca"), "a escolha da pesquisa não apareceu")
-    q.fotografar("02-primeira-pesquisa")
+
+    passo("estilo", "estilo.vidro", "tema.sistema")
+    q.parada()
+    exigir(not q.tela.avaliar(BARRAS), f"as barras apareceram antes do passo delas: {q.tela.avaliar(BARRAS)}")
+    vistos = {}
+    for estilo in ("estudio", "pontos", "vidro", "console"):
+        for tema in ("claro", "escuro"):
+            escolher("estilo." + estilo, VISUAL, lambda v: v[0] == estilo)
+            vistos[estilo, tema] = escolher("tema." + tema, VISUAL, lambda v: v[1] == tema)[2]
+    exigir(len(set(vistos.values())) == len(vistos), f"duas escolhas de estilo e tema deixaram a tela igual: {vistos}")
+    q.fotografar("02-primeira-estilo")
+    q.tocar("button", "primeira.continuar")
+
+    passo("barra", "aparencia.dividida", "aparencia.classica")
+    junta = q.tela.avaliar("matchMedia('(orientation: landscape), (min-width: 900px)').matches")
+
+    def lados(*quais):
+        return lambda vistas: [lado for lado, _ in vistas] == [*quais]
+    escolher("aparencia.cima", BARRAS, lados("cima"))
+    escolher("aparencia.dividida", BARRAS, lados("cima") if junta else lados("baixo", "cima"))
+    cheia = escolher("aparencia.baixo", BARRAS, lados("baixo"))[0][1]
+    q.fotografar("03-primeira-barra")
+    escolher("aparencia.enxuta", BARRAS, lambda vistas: vistas and vistas[0][1] < cheia)
+    q.tocar("button", "primeira.continuar")
+
+    passo("busca")
+    exigir(esperar(lambda: not q.tela.avaliar(BARRAS), 5), f"as barras continuaram na frente depois do passo delas: {q.tela.avaliar(BARRAS)}")
+    q.fotografar("04-primeira-pesquisa")
     q.tocar_nome("radio", "Google")
     q.tocar("button", "primeira.continuar")
-    exigir(q.achar("heading", "primeira.pacotes"), "a escolha do pacote não apareceu")
-    q.fotografar("03-primeira-pacotes")
+
+    passo("pacotes", "pacote.simples")
+    q.fotografar("05-primeira-pacotes")
     q.tocar("radio", "pacote.completo")
-    exigir(esperar(lambda: q.tela.avaliar("document.querySelector('input[type=radio]:checked')?.value") == "completo", 5),
-           "o toque no pacote não marcou")
+    exigir(esperar(lambda: q.marcada("radio", "pacote.completo"), 5), "o toque no pacote não marcou")
     q.tocar("button", "primeira.comecar")
     exigir(esperar(lambda: not q.cmd("config_ler")["primeiraVez"], 6), "Começar não terminou a primeira abertura")
-    config = q.cmd("config_ler")
-    exigir(config["idioma"] == "pt-BR" and config["busca"] == "google", f"não guardou as escolhas: {config}")
-    q.reabrir()
-    exigir(q.achar("button", "barra.menu"), "ao reabrir, a tela inicial não apareceu")
-    exigir(not q.ha("heading", "primeira.idioma"), "ao reabrir, perguntou tudo de novo")
-    q.cmd("config_mudar", busca="duckduckgo")
-    return "idioma, pesquisa e pacote; não pergunta de novo"
+
+    escolhas = {"idioma": "pt-BR", "estilo": "console", "tema": "escuro", "barra": "baixo", "organizacao": "enxuta", "busca": "google"}
+    for quando in ("depois de Começar", "depois de reabrir"):
+        exigir(q.achar("button", "barra.menu"), f"{quando}, a tela inicial não apareceu")
+        exigir(not q.ha("heading", "primeira.idioma"), f"{quando}, perguntou tudo de novo")
+        config = q.cmd("config_ler")
+        exigir(config | escolhas == config, f"{quando}, as escolhas não ficaram: escolhi {escolhas}, e ficou {config}")
+
+        def na_tela():
+            return [q.tela.avaliar("[document.documentElement.dataset.estilo, document.documentElement.dataset.tema]"), [lado for lado, _ in q.tela.avaliar(BARRAS)]]
+        exigir(esperar(lambda: na_tela() == [["console", "escuro"], ["baixo"]], 6), f"{quando}, a tela não tem as escolhas: {na_tela()}")
+        if quando == "depois de Começar":
+            q.reabrir()
+
+    # Quem tem pressa sai no primeiro passo.
+    q.mudar_config(**PADRAO, primeiraVez=True)
+    q.tocar("button", "primeira.pular")
+    exigir(esperar(lambda: not q.ha("heading", "primeira.idioma") and not q.cmd("config_ler")["primeiraVez"], 6), "Pular tudo não encerrou a primeira abertura")
+    exigir(q.achar("button", "barra.menu"), "depois de Pular tudo, a tela inicial não apareceu")
+    return f"cinco passos; {len(vistos)} visuais e as barras mudam na própria tela; tudo continua depois de reabrir; Pular tudo encerra"
 
 
 @prova(U, W, "Abrir site pela barra")
@@ -71,7 +136,7 @@ def pela_barra(q):
     exigir(s.chegou(lambda p: p["dados"].get("pela") == "barra", 15, inicio), f"digitei {endereco}, e o servidor recebeu {s.recebidos(inicio)}")
     exigir(esperar(lambda: q.na_tela("PÁGINA BOA"), 12), "a página abriu, mas não aparece na tela")
     exigir(q.achar("button", "endereco.recarregar"), "a barra não mostra a página")
-    q.fotografar("04-pagina")
+    q.fotografar("06-pagina")
     r = q.cmd("destino", texto="receita de bolo")
     exigir(r["tipo"] == "pesquisar" and r["url"].startswith("https://duckduckgo.com/"), str(r))
     return "digitado, aberto e visível; texto solto vira pesquisa"

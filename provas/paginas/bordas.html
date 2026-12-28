@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Página até as bordas</title>
+<style>
+  body { margin: 0; background: #fff; }
+  button, input { position: fixed; left: 0; width: 100%; height: 44px; box-sizing: border-box; border: 0; font: inherit; }
+  #alto { top: 0; background: #ffd24a; }
+  #baixo { bottom: 0; background: #7ec8ff; }
+  #campo { bottom: 60px; border: 2px solid #333; }
+</style>
+</head>
+<body>
+<button id="alto">Alto</button>
+<input id="campo" aria-label="Campo do site">
+<button id="baixo">Baixo</button>
+<!-- Diz qual alvo recebeu cada toque. O número muda se a página carregar de novo. -->
+<script>
+  window.viva = Math.random();
+  window.toques = [];
+  addEventListener('pointerdown', (e) => toques.push(e.target.id || 'fundo'), true);
+</script>
+</body>
+</html>

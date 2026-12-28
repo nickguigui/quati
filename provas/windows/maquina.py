@@ -186,8 +186,23 @@ def acomodar(janela, largura, altura):
     user32.SetWindowPos(janela, -1, x, y, min(largura, direita - x), min(altura, baixo - y), 0x0040)
 
 
+TEMA = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+
+
+def tema(claro):
+    """A troca de cor em Configurações do Windows: a anotação e, depois, o aviso a todas as janelas."""
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, TEMA) as chave:
+        winreg.SetValueEx(chave, "AppsUseLightTheme", 0, winreg.REG_DWORD, claro)
+    # 0x1A é WM_SETTINGCHANGE. Uma janela travada não segura as outras por mais de um segundo.
+    user32.SendMessageTimeoutW(0xFFFF, 0x1A, 0, ctypes.c_wchar_p("ImmersiveColorSet"), 0x0002, 1000, None)
+
+
 def minimizar(janela):
     user32.ShowWindow(janela, 6)
+
+
+def restaurar(janela):
+    user32.ShowWindow(janela, 9)
 
 
 def minimizada(janela):

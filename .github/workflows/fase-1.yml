@@ -122,6 +122,9 @@ jobs:
         include:
           - { parte: android-16-seguranca, api: 36, alvo: google_apis }
           - { parte: android-16-uso, api: 36, alvo: google_apis }
+          - { parte: android-16-barra, api: 36, alvo: google_apis }
+          - { parte: android-16-aparencia, api: 36, alvo: google_apis }
+          - { parte: android-16-vidro, api: 36, alvo: google_apis }
           - { parte: android-14, api: 34, alvo: google_apis }
           # Android igual ao das lojas. Os de cima são versões de teste, que inspecionam qualquer app.
           - { parte: entrega, api: 36, alvo: google_apis_playstore }
@@ -156,7 +159,7 @@ jobs:
     name: Windows
     needs: interface
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }

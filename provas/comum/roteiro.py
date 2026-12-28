@@ -11,6 +11,7 @@ from .relatorio import exigir
 from .servidor import A, PAGINAS
 
 S, U, W = "android-16-seguranca", "android-16-uso", "windows"
+BARRA, APARENCIA, VIDRO = "android-16-barra", "android-16-aparencia", "android-16-vidro"
 PROVAS = {}
 
 
@@ -83,16 +84,16 @@ def resposta(avaliar, chave, prazo=10):
 # ---------------------------------------------------------------------------- sons
 
 def contar_sons(q):
-    """Conta cada som que o app manda tocar e guarda a saída de áudio que ele abre."""
+    """Conta cada som que o app manda tocar, com a duração, e guarda a saída de áudio que ele abre."""
     q.tela.avaliar("""(() => {
       if (window.__mesas) return;
       const Comum = AudioContext, tocar = AudioBufferSourceNode.prototype.start;
-      window.__mesas = []; window.__sons = 0;
+      window.__mesas = []; window.__sons = 0; window.__tocados = [];
       window.AudioContext = class extends Comum {
         constructor(...a) { super(...a); __mesas.push(this); }
         get state() { return window.__semSaida && super.state === 'suspended' ? 'running' : super.state; }
       };
-      AudioBufferSourceNode.prototype.start = function (...a) { __sons++; return tocar.apply(this, a); };
+      AudioBufferSourceNode.prototype.start = function (...a) { __sons++; __tocados.push(this.buffer?.duration ?? 0); return tocar.apply(this, a); };
     })()""")
 
 
@@ -116,13 +117,18 @@ def esperar_saida(q):
 
 # ------------------------------------------------------------------------ arquivos
 
-def figura(cor=(200, 90, 20), lado=96):
-    """Um PNG de uma cor só."""
-    linha = b"\0" + bytes(cor) * lado
+def png(largura, altura, pontos):
+    """Um PNG a partir dos pontos, com três bytes cada."""
     def parte(nome, dados):
         return struct.pack(">I", len(dados)) + nome + dados + struct.pack(">I", zlib.crc32(nome + dados))
-    return (b"\x89PNG\r\n\x1a\n" + parte(b"IHDR", struct.pack(">IIBBBBB", lado, lado, 8, 2, 0, 0, 0))
-            + parte(b"IDAT", zlib.compress(linha * lado)) + parte(b"IEND", b""))
+    linhas = b"".join(b"\0" + pontos[i:i + largura * 3] for i in range(0, largura * altura * 3, largura * 3))
+    return (b"\x89PNG\r\n\x1a\n" + parte(b"IHDR", struct.pack(">IIBBBBB", largura, altura, 8, 2, 0, 0, 0))
+            + parte(b"IDAT", zlib.compress(linhas)) + parte(b"IEND", b""))
+
+
+def figura(cor=(200, 90, 20), lado=96):
+    """Um PNG de uma cor só."""
+    return png(lado, lado, bytes(cor) * lado * lado)
 
 
 def montar_zip(destino):

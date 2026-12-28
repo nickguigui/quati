@@ -14,12 +14,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from android import aparelho, entrega, motor_antigo, seguranca, uso  # noqa: E402, F401
+from android import aparelho, aparencia, barra, entrega, motor_antigo, seguranca, uso  # noqa: E402, F401
 from android.aparelho import adb, shell  # noqa: E402
 from android.qoto import APP, Qoto  # noqa: E402
 from android.arquivos import Arquivos  # noqa: E402
+import comum.aparencia  # noqa: E402, F401
 import comum.seguranca  # noqa: E402, F401
 import comum.uso  # noqa: E402, F401
+import comum.vidro  # noqa: E402, F401
 from comum.qoto import esperar  # noqa: E402
 from comum.relatorio import Relatorio  # noqa: E402
 from comum.rodada import conferir_lista, rodada  # noqa: E402
